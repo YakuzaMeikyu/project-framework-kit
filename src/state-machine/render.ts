@@ -8,8 +8,8 @@ export const NODE_WIDTH = 252;
 const TITLE_FONT = 28;
 const SUMMARY_FONT = 13.5;
 const EDGE_FONT = 11.5;
-const FONT_STACK = "'DejaVu Sans','Droid Sans Fallback','Microsoft YaHei','Noto Sans SC','Noto Sans CJK SC','WenQuanYi Micro Hei','Segoe UI',sans-serif";
-const MONO_STACK = "'DejaVu Sans Mono','Cascadia Mono','Consolas','SFMono-Regular','Menlo','Droid Sans Fallback',monospace";
+const FONT_STACK = "'Noto Sans CJK SC','Noto Sans SC','Microsoft YaHei','WenQuanYi Micro Hei','Segoe UI',sans-serif";
+const MONO_STACK = "'DejaVu Sans Mono','Cascadia Mono','Consolas','SFMono-Regular','Menlo','Noto Sans CJK SC',monospace";
 
 export interface ToneStyle { fill: string; stroke: string; text: string; accent: string; }
 export const TONE_STYLES: Record<Tone, ToneStyle> = {
@@ -354,8 +354,9 @@ export async function renderMachine(document: AcceptanceDocument, machine: Machi
   const resvg = new Resvg(art.svg, {
     font: {
       fontBuffers,
-      defaultFontFamily: 'DejaVu Sans',
-      sansSerifFamily: 'DejaVu Sans',
+      defaultFontFamily: 'Noto Sans CJK SC',
+      serifFamily: 'Noto Sans CJK SC',
+      sansSerifFamily: 'Noto Sans CJK SC',
       monospaceFamily: 'DejaVu Sans Mono',
     },
     fitTo: { mode: 'zoom', value: pngScale },

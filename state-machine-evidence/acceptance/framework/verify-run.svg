@@ -1,0 +1,211 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3132" height="1282" viewBox="0 0 3132 1282" role="img" aria-label="pfk verify run 验证执行与证据落盘" font-family="'Noto Sans CJK SC','Noto Sans SC','Microsoft YaHei','WenQuanYi Micro Hei','Segoe UI',sans-serif">
+<title>pfk verify run 验证执行与证据落盘</title>
+<desc>新功能验收 · pfk verify run 验证执行与证据落盘 · verify-run</desc>
+<metadata id="state-machine-evidence">{&quot;schema_version&quot;:1,&quot;generator&quot;:&quot;state-machine-evidence@0.1.0&quot;,&quot;acceptance&quot;:{&quot;kind&quot;:&quot;feature&quot;,&quot;id&quot;:&quot;framework&quot;,&quot;title&quot;:&quot;project-framework-kit 开发框架 CLI&quot;,&quot;ref&quot;:&quot;v0.1.0&quot;},&quot;machine&quot;:{&quot;id&quot;:&quot;verify-run&quot;,&quot;title&quot;:&quot;pfk verify run 验证执行与证据落盘&quot;,&quot;audience&quot;:&quot;AI 提交者 / 验收者&quot;,&quot;initial&quot;:&quot;invoke&quot;,&quot;direction&quot;:&quot;LR&quot;}}</metadata>
+<defs><marker id="arrow-verify-run" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 Z" fill="#6e7781"/></marker></defs>
+<rect x="0" y="0" width="3132" height="1282" fill="#f6f8fa"/>
+<rect x="0" y="0" width="3132" height="6" fill="#8250df"/>
+<rect x="36" y="162" width="3060" height="885" rx="18" fill="#d8dee4" opacity="0.45"/>
+<rect x="36" y="159" width="3060" height="885" rx="18" fill="#ffffff" stroke="#d8dee4" stroke-width="1.2"/>
+<rect x="48" y="30" width="92" height="28" rx="14" fill="#8250df"/>
+<text x="94" y="48.5" font-size="12.5" fill="#ffffff" font-weight="700" text-anchor="middle">新功能验收</text>
+<text x="152" y="49" font-size="13" fill="#57606a" font-weight="500" text-anchor="start">project-framework-kit 开发框架 CLI · v0.1.0</text>
+<rect x="2892" y="30" width="192" height="28" rx="14" fill="#eef1f4" stroke="#d0d7de" stroke-width="1"/>
+<text x="2988" y="48.5" font-size="12" fill="#424a53" font-weight="600" text-anchor="middle">使用方 · AI 提交者 / 验收者</text>
+<text x="48" y="101" font-size="28" fill="#1f2328" font-weight="700" text-anchor="start">pfk verify run 验证执行与证据落盘</text>
+<text x="48" y="130" font-size="13.5" fill="#57606a" font-weight="400" text-anchor="start">从参数解析、doctor、顺序 feature checks、artifact 校验到 manifest / latest / decisions 落盘；按真实退出码与失败分支绘制。</text>
+<g transform="translate(69,177)">
+<path d="M 281.77 324.25 L 463 440 L 602 440" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-verify-run)"/>
+<path d="M 324 277.29 L 463 284.5 L 602 284.5" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-verify-run)"/>
+<path d="M 292.99 217.25 L 463 121.5 L 602 121.5" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-verify-run)"/>
+<path d="M 833.47 394 L 978.5 330.75 L 1229 330.75 L 1494 330.75 L 1759 330.75 L 2024 330.75 L 2163 330.75" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-verify-run)"/>
+<path d="M 854 471.44 L 978.5 502.5 L 1103 502.5" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-verify-run)"/>
+<path d="M 1170.85 548.5 L 1103 602.17 L 1103 615.58 L 1229 629 L 1355 615.58 L 1355 602.17 L 1287.15 548.5" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-verify-run)"/>
+<path d="M 1355 459.35 L 1494 411.75 L 1759 411.75 L 2024 411.75 L 2183.91 481.75" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-verify-run)"/>
+<path d="M 1355 513.08 L 1494 524.75 L 1759 524.75 L 2024 524.75 L 2163 526.32" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-verify-run)"/>
+<path d="M 1295.61 548.5 L 1494 685.5 L 1633 685.5" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-verify-run)"/>
+<path d="M 1885 710.58 L 2024 738.25 L 2163 738.25" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-verify-run)"/>
+<path d="M 1885 654.12 L 2024 619.5 L 2163 571.37" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-verify-run)"/>
+<path d="M 2415 330.75 L 2542.5 330.75 L 2715.22 462.25" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-verify-run)"/>
+<path d="M 2415 527.75 L 2542.5 527.75 L 2670 525.74" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-verify-run)"/>
+<path d="M 2415 738.25 L 2542.5 738.25 L 2723.32 585.25" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-verify-run)"/>
+<g data-state="invoke">
+<rect x="72" y="217.25" width="252" height="107" rx="15" fill="#ffffff" stroke="#57606a" stroke-width="2.4"/>
+<rect x="86" y="227.25" width="36" height="17" rx="8.5" fill="#1f2328"/>
+<text x="104" y="239.75" font-size="10.2" fill="#ffffff" font-weight="700" text-anchor="middle">初始</text>
+<text x="198" y="264.75" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">解析 verify run 调用</text>
+<text x="198" y="287.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">校验 --feature / --note / --json /</text>
+<text x="198" y="303.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">--root 与多余参数</text>
+</g>
+<g data-state="usage-error">
+<rect x="602" y="68" width="252" height="107" rx="15" fill="#ffebe9" stroke="#ff8182" stroke-width="1.3"/>
+<rect x="606" y="72" width="244" height="99" rx="11" fill="none" stroke="#ff8182" stroke-width="1" opacity="0.8"/>
+<rect x="616" y="78" width="36" height="17" rx="8.5" fill="#1a7f37"/>
+<text x="634" y="90.5" font-size="10.2" fill="#ffffff" font-weight="700" text-anchor="middle">终态</text>
+<text x="728" y="115.5" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">用法错误</text>
+<text x="728" y="138.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">多余参数或未知子命令；退出 2；不写</text>
+<text x="728" y="154.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">manifest</text>
+</g>
+<g data-state="config-error">
+<rect x="602" y="223" width="252" height="123" rx="15" fill="#ffebe9" stroke="#ff8182" stroke-width="1.3"/>
+<rect x="606" y="227" width="244" height="115" rx="11" fill="none" stroke="#ff8182" stroke-width="1" opacity="0.8"/>
+<rect x="616" y="233" width="36" height="17" rx="8.5" fill="#1a7f37"/>
+<text x="634" y="245.5" font-size="10.2" fill="#ffffff" font-weight="700" text-anchor="middle">终态</text>
+<text x="728" y="270.5" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">配置或 feature 解析失败</text>
+<text x="728" y="293.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">配置缺失或非法、未知 feature、未指定</text>
+<text x="728" y="309.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">--feature 且 feature 数量不为 1；退</text>
+<text x="728" y="325.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">出 2；不写 manifest</text>
+</g>
+<g data-state="doctor">
+<rect x="602" y="394" width="252" height="92" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="728" y="426.5" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">执行 doctor</text>
+<text x="728" y="449.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">Node、git、工作树顶层、配置、</text>
+<text x="728" y="465.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">no-comment lint、工作区干净</text>
+</g>
+<g data-state="inconclusive">
+<rect x="2163" y="284.75" width="252" height="92" rx="15" fill="#fff8c5" stroke="#d4a72c" stroke-width="1.3"/>
+<text x="2289" y="317.25" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">verdict=inconclusive</text>
+<text x="2289" y="340.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">doctor 存在 fail 项；跳过全部</text>
+<text x="2289" y="356.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">feature check；退出 2</text>
+</g>
+<g data-state="checks">
+<rect x="1103" y="456.5" width="252" height="92" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="1229" y="489" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">顺序执行 feature checks</text>
+<text x="1229" y="512" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">每项写 checks/NN-name.log 并登记</text>
+<text x="1229" y="528" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">artifact；默认超时 300 秒</text>
+</g>
+<g data-state="artifacts">
+<rect x="1633" y="639.5" width="252" height="92" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="1759" y="672" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">收集并校验声明的 artifacts</text>
+<text x="1759" y="695" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">声明路径必须存在；按 path、sha256、</text>
+<text x="1759" y="711" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">bytes 记录</text>
+</g>
+<g data-state="fail">
+<rect x="2163" y="481.75" width="252" height="92" rx="15" fill="#ffebe9" stroke="#ff8182" stroke-width="1.3"/>
+<text x="2289" y="514.25" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">verdict=fail</text>
+<text x="2289" y="537.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">检查非 0、超时或缺少 artifact；退出</text>
+<text x="2289" y="553.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">1</text>
+</g>
+<g data-state="pass">
+<rect x="2163" y="700.25" width="252" height="76" rx="15" fill="#dafbe1" stroke="#4ac26b" stroke-width="1.3"/>
+<text x="2289" y="732.75" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">verdict=pass</text>
+<text x="2289" y="755.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">全部 check 与 artifact 通过；退出 0</text>
+</g>
+<g data-state="records">
+<rect x="2670" y="462.25" width="252" height="123" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<rect x="2674" y="466.25" width="244" height="115" rx="11" fill="none" stroke="#54aeff" stroke-width="1" opacity="0.8"/>
+<rect x="2684" y="472.25" width="36" height="17" rx="8.5" fill="#1a7f37"/>
+<text x="2702" y="484.75" font-size="10.2" fill="#ffffff" font-weight="700" text-anchor="middle">终态</text>
+<text x="2796" y="509.75" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">写入证据记录</text>
+<text x="2796" y="532.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">manifest.json、</text>
+<text x="2796" y="548.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">.task/verify/latest.json、</text>
+<text x="2796" y="564.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">decisions.tsv 追加行</text>
+</g>
+<rect x="390.5" y="397.5" width="145" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="463" y="413.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">子命令与参数解析通过</text>
+<text x="463" y="428.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[选项合法且无多余参数]</text>
+<text x="463" y="443.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 解析 --root；加载</text>
+<text x="463" y="458.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">verify.config.json 并</text>
+<text x="463" y="473.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">resolveFeature</text>
+<rect x="379" y="227" width="168" height="115" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="463" y="243" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">配置或 feature 解析失败</text>
+<text x="463" y="258" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[配置缺失或非法、未知</text>
+<text x="463" y="273" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">feature、未指定</text>
+<text x="463" y="288" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">--feature 且 feature 数</text>
+<text x="463" y="303" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">量不为 1]</text>
+<text x="463" y="318" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 输出错误；退出 2；不创建</text>
+<text x="463" y="333" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">manifest</text>
+<rect x="385" y="86.5" width="156" height="70" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="463" y="102.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">参数用法错误</text>
+<text x="463" y="117.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[存在多余参数或未知子命</text>
+<text x="463" y="132.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">令]</text>
+<text x="463" y="147.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 输出错误与用法；退出 2</text>
+<rect x="1410" y="280.75" width="168" height="100" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="1494" y="296.75" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">doctor 未通过</text>
+<text x="1494" y="311.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[任一 doctor check 为</text>
+<text x="1494" y="326.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">fail]</text>
+<text x="1494" y="341.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 记录 doctor.json；不执行</text>
+<text x="1494" y="356.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">feature check；</text>
+<text x="1494" y="371.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">exitCode=2</text>
+<rect x="909" y="460" width="139" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="978.5" y="476" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">doctor 全部通过</text>
+<text x="978.5" y="491" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[所有 doctor check 为</text>
+<text x="978.5" y="506" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">pass]</text>
+<text x="978.5" y="521" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 按配置顺序开始执行</text>
+<text x="978.5" y="536" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">checks</text>
+<rect x="1148" y="586.5" width="162" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="1229" y="602.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">当前检查通过</text>
+<text x="1229" y="617.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[exit 0 且未超时]</text>
+<text x="1229" y="632.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 写 checks/NN-name.log；</text>
+<text x="1229" y="647.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">登记 artifact；执行下一</text>
+<text x="1229" y="662.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">项</text>
+<rect x="1678" y="369.25" width="162" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="1759" y="385.25" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">检查非 0 退出</text>
+<text x="1759" y="400.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[exit code 非 0]</text>
+<text x="1759" y="415.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 记录 exit code 与输出摘</text>
+<text x="1759" y="430.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">要；停止后续检查；</text>
+<text x="1759" y="445.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">exitCode=1</text>
+<rect x="1675" y="482.25" width="168" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="1759" y="498.25" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">检查超时</text>
+<text x="1759" y="513.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[超过 timeoutSeconds]</text>
+<text x="1759" y="528.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 杀死进程组；code=124；详</text>
+<text x="1759" y="543.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">情标注超时；停止后续检查</text>
+<text x="1759" y="558.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">；exitCode=1</text>
+<rect x="1418.5" y="650.5" width="151" height="70" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="1494" y="666.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">全部检查通过</text>
+<text x="1494" y="681.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[最后一项 exit 0 且未超</text>
+<text x="1494" y="696.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">时]</text>
+<text x="1494" y="711.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 按顺序完成全部 checks</text>
+<rect x="1943" y="695.75" width="162" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="2024" y="711.75" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">artifact 校验通过</text>
+<text x="2024" y="726.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[声明的路径全部存在；未</text>
+<text x="2024" y="741.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">声明时跳过]</text>
+<text x="2024" y="756.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 计算 sha256 与 bytes 并</text>
+<text x="2024" y="771.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">入 manifest；exitCode=0</text>
+<rect x="1940" y="584.5" width="168" height="70" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="2024" y="600.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">声明的 artifact 缺失</text>
+<text x="2024" y="615.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[任一声明路径缺失或解析</text>
+<text x="2024" y="630.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">到仓库外]</text>
+<text x="2024" y="645.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 记录缺失列表；exitCode=1</text>
+<rect x="2470" y="295.75" width="145" height="70" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="2542.5" y="311.75" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">落盘</text>
+<text x="2542.5" y="326.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 写 manifest.json；写</text>
+<text x="2542.5" y="341.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">latest.json；追加</text>
+<text x="2542.5" y="356.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">decisions.tsv</text>
+<rect x="2470" y="492.75" width="145" height="70" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="2542.5" y="508.75" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">落盘</text>
+<text x="2542.5" y="523.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 写 manifest.json；写</text>
+<text x="2542.5" y="538.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">latest.json；追加</text>
+<text x="2542.5" y="553.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">decisions.tsv</text>
+<rect x="2470" y="703.25" width="145" height="70" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="2542.5" y="719.25" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">落盘</text>
+<text x="2542.5" y="734.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 写 manifest.json；写</text>
+<text x="2542.5" y="749.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">latest.json；追加</text>
+<text x="2542.5" y="764.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">decisions.tsv</text>
+</g>
+<circle cx="54" cy="1074" r="6" fill="#ffffff" stroke="#c6cbd1" stroke-width="1.3"/>
+<text x="66" y="1078.5" font-size="12" fill="#57606a" font-weight="500" text-anchor="start">普通</text>
+<circle cx="118.4" cy="1074" r="6" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="130.4" y="1078.5" font-size="12" fill="#57606a" font-weight="500" text-anchor="start">信息</text>
+<circle cx="182.8" cy="1074" r="6" fill="#dafbe1" stroke="#4ac26b" stroke-width="1.3"/>
+<text x="194.8" y="1078.5" font-size="12" fill="#57606a" font-weight="500" text-anchor="start">成功</text>
+<circle cx="247.2" cy="1074" r="6" fill="#fff8c5" stroke="#d4a72c" stroke-width="1.3"/>
+<text x="259.2" y="1078.5" font-size="12" fill="#57606a" font-weight="500" text-anchor="start">注意</text>
+<circle cx="311.6" cy="1074" r="6" fill="#ffebe9" stroke="#ff8182" stroke-width="1.3"/>
+<text x="323.6" y="1078.5" font-size="12" fill="#57606a" font-weight="500" text-anchor="start">风险</text>
+<text x="48" y="1108" font-size="12" fill="#57606a" font-weight="700" text-anchor="start">说明</text>
+<text x="48" y="1130" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="1130" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">manifest 总是写入 .task/evidence/&lt;run-id&gt;/manifest.json；doctor 失败也会得到 inconclusive 的 manifest，而配置或 feature 解析失败与用法错误发生在 runFeature 之前，不产生 manifest。</text>
+<text x="48" y="1148" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="1148" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">doctor 固定检查 Node 不低于 20.12、git 可用、git 工作树根目录、verify.config.json 合法、no-comment lint、工作区干净。</text>
+<text x="48" y="1166" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="1166" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">verdict 与退出码：pass=0、fail=1、inconclusive=2；checks 按 verify.config.json 的顺序执行，首个失败或超时即停止后续检查。</text>
+<text x="48" y="1184" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="1184" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">检查日志写为 checks/NN-name.log 并登记为 artifact；doctor.json 也登记为 artifact，声明的 artifacts 逐个计算 sha256 与 bytes。</text>
+<text x="48" y="1202" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="1202" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">latest.json 记录最近一次 run 的 run_id、feature、git_sha、manifest、verdict、exit_code；decisions.tsv 首行为表头，每次运行追加一行。</text>
+<text x="48" y="1220" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="1220" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">失败、超时与缺失 artifact 的详情写入 manifest.error 与对应 check.detail；checks 中的 doctor 项在 feature check 之前，首个 feature check 失败后不再执行后续项。</text>
+<text x="48" y="1260" font-size="11.5" fill="#6e7781" font-weight="500" text-anchor="start">新功能验收 · framework · verify-run</text>
+<text x="3084" y="1260" font-size="11.5" fill="#6e7781" font-weight="500" text-anchor="end" font-family="'DejaVu Sans Mono','Cascadia Mono','Consolas','SFMono-Regular','Menlo','Noto Sans CJK SC',monospace">state-machine-evidence v0.1.0</text>
+</svg>

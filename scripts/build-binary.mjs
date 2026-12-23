@@ -79,10 +79,9 @@ const seaConfig = {
   assets: {
     'skills.json': skillsFile,
     'templates.json': templatesFile,
-    'font-latin.ttf': join(root, 'assets', 'fonts', 'DejaVuSans.ttf'),
-    'font-latin-bold.ttf': join(root, 'assets', 'fonts', 'DejaVuSans-Bold.ttf'),
+    'font-regular.otf': join(root, 'assets', 'fonts', 'NotoSansCJKsc-Regular.otf'),
+    'font-bold.otf': join(root, 'assets', 'fonts', 'NotoSansCJKsc-Bold.otf'),
     'font-mono.ttf': join(root, 'assets', 'fonts', 'DejaVuSansMono.ttf'),
-    'font-cjk.ttf': join(root, 'assets', 'fonts', 'DroidSansFallbackFull.ttf'),
     'resvg.wasm': join(root, 'node_modules', '@resvg', 'resvg-wasm', 'index_bg.wasm'),
   },
 };

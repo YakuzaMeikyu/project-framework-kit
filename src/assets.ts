@@ -87,10 +87,9 @@ export interface FontAsset {
 }
 
 export const FONT_ASSETS: FontAsset[] = [
-  { key: 'font-latin.ttf', file: 'DejaVuSans.ttf' },
-  { key: 'font-latin-bold.ttf', file: 'DejaVuSans-Bold.ttf' },
+  { key: 'font-regular.otf', file: 'NotoSansCJKsc-Regular.otf' },
+  { key: 'font-bold.otf', file: 'NotoSansCJKsc-Bold.otf' },
   { key: 'font-mono.ttf', file: 'DejaVuSansMono.ttf' },
-  { key: 'font-cjk.ttf', file: 'DroidSansFallbackFull.ttf' },
 ];
 
 export function loadFontBuffers(): Uint8Array[] {

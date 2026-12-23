@@ -26,7 +26,7 @@ project-framework-kit/
 ├── templates/                      pfk init 写入目标项目的模板
 │   ├── AGENTS.md
 │   └── verify.config.json
-├── assets/fonts/                   状态机 PNG 渲染内置字体（DejaVu + Droid Sans Fallback）
+├── assets/fonts/                   状态机 PNG 渲染内置字体（Noto Sans CJK SC 子集 + DejaVu Sans Mono）
 ├── scripts/
 │   ├── build.mjs                   构建 dist/cli.js（ESM bundle，可用于 npm link）
 │   ├── build-binary.mjs            构建 Node SEA 可执行文件 dist/bin/pfk-<os>-<arch>
@@ -214,20 +214,28 @@ pfk state-machine view --port 4389
 - 验收证据根目录默认是当前目录的 `state-machine-evidence/acceptance`，可用 `--root <dir>` 或 `PFK_ACCEPTANCE_ROOT` 覆盖。`render` 要求输入位于根目录内。
 - 一份定义 1–8 个状态机；每个 2–16 个状态、1–40 条迁移；`initial` 必须存在、所有状态从 `initial` 可达；支持环与自环；未知字段、重复状态/迁移、坏枚举会被拒绝。
 - 输出：`<machine-id>.svg`、`<machine-id>.png`、`evidence.json`（验收类型、定义 SHA-256、每张图 SHA-256 / bytes / 尺寸、无时间戳可复现）、`index.html`（验收详情页）、`acceptance/index.html`（静态画廊）。
-- 渲染 PNG 用 `@resvg/resvg-wasm` 与内嵌字体（DejaVu Sans / DejaVu Sans Mono + Droid Sans Fallback 中文回退），不依赖系统字体，重复渲染字节一致。
+- 渲染 PNG 用 `@resvg/resvg-wasm` 与内嵌字体（Noto Sans CJK SC Regular/Bold 子集 + DejaVu Sans Mono，OFL/DejaVu 许可随 `assets/fonts/` 附带），单字体族覆盖中英文，不依赖系统字体，重复渲染字节一致。
 - `view` 只允许绑定 `127.0.0.1` / `localhost`，只接受 GET/HEAD，拒绝越出根目录的路径。
 - 完整字段契约与给 subagent 的绘制流程见内置 skill：`.agents/skills/state-machine-evidence/SKILL.md`。
 
 ## 本仓库的状态机验收证据
 
-本仓库自己的功能证据由 subagent 读取最终源码、测试与 diff 后使用内置工具绘制并渲染，存于 `state-machine-evidence/acceptance/`：
+本仓库自己的功能证据由 subagent 读取最终源码、测试与 diff 后使用内置工具绘制并渲染，存于 `state-machine-evidence/acceptance/framework/`（kind=feature，ref=`v0.1.0`）：
 
 - 定义：`state-machine-evidence/acceptance/framework/acceptance.yaml`
 - 验收详情页：`state-machine-evidence/acceptance/framework/index.html`
 - 静态画廊：`state-machine-evidence/acceptance/index.html`
-- 各状态机 PNG/SVG 与 `evidence.json` 位于同一目录。
+- 证据记录：`state-machine-evidence/acceptance/framework/evidence.json`（定义与每张图的 SHA-256、bytes、尺寸；重复渲染字节一致）
+- 3 张状态机图：
+  - `verify-run`（10 状态 / 14 迁移）：`pfk verify run` 从参数解析、doctor、顺序 checks、artifacts 到 manifest / latest / decisions 落盘，覆盖 usage/config 错误、inconclusive、fail、pass。
+  - `skills-init`（7 状态 / 11 迁移）：`pfk init` / `pfk skills install` 的内置 skills 生成、幂等、冲突保护与未知 `--skill`。
+  - `state-machine-render`（12 状态 / 13 迁移）：`pfk state-machine validate` / `render` 的校验、渲染、证据写入、过期产物清理与坏定义/越界拒绝。
 
 ![verify 运行状态机](state-machine-evidence/acceptance/framework/verify-run.png)
+
+![内置 skills 生成状态机](state-machine-evidence/acceptance/framework/skills-init.png)
+
+![状态机渲染状态机](state-machine-evidence/acceptance/framework/state-machine-render.png)
 
 ## 开发本仓库
 
@@ -256,6 +264,7 @@ npm run verify -- run --feature framework
 
 - `pfk` 是 Node SEA 单文件可执行程序，体积约 160 MB（含 Node 运行时、TypeScript 编译器、字体与 wasm）；这是为「零运行时依赖的单文件二进制」付出的代价。
 - `pfk verify` 要求工作目录是 git 仓库顶层；manifest 用 git SHA 绑定代码，工作区不干净时只能得到 `inconclusive`。
+- 状态机 PNG 使用内嵌的 Noto Sans CJK SC 子集（Latin、常用标点、全角符号与 U+4E00–U+9FFF 汉字）与 DejaVu Sans Mono；超出子集范围的字符（如日文假名、CJK 扩展 A 区、emoji）不会渲染；需要时替换 `assets/fonts/` 后重建二进制。
 - 检查命令通过系统 shell 执行，跨平台脚本需自行兼容（CI 的 `check` 只在 ubuntu 运行 `verify`）。
 - 状态机预览只绑定回环地址，不做鉴权；画廊是静态快照，不代替人类验收结论。
 - `pfk init` 只在目标已有 `package.json` 时补 npm scripts，不创建 `package.json`；不覆盖已存在的 `AGENTS.md`、`verify.config.json` 与同名脚本。
