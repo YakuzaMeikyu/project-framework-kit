@@ -43,18 +43,20 @@ project-framework-kit/
 
 在 [Releases](https://github.com/YakuzaMeikyu/project-framework-kit/releases) 下载对应平台的文件：
 
-| 平台 | 文件 |
-|---|---|
-| Linux x64 | `pfk-linux-x64` |
-| macOS Apple Silicon | `pfk-darwin-arm64` |
-| macOS Intel | `pfk-darwin-x64` |
-| Windows x64 | `pfk-win-x64.exe` |
+| 平台 | 文件 | 来源 |
+|---|---|---|
+| Linux x64 | `pfk-linux-x64` | GitHub Release 自动构建 |
+| Windows x64 | `pfk-win-x64.exe` | GitHub Release 自动构建 |
+| macOS Apple Silicon | `pfk-darwin-arm64` | 在 Mac 上 `npm run build:binary` 本机构建 |
+| macOS Intel | `pfk-darwin-x64` | 在 Mac 上 `npm run build:binary` 本机构建 |
 
 ```bash
 chmod +x pfk-linux-x64
 mv pfk-linux-x64 ~/.local/bin/pfk
 pfk --version
 ```
+
+> 该私有仓库当前没有可用的 macOS GitHub Actions 运行器（macOS job 会被取消/排队），所以 Release 只产出自托管 runner 可用的 linux-x64 与 win-x64 二进制；`scripts/build-binary.mjs` 本身支持在对应平台本机构建，macOS 用户可在 Mac 上克隆后执行 `npm ci && npm run build:binary`。
 
 ### 从源码构建
 
@@ -257,8 +259,8 @@ npm run verify -- run --feature framework
 `.github/workflows/ci.yml`：
 
 - `check`（ubuntu）：`npm ci` → `lint` → `typecheck` → `test` → `build:binary` → `npm run verify -- run --feature framework`；上传验证证据与状态机证据 artifact。
-- `binaries`（ubuntu / macOS x64 / macOS arm64 / windows）：分别在各自平台构建 `pfk-<target>`，执行 `--version` 与 `skills list` 冒烟测试并上传 artifact。
-- `release`（仅 `v*` tag）：汇总四个平台二进制，`gh release create` 发布 GitHub Release（如 `v0.1.0`）。
+- `binaries`（ubuntu-latest → linux-x64、windows-latest → win-x64）：分别在各自平台构建 `pfk-<target>`，执行 `--version` 与 `skills list` 冒烟测试并上传 artifact。macOS 运行器在该私有仓库当前不可用，因此不在矩阵中。
+- `release`（仅 `v*` tag）：汇总矩阵构建出的二进制（linux-x64、win-x64），`gh release create` 发布 GitHub Release（如 `v0.1.0`）。
 
 ## 边界与限制
 
