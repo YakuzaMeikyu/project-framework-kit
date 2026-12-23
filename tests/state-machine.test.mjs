@@ -1,0 +1,220 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { KIND_LABELS, ValidationError, graphIssues, parseAcceptanceDocument, terminalStates } from '../src/state-machine/schema.ts';
+import { renderAcceptanceFile } from '../src/state-machine/evidence.ts';
+import { buildGallery } from '../src/state-machine/gallery.ts';
+import { startGalleryServer } from '../src/state-machine/view.ts';
+
+function sha256(data) {
+  return createHash('sha256').update(data).digest('hex');
+}
+
+function validDoc() {
+  return {
+    schema_version: 1,
+    acceptance: { kind: 'feature', id: 'demo', title: '示例验收' },
+    machines: [{
+      id: 'demo-machine',
+      title: '示例状态机',
+      initial: 'draft',
+      states: [{ id: 'draft', label: '草稿' }, { id: 'done', label: '完成', tone: 'success' }],
+      transitions: [{ from: 'draft', to: 'done', event: '提交' }],
+    }],
+  };
+}
+
+function makeDoc(kind) {
+  return {
+    schema_version: 1,
+    acceptance: { kind, id: kind + '-demo', title: '示例验收 <script>alert(1)</script> & "引号"', ref: 'REF-' + kind.toUpperCase() },
+    machines: [
+      {
+        id: 'review-flow',
+        title: '带分支与自环的评审流程',
+        audience: 'AI 提交者',
+        summary: '验证中文、分支、自环、HTML 转义与哈希记录。',
+        initial: 'draft',
+        states: [
+          { id: 'draft', label: '草稿 & <待提交>', note: '含 < & 的文本必须转义', tone: 'neutral' },
+          { id: 'review', label: '评审中', note: '等待反馈', tone: 'info' },
+          { id: 'blocked', label: '阻断', note: '需要修复', tone: 'warning' },
+          { id: 'done', label: '已接受', note: '可以合并', tone: 'success' },
+          { id: 'rejected', label: '拒绝', note: '结束', tone: 'danger' },
+        ],
+        transitions: [
+          { from: 'draft', to: 'review', event: '提交评审', guard: '条件满足', action: '通知评审者' },
+          { from: 'review', to: 'blocked', event: '发现问题', action: '标记阻断' },
+          { from: 'blocked', to: 'review', event: '修复后复审' },
+          { from: 'review', to: 'done', event: '通过', guard: '所有检查通过' },
+          { from: 'review', to: 'rejected', event: '不通过' },
+          { from: 'review', to: 'review', event: '补充材料', action: '继续评审' },
+        ],
+        notes: ['由测试生成。', '验证图片、HTML 与 JSON 哈希。'],
+      },
+      {
+        id: 'vertical-flow',
+        title: '纵向布局',
+        direction: 'TB',
+        initial: 'start',
+        states: [{ id: 'start', label: '起点' }, { id: 'end', label: '终点' }],
+        transitions: [{ from: 'start', to: 'end', event: '完成' }],
+      },
+    ],
+  };
+}
+
+function writeDoc(root, dirName, doc) {
+  const dir = join(root, dirName);
+  mkdirSync(dir, { recursive: true });
+  const input = join(dir, 'acceptance.yaml');
+  writeFileSync(input, JSON.stringify(doc, null, 2), 'utf8');
+  return { dir, input };
+}
+
+test('schema fills defaults and accepts JSON/YAML text', () => {
+  const doc = parseAcceptanceDocument(JSON.stringify(validDoc()), 'demo');
+  assert.equal(doc.machines[0].direction, 'LR');
+  assert.equal(doc.machines[0].states[0].tone, 'neutral');
+  assert.deepEqual(doc.machines[0].notes, []);
+  assert.deepEqual(terminalStates(doc.machines[0]), ['done']);
+  assert.deepEqual(Object.keys(KIND_LABELS), ['issue', 'feature', 'pr']);
+});
+
+test('schema rejects unknown fields, invalid kind, and bad tone', () => {
+  const unknown = validDoc();
+  unknown.extra = true;
+  assert.throws(() => parseAcceptanceDocument(JSON.stringify(unknown)), (error) => error instanceof ValidationError && error.issues.some((line) => line.includes('Unrecognized key') || line.includes('unrecognized')));
+  const badKind = validDoc();
+  badKind.acceptance.kind = 'pull';
+  assert.throws(() => parseAcceptanceDocument(JSON.stringify(badKind)), ValidationError);
+  const badTone = validDoc();
+  badTone.machines[0].states[0].tone = 'rainbow';
+  assert.throws(() => parseAcceptanceDocument(JSON.stringify(badTone)), ValidationError);
+});
+
+test('graph validation rejects missing initial, duplicate state, missing endpoint and unreachable state', () => {
+  const missingInitial = validDoc();
+  missingInitial.machines[0].initial = 'missing';
+  assert.throws(() => parseAcceptanceDocument(JSON.stringify(missingInitial)), (error) => error instanceof ValidationError && error.issues.some((line) => line.includes('initial')));
+
+  const duplicate = validDoc();
+  duplicate.machines[0].states.push({ id: 'draft', label: '另一个草稿' });
+  assert.throws(() => parseAcceptanceDocument(JSON.stringify(duplicate)), (error) => error instanceof ValidationError && error.issues.some((line) => line.includes('重复')));
+
+  const missingEnd = validDoc();
+  missingEnd.machines[0].transitions[0].to = 'ghost';
+  assert.throws(() => parseAcceptanceDocument(JSON.stringify(missingEnd)), (error) => error instanceof ValidationError && error.issues.some((line) => line.includes('to 指向不存在')));
+
+  const unreachable = validDoc();
+  unreachable.machines[0].states.push({ id: 'lost', label: '孤岛' });
+  assert.throws(() => parseAcceptanceDocument(JSON.stringify(unreachable)), (error) => error instanceof ValidationError && error.issues.some((line) => line.includes('不可达')));
+  assert.ok(graphIssues(parseAcceptanceDocument(JSON.stringify(validDoc()))).length === 0);
+});
+
+test('graph validation allows cycles and self loops and rejects duplicate transitions', () => {
+  const cyclic = validDoc();
+  cyclic.machines[0].transitions.push({ from: 'done', to: 'draft', event: '重新打开' });
+  cyclic.machines[0].transitions.push({ from: 'draft', to: 'draft', event: '继续编辑' });
+  assert.doesNotThrow(() => parseAcceptanceDocument(JSON.stringify(cyclic)));
+  const duplicated = validDoc();
+  duplicated.machines[0].transitions.push({ from: 'draft', to: 'done', event: '提交' });
+  assert.throws(() => parseAcceptanceDocument(JSON.stringify(duplicated)), (error) => error instanceof ValidationError && error.issues.some((line) => line.includes('重复的迁移')));
+});
+
+test('multiple machines require unique ids', () => {
+  const doc = validDoc();
+  doc.machines.push(structuredClone(doc.machines[0]));
+  assert.throws(() => parseAcceptanceDocument(JSON.stringify(doc)), (error) => error instanceof ValidationError && error.issues.some((line) => line.includes('状态机 id 重复')));
+});
+
+test('render writes SVG, PNG, evidence.json, record page, and gallery with consistent hashes', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'pfk-render-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const { dir, input } = writeDoc(root, 'feature-demo', makeDoc('feature'));
+  const outcome = await renderAcceptanceFile(input, { acceptanceRoot: root, rebuildGallery: true });
+  assert.equal(outcome.record.acceptance.kind, 'feature');
+  assert.equal(outcome.record.machines.length, 2);
+  assert.equal(outcome.galleryErrors.length, 0);
+  for (const machine of outcome.record.machines) {
+    const svg = readFileSync(join(dir, machine.svg.file));
+    const png = readFileSync(join(dir, machine.png.file));
+    assert.equal(sha256(svg), machine.svg.sha256);
+    assert.equal(svg.length, machine.svg.bytes);
+    assert.equal(sha256(png), machine.png.sha256);
+    assert.equal(png.length, machine.png.bytes);
+    assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+    assert.ok(machine.png.width >= machine.svg.width);
+    const svgText = svg.toString('utf8');
+    assert.ok(svgText.startsWith('<svg '));
+    assert.ok(!svgText.includes('<script>alert(1)</script>'));
+    assert.ok(svgText.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+    assert.ok(!svgText.includes('onload='));
+  }
+  const evidence = JSON.parse(readFileSync(join(dir, 'evidence.json'), 'utf8'));
+  assert.equal(evidence.source.sha256, sha256(readFileSync(input)));
+  assert.equal(evidence.generator.png_scale, 2);
+  const recordHtml = readFileSync(join(dir, 'index.html'), 'utf8');
+  assert.ok(recordHtml.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+  assert.ok(!recordHtml.includes('<script>alert(1)</script>'));
+  assert.ok(recordHtml.includes('href="evidence.json"'));
+  assert.ok(recordHtml.includes('src="review-flow.png"'));
+  assert.ok(recordHtml.includes('打开 SVG 原图'));
+  const gallery = readFileSync(join(root, 'index.html'), 'utf8');
+  assert.ok(gallery.includes('新功能验收'));
+  assert.ok(gallery.includes('feature-demo/index.html'));
+  assert.ok(!gallery.includes('<script>alert(1)</script>'));
+  assert.ok(!gallery.includes('src="http'));
+  const pngBefore = sha256(readFileSync(join(dir, 'review-flow.png')));
+  const evidenceBefore = readFileSync(join(dir, 'evidence.json'), 'utf8');
+  await renderAcceptanceFile(input, { acceptanceRoot: root, rebuildGallery: true });
+  assert.equal(sha256(readFileSync(join(dir, 'review-flow.png'))), pngBefore);
+  assert.equal(readFileSync(join(dir, 'evidence.json'), 'utf8'), evidenceBefore);
+});
+
+test('rerender removes stale machine artifacts and all three acceptance kinds appear in gallery', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'pfk-kinds-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const kind of ['issue', 'feature', 'pr']) {
+    const { input } = writeDoc(root, kind + '-demo', makeDoc(kind));
+    await renderAcceptanceFile(input, { acceptanceRoot: root, rebuildGallery: true });
+  }
+  const galleryHtml = readFileSync(join(root, 'index.html'), 'utf8');
+  assert.ok(galleryHtml.includes('Issue 验收'));
+  assert.ok(galleryHtml.includes('新功能验收'));
+  assert.ok(galleryHtml.includes('PR 合并前验收'));
+  const gallery = buildGallery(root);
+  assert.equal(gallery.recordCount, 3);
+  const featureInput = join(root, 'feature-demo', 'acceptance.yaml');
+  const shortened = makeDoc('feature');
+  shortened.machines = [shortened.machines[0]];
+  writeFileSync(featureInput, JSON.stringify(shortened, null, 2), 'utf8');
+  const outcome = await renderAcceptanceFile(featureInput, { acceptanceRoot: root, rebuildGallery: true });
+  assert.equal(outcome.record.machines.length, 1);
+  assert.ok(!existsSync(join(root, 'feature-demo', 'vertical-flow.svg')));
+  assert.ok(!existsSync(join(root, 'feature-demo', 'vertical-flow.png')));
+  assert.ok(existsSync(join(root, 'feature-demo', 'review-flow.png')));
+});
+
+test('gallery preview only serves GET/HEAD inside its root', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'pfk-view-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const { input } = writeDoc(root, 'feature-demo', makeDoc('feature'));
+  await renderAcceptanceFile(input, { acceptanceRoot: root, rebuildGallery: true });
+  const server = await startGalleryServer(root, { port: 0 });
+  t.after(async () => server.close());
+  const home = await fetch(server.url);
+  assert.equal(home.status, 200);
+  assert.match(home.headers.get('content-type') ?? '', /text\/html/);
+  assert.ok((await home.text()).includes('验收证据静态画廊'));
+  const png = await fetch(server.url + 'feature-demo/review-flow.png');
+  assert.equal(png.status, 200);
+  assert.equal(png.headers.get('content-type'), 'image/png');
+  const denied = await fetch(server.url, { method: 'POST' });
+  assert.equal(denied.status, 405);
+  const escaped = await fetch(server.url + '..%2F..%2Fpackage.json');
+  assert.equal(escaped.status, 403);
+});

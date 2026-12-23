@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>验收状态机证据</title>
+<style>
+:root{color-scheme:light;--bg:#f6f8fa;--ink:#1f2328;--muted:#57606a;--line:#d0d7de;--soft:#f0f3f6}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;color:var(--ink);background:linear-gradient(180deg,#eef3fb 0,#f6f8fa 360px);font-family:"Segoe UI","Microsoft YaHei","Noto Sans SC",sans-serif;line-height:1.55}
+a{color:#0969da;text-decoration:none}a:hover{text-decoration:underline}
+.page{max-width:1180px;margin:0 auto;padding:44px 28px 72px}
+.topline{display:flex;justify-content:space-between;align-items:center;gap:16px;color:var(--muted);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.brandmark{font-weight:750;color:#424a53}
+h1{font-size:34px;line-height:1.2;margin:20px 0 12px;letter-spacing:-.02em}
+.lede{font-size:16px;color:var(--muted);max-width:760px;margin:0 0 30px}
+.badge{display:inline-flex;align-items:center;border:1px solid transparent;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.kind-issue{background:#ddf4ff;border-color:#54aeff;color:#0969da}
+.kind-feature{background:#fbefff;border-color:#c297ff;color:#8250df}
+.kind-pr{background:#dafbe1;border-color:#4ac26b;color:#1a7f37}
+.mono,code{font-family:"Cascadia Mono","Consolas","SFMono-Regular",monospace}
+.group{margin:34px 0 0}.group-head{display:flex;align-items:baseline;gap:12px;border-bottom:1px solid var(--line);padding-bottom:8px}.group-head h2{font-size:19px;margin:0}.group-head span{font-size:12px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:18px;margin-top:16px}
+.record-card{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#fff;color:inherit;box-shadow:0 2px 10px rgba(31,35,40,.05);transition:transform .15s ease,box-shadow .15s ease}
+.record-card:hover{text-decoration:none;transform:translateY(-2px);box-shadow:0 8px 24px rgba(31,35,40,.11)}
+.thumb{display:flex;align-items:center;justify-content:center;background:#eaeef2;border-bottom:1px solid var(--line);height:190px;overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:contain}
+.record-body{padding:16px 18px 18px}.record-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:12px}.record-body h3{font-size:17px;line-height:1.35;margin:10px 0 6px}.record-body p{color:var(--muted);font-size:13px;margin:0}.record-foot{margin-top:12px;font-size:12px;color:var(--muted)}
+.empty{border:1px dashed #afb8c1;background:#fff;border-radius:16px;padding:28px;color:var(--muted)}
+.empty code{color:var(--ink)}
+.hero{border:1px solid var(--line);background:#fff;border-radius:20px;padding:28px 30px;box-shadow:0 2px 12px rgba(31,35,40,.05)}
+.hero .eyebrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.hero h1{margin:12px 0 8px}.hero .sub{color:var(--muted);margin:0;font-size:15px}
+.facts{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:18px;font-size:12.5px;color:var(--muted)}.facts strong{color:var(--ink);font-weight:600}
+.back{display:inline-block;margin-bottom:18px;font-size:13px;font-weight:600}
+.machine{margin-top:24px;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:#fff;box-shadow:0 2px 12px rgba(31,35,40,.05)}
+.machine-head{display:flex;justify-content:space-between;gap:18px;align-items:flex-start;padding:22px 26px 16px}.machine-head h2{margin:4px 0 6px;font-size:21px}.machine-head p{margin:0;color:var(--muted);font-size:13px}
+.kicker{margin:0!important;font-size:11px!important;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#8250df!important}
+.stats{flex:0 0 auto;text-align:right;font-size:12px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:8px 12px;white-space:nowrap}
+.diagram{margin:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:#f6f8fa;padding:14px;overflow:auto}
+.diagram img{display:block;width:100%;height:auto;border-radius:10px}
+.links{display:flex;flex-wrap:wrap;gap:8px 18px;padding:13px 26px;font-size:12.5px;font-weight:600}
+.provenance{margin-top:24px;border:1px solid var(--line);background:#fff;border-radius:16px;padding:22px 26px}.provenance h2{margin:0 0 12px;font-size:17px}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:7px 16px;margin:0;font-size:12.5px}.kv dt{color:var(--muted)}.kv dd{margin:0;overflow-wrap:anywhere}
+.hash{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.foot{margin-top:26px;color:var(--muted);font-size:12px}
+@media(max-width:700px){.page{padding:28px 16px 48px}h1{font-size:28px}.machine-head{display:block}.stats{display:inline-block;margin-top:12px;text-align:left}.kv{grid-template-columns:1fr}.hero{padding:22px}}
+</style>
+</head>
+<body>
+<main class="page">
+<div class="topline"><span class="brandmark">project-framework-kit · state-machine</span><span>验收证据静态画廊</span></div>
+<h1>把状态机定义变成验收证据</h1>
+<p class="lede">AI 提交一份状态机定义，工具自动排版并渲染 SVG / PNG，同时生成可追溯的哈希记录。按 Issue 验收、新功能验收、PR 合并前验收归档。</p>
+<section class="group"><div class="group-head"><h2>新功能验收</h2><span>1 条</span></div><div class="grid"><a class="record-card" href="framework/index.html">
+<div class="thumb"><img src="framework/verify-run.png" alt="pfk verify run 验证执行与证据落盘 状态机图" loading="lazy"></div>
+<div class="record-body">
+<div class="record-meta"><span class="badge kind-feature">新功能验收</span><span class="mono">framework</span></div>
+<h3>project-framework-kit 开发框架 CLI</h3><p>从参数解析、doctor、顺序 feature checks、artifact 校验到 manifest / latest / decisions 落盘；按真实退出码与失败分支绘制。</p>
+<div class="record-foot">3 张图 · verify-run.svg · verify-run.png</div>
+</div></a></div></section>
+<p class="foot">静态快照，无外部资源、无运行时脚本。验收结论由对应评审者给出，本页只呈现证据。</p>
+</main>
+</body>
+</html>

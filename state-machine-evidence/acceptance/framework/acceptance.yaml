@@ -1,0 +1,350 @@
+schema_version: 1
+acceptance:
+  kind: feature
+  id: framework
+  title: "project-framework-kit 开发框架 CLI"
+  ref: "v0.1.0"
+machines:
+  - id: verify-run
+    title: "pfk verify run 验证执行与证据落盘"
+    audience: "AI 提交者 / 验收者"
+    summary: "从参数解析、doctor、顺序 feature checks、artifact 校验到 manifest / latest / decisions 落盘；按真实退出码与失败分支绘制。"
+    direction: LR
+    initial: invoke
+    states:
+      - id: invoke
+        label: "解析 verify run 调用"
+        note: "校验 --feature / --note / --json / --root 与多余参数"
+        tone: neutral
+      - id: usage-error
+        label: "用法错误"
+        note: "多余参数或未知子命令；退出 2；不写 manifest"
+        tone: danger
+      - id: config-error
+        label: "配置或 feature 解析失败"
+        note: "配置缺失或非法、未知 feature、未指定 --feature 且 feature 数量不为 1；退出 2；不写 manifest"
+        tone: danger
+      - id: doctor
+        label: "执行 doctor"
+        note: "Node、git、工作树顶层、配置、no-comment lint、工作区干净"
+        tone: info
+      - id: inconclusive
+        label: "verdict=inconclusive"
+        note: "doctor 存在 fail 项；跳过全部 feature check；退出 2"
+        tone: warning
+      - id: checks
+        label: "顺序执行 feature checks"
+        note: "每项写 checks/NN-name.log 并登记 artifact；默认超时 300 秒"
+        tone: info
+      - id: artifacts
+        label: "收集并校验声明的 artifacts"
+        note: "声明路径必须存在；按 path、sha256、bytes 记录"
+        tone: info
+      - id: fail
+        label: "verdict=fail"
+        note: "检查非 0、超时或缺少 artifact；退出 1"
+        tone: danger
+      - id: pass
+        label: "verdict=pass"
+        note: "全部 check 与 artifact 通过；退出 0"
+        tone: success
+      - id: records
+        label: "写入证据记录"
+        note: "manifest.json、.task/verify/latest.json、decisions.tsv 追加行"
+        tone: info
+    transitions:
+      - from: invoke
+        to: doctor
+        event: "子命令与参数解析通过"
+        guard: "选项合法且无多余参数"
+        action: "解析 --root；加载 verify.config.json 并 resolveFeature"
+      - from: invoke
+        to: config-error
+        event: "配置或 feature 解析失败"
+        guard: "配置缺失或非法、未知 feature、未指定 --feature 且 feature 数量不为 1"
+        action: "输出错误；退出 2；不创建 manifest"
+      - from: invoke
+        to: usage-error
+        event: "参数用法错误"
+        guard: "存在多余参数或未知子命令"
+        action: "输出错误与用法；退出 2"
+      - from: doctor
+        to: inconclusive
+        event: "doctor 未通过"
+        guard: "任一 doctor check 为 fail"
+        action: "记录 doctor.json；不执行 feature check；exitCode=2"
+      - from: doctor
+        to: checks
+        event: "doctor 全部通过"
+        guard: "所有 doctor check 为 pass"
+        action: "按配置顺序开始执行 checks"
+      - from: checks
+        to: checks
+        event: "当前检查通过"
+        guard: "exit 0 且未超时"
+        action: "写 checks/NN-name.log；登记 artifact；执行下一项"
+      - from: checks
+        to: fail
+        event: "检查非 0 退出"
+        guard: "exit code 非 0"
+        action: "记录 exit code 与输出摘要；停止后续检查；exitCode=1"
+      - from: checks
+        to: fail
+        event: "检查超时"
+        guard: "超过 timeoutSeconds"
+        action: "杀死进程组；code=124；详情标注超时；停止后续检查；exitCode=1"
+      - from: checks
+        to: artifacts
+        event: "全部检查通过"
+        guard: "最后一项 exit 0 且未超时"
+        action: "按顺序完成全部 checks"
+      - from: artifacts
+        to: pass
+        event: "artifact 校验通过"
+        guard: "声明的路径全部存在；未声明时跳过"
+        action: "计算 sha256 与 bytes 并入 manifest；exitCode=0"
+      - from: artifacts
+        to: fail
+        event: "声明的 artifact 缺失"
+        guard: "任一声明路径缺失或解析到仓库外"
+        action: "记录缺失列表；exitCode=1"
+      - from: inconclusive
+        to: records
+        event: "落盘"
+        action: "写 manifest.json；写 latest.json；追加 decisions.tsv"
+      - from: fail
+        to: records
+        event: "落盘"
+        action: "写 manifest.json；写 latest.json；追加 decisions.tsv"
+      - from: pass
+        to: records
+        event: "落盘"
+        action: "写 manifest.json；写 latest.json；追加 decisions.tsv"
+    notes:
+      - "manifest 总是写入 .task/evidence/<run-id>/manifest.json；doctor 失败也会得到 inconclusive 的 manifest，而配置或 feature 解析失败与用法错误发生在 runFeature 之前，不产生 manifest。"
+      - "doctor 固定检查 Node 不低于 20.12、git 可用、git 工作树根目录、verify.config.json 合法、no-comment lint、工作区干净。"
+      - "verdict 与退出码：pass=0、fail=1、inconclusive=2；checks 按 verify.config.json 的顺序执行，首个失败或超时即停止后续检查。"
+      - "检查日志写为 checks/NN-name.log 并登记为 artifact；doctor.json 也登记为 artifact，声明的 artifacts 逐个计算 sha256 与 bytes。"
+      - "latest.json 记录最近一次 run 的 run_id、feature、git_sha、manifest、verdict、exit_code；decisions.tsv 首行为表头，每次运行追加一行。"
+      - "失败、超时与缺失 artifact 的详情写入 manifest.error 与对应 check.detail；checks 中的 doctor 项在 feature check 之前，首个 feature check 失败后不再执行后续项。"
+  - id: skills-init
+    title: "pfk init / skills install 内置 skills 生成"
+    audience: "AI 提交者 / 验收者"
+    summary: "全新目标写入内置 skills 与项目骨架，重复运行幂等；已有文件内容不同时保护为冲突，未知 --skill 上报，均以退出 1 结束。"
+    direction: LR
+    initial: start
+    states:
+      - id: start
+        label: "解析 init / skills install 调用"
+        note: "读取目标路径、--skill、--force、--json"
+        tone: neutral
+      - id: usage-error
+        label: "用法错误"
+        note: "多于一个目标路径；退出 2"
+        tone: danger
+      - id: install
+        label: "逐文件写入或比较 skills"
+        note: "目标 .agents/skills/<skill>/；缺失则写入"
+        tone: info
+      - id: init-extra
+        label: "init 写入项目骨架"
+        note: "AGENTS.md 与 verify.config.json 仅在缺失时写入；package.json 缺省补 scripts"
+        tone: info
+      - id: finish
+        label: "汇总结果与退出码"
+        note: "存在冲突或未知 skill 时退出 1，否则退出 0"
+        tone: info
+      - id: failed
+        label: "退出 1"
+        note: "冲突文件保持原样；未知 --skill 已上报"
+        tone: danger
+      - id: done
+        label: "退出 0"
+        note: "写入完成或全部未变化"
+        tone: success
+    transitions:
+      - from: start
+        to: usage-error
+        event: "目标路径多于一个"
+        guard: "剩余位置参数大于 1"
+        action: "输出错误；退出 2"
+      - from: start
+        to: install
+        event: "参数解析成功"
+        guard: "路径与选项合法"
+        action: "解析目标目录；按 --skill 或全部内置 skills 安装"
+      - from: install
+        to: install
+        event: "写入内置文件"
+        guard: "目标缺失，或 --force 覆盖"
+        action: "写入 .agents/skills/<skill>/<file>；记入 written"
+      - from: install
+        to: install
+        event: "内容相同"
+        guard: "目标已存在且字节一致"
+        action: "记入 unchanged；不重写"
+      - from: install
+        to: install
+        event: "内容不同且无 --force"
+        guard: "目标已存在且内容不同"
+        action: "记入 conflicts；保留本地文件；继续处理其余文件"
+      - from: install
+        to: install
+        event: "未知 --skill"
+        guard: "名称不在内置 skill 列表"
+        action: "记入 unknown；跳过该 skill；继续处理其余 skill"
+      - from: install
+        to: init-extra
+        event: "init 的 skills 处理完成"
+        guard: "子命令为 init"
+        action: "写 AGENTS.md 与 verify.config.json；已存在则记为 exists"
+      - from: install
+        to: finish
+        event: "skills install 处理完成"
+        guard: "子命令为 skills install"
+        action: "不写 AGENTS.md 与 verify.config.json"
+      - from: init-extra
+        to: finish
+        event: "项目骨架处理完成"
+        action: "仅在 package.json 存在时补 verify、lint、state-machine scripts；同名脚本不改"
+      - from: finish
+        to: failed
+        event: "存在冲突或未知 skill"
+        guard: "conflicts 或 unknown 非空"
+        action: "退出 1；冲突文件未被覆盖"
+      - from: finish
+        to: done
+        event: "无冲突且无未知 skill"
+        guard: "conflicts 与 unknown 均为空"
+        action: "退出 0"
+    notes:
+      - "init 默认安装全部 3 个内置 skills（verify、no-comment-lint、state-machine-evidence；可用 --skill 只选部分）到 <target>/.agents/skills/；skills install 只安装 skills，不写 AGENTS.md 与 verify.config.json。"
+      - "内置 skills 的唯一来源是框架仓库 .agents/skills/；当前每个 skill 仅含 SKILL.md，共 3 个文件。"
+      - "幂等：目标已存在且内容相同记为 unchanged；重复 init 时 AGENTS.md 与 verify.config.json 记为 exists，npm scripts 记为 unchanged。"
+      - "冲突与未知 --skill 都会让 init 或 skills install 退出 1；--force 只覆盖内容不同的已有 skill 文件，内容相同仍为 unchanged。"
+      - "init 仅在目标已有 package.json 时补 npm scripts，分别是 pfk verify、pfk lint、pfk state-machine；package.json 不存在跳过，非法 JSON 记为 invalid 但不单独改变退出码。"
+      - "init 的 --no-agents 与 --no-verify-config 会跳过对应文件；--json 输出结构化结果，非 --json 时把冲突与未知 skill 打到 stderr。"
+  - id: state-machine-render
+    title: "pfk state-machine validate / render 验收证据"
+    audience: "AI 提交者 / 验收者"
+    summary: "validate 只校验不落盘；render 校验、渲染 SVG 与 2× PNG、写 evidence.json 与验收页并重建画廊，拒绝越界输入与坏定义，并清理过期机器产物。"
+    direction: LR
+    initial: start
+    states:
+      - id: start
+        label: "解析 state-machine 调用"
+        note: "读取 validate 或 render、定义路径与 --root"
+        tone: neutral
+      - id: usage-error
+        label: "未知子命令"
+        note: "子命令不在 validate / render / gallery / view；打印用法；退出 2"
+        tone: danger
+      - id: arg-error
+        label: "参数用法错误"
+        note: "validate / render 路径参数数量不等于 1；输出错误；退出 1"
+        tone: danger
+      - id: path-rejected
+        label: "输入不可用"
+        note: "文件不存在，或 render 输入不是文件 / 越出 acceptance root；退出 1，不写文件"
+        tone: danger
+      - id: load
+        label: "加载并校验定义"
+        note: "读取定义文件；YAML 或 JSON 解析、zod 字段约束、图结构校验"
+        tone: info
+      - id: invalid
+        label: "定义校验失败"
+        note: "读取、解析或校验抛错；ValidationError 逐条列出 issues；退出 1；不产生图片或记录"
+        tone: danger
+      - id: validate-done
+        label: "validate 通过"
+        note: "打印验收类型与每图状态、迁移数量；退出 0；不写文件"
+        tone: success
+      - id: render
+        label: "渲染状态机"
+        note: "每图生成 SVG 与 2× PNG，使用内嵌字体与 resvg wasm"
+        tone: info
+      - id: write
+        label: "写入图与证据记录"
+        note: "写 <machine-id>.svg、<machine-id>.png 与 evidence.json"
+        tone: info
+      - id: cleanup
+        label: "清理过期机器产物"
+        note: "删除上一版 evidence.json 中有、当前定义已无的 SVG 与 PNG"
+        tone: info
+      - id: gallery
+        label: "写验收页并重建画廊"
+        note: "写 acceptance/<id>/index.html 与 acceptance/index.html"
+        tone: info
+      - id: done
+        label: "渲染完成"
+        note: "退出 0；输出图与证据路径"
+        tone: success
+    transitions:
+      - from: start
+        to: usage-error
+        event: "未知子命令"
+        guard: "子命令不在 validate / render / gallery / view"
+        action: "输出错误与用法；退出 2"
+      - from: start
+        to: arg-error
+        event: "validate / render 参数数量不合法"
+        guard: "路径参数数量不等于 1"
+        action: "输出错误；退出 1"
+      - from: start
+        to: path-rejected
+        event: "validate 输入不存在"
+        guard: "validate：定义文件不存在"
+        action: "输出错误；退出 1"
+      - from: start
+        to: path-rejected
+        event: "render 输入不可用"
+        guard: "render：文件不存在、越出 acceptance root 或不是文件"
+        action: "输出错误；退出 1；不写文件"
+      - from: start
+        to: load
+        event: "validate 输入存在"
+        guard: "validate：定义文件存在"
+        action: "调用 loadAcceptanceDocument"
+      - from: start
+        to: load
+        event: "render 输入可用"
+        guard: "render：存在、为文件且在 acceptance root 内"
+        action: "调用 loadAcceptanceDocument"
+      - from: load
+        to: invalid
+        event: "读取或定义校验失败"
+        guard: "读取失败，或 YAML 解析、字段约束、图结构校验抛出 ValidationError"
+        action: "ValidationError 列出 issues；退出 1；不写文件"
+      - from: load
+        to: validate-done
+        event: "validate 校验通过"
+        guard: "子命令为 validate"
+        action: "打印状态与迁移统计；退出 0"
+      - from: load
+        to: render
+        event: "render 校验通过"
+        guard: "子命令为 render"
+        action: "准备渲染全部 machine"
+      - from: render
+        to: write
+        event: "全部图渲染完成"
+        action: "写 SVG 与 PNG；构建无时间戳的 evidence.json"
+      - from: write
+        to: cleanup
+        event: "图与 evidence 已写出"
+        action: "对比旧 evidence.json 中登记的机器文件"
+      - from: cleanup
+        to: gallery
+        event: "过期产物已删除"
+        action: "写验收详情页 index.html"
+      - from: gallery
+        to: done
+        event: "详情页与画廊已写出"
+        action: "重建 acceptance/index.html；退出 0"
+    notes:
+      - "validate 只校验并打印统计，不写任何文件；render 要求输入位于 acceptance root 内且为文件，validate 不做 root 归属检查；validate / render 路径参数数量不合法退出 1，未知子命令退出 2。"
+      - "定义校验覆盖 schema_version、acceptance、machine 字段约束与图结构：initial 存在、状态唯一、迁移端点存在、无重复迁移、全部状态可达。"
+      - "render 输出 <machine-id>.svg、<machine-id>.png、evidence.json、<acceptance-id>/index.html 与 acceptance/index.html；PNG 为 2×。"
+      - "evidence.json 记录定义与图片的 SHA-256、bytes 与尺寸，无时间戳；同一份定义重复 render 得到相同字节与哈希。"
+      - "重渲染时对比上一版 evidence.json，删除当前定义已移除的状态机 SVG 与 PNG；校验失败在写入前停止，不改动既有产物。"
+      - "工具不判断验收是否通过，也不触发人工审阅；人工审阅发生在对话、PR 或 Issue，evidence.json 只绑定定义与图片字节。"

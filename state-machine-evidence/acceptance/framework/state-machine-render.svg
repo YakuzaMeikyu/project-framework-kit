@@ -1,0 +1,215 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3679" height="1307" viewBox="0 0 3679 1307" role="img" aria-label="pfk state-machine validate / render 验收证据" font-family="'Noto Sans CJK SC','Noto Sans SC','Microsoft YaHei','WenQuanYi Micro Hei','Segoe UI',sans-serif">
+<title>pfk state-machine validate / render 验收证据</title>
+<desc>新功能验收 · pfk state-machine validate / render 验收证据 · state-machine-render</desc>
+<metadata id="state-machine-evidence">{&quot;schema_version&quot;:1,&quot;generator&quot;:&quot;state-machine-evidence@0.1.0&quot;,&quot;acceptance&quot;:{&quot;kind&quot;:&quot;feature&quot;,&quot;id&quot;:&quot;framework&quot;,&quot;title&quot;:&quot;project-framework-kit 开发框架 CLI&quot;,&quot;ref&quot;:&quot;v0.1.0&quot;},&quot;machine&quot;:{&quot;id&quot;:&quot;state-machine-render&quot;,&quot;title&quot;:&quot;pfk state-machine validate / render 验收证据&quot;,&quot;audience&quot;:&quot;AI 提交者 / 验收者&quot;,&quot;initial&quot;:&quot;start&quot;,&quot;direction&quot;:&quot;LR&quot;}}</metadata>
+<defs><marker id="arrow-state-machine-render" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 Z" fill="#6e7781"/></marker></defs>
+<rect x="0" y="0" width="3679" height="1307" fill="#f6f8fa"/>
+<rect x="0" y="0" width="3679" height="6" fill="#8250df"/>
+<rect x="36" y="162" width="3607" height="910" rx="18" fill="#d8dee4" opacity="0.45"/>
+<rect x="36" y="159" width="3607" height="910" rx="18" fill="#ffffff" stroke="#d8dee4" stroke-width="1.2"/>
+<rect x="48" y="30" width="92" height="28" rx="14" fill="#8250df"/>
+<text x="94" y="48.5" font-size="12.5" fill="#ffffff" font-weight="700" text-anchor="middle">新功能验收</text>
+<text x="152" y="49" font-size="13" fill="#57606a" font-weight="500" text-anchor="start">project-framework-kit 开发框架 CLI · v0.1.0</text>
+<rect x="3439" y="30" width="192" height="28" rx="14" fill="#eef1f4" stroke="#d0d7de" stroke-width="1"/>
+<text x="3535" y="48.5" font-size="12" fill="#424a53" font-weight="600" text-anchor="middle">使用方 · AI 提交者 / 验收者</text>
+<text x="48" y="101" font-size="28" fill="#1f2328" font-weight="700" text-anchor="start">pfk state-machine validate / render 验收证据</text>
+<text x="48" y="130" font-size="13.5" fill="#57606a" font-weight="400" text-anchor="start">validate 只校验不落盘；render 校验、渲染 SVG 与 2× PNG、写 evidence.json 与验收页并重建画廊，拒绝越界输入与坏定义，并清理过期机器产物。</text>
+<g transform="translate(69,177)">
+<path d="M 250.85 336.25 L 463 121.5 L 602 121.5" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-state-machine-render)"/>
+<path d="M 323.19 336.25 L 463 276.5 L 602 276.5" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-state-machine-render)"/>
+<path d="M 324 397.95 L 463 407 L 602 424.05" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-state-machine-render)"/>
+<path d="M 306.85 443.25 L 463 520 L 602 477.78" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-state-machine-render)"/>
+<path d="M 256.28 443.25 L 463 633 L 602 650.05" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-state-machine-render)"/>
+<path d="M 238.65 443.25 L 463 738.5 L 602 700.21" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-state-machine-render)"/>
+<path d="M 784.3 619.5 L 993 449 L 1132 449" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-state-machine-render)"/>
+<path d="M 854 640.06 L 993 612 L 1132 612" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-state-machine-render)"/>
+<path d="M 854 710.19 L 993 759.5 L 1132 759.5" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-state-machine-render)"/>
+<path d="M 1384 759.5 L 1520 759.5 L 1656 759.5" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-state-machine-render)"/>
+<path d="M 1908 759.5 L 2044 759.5 L 2180 759.5" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-state-machine-render)"/>
+<path d="M 2432 759.5 L 2568 759.5 L 2704 759.5" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-state-machine-render)"/>
+<path d="M 2956 759.5 L 3086.5 759.5 L 3217 759.5" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-state-machine-render)"/>
+<g data-state="start">
+<rect x="72" y="336.25" width="252" height="107" rx="15" fill="#ffffff" stroke="#57606a" stroke-width="2.4"/>
+<rect x="86" y="346.25" width="36" height="17" rx="8.5" fill="#1f2328"/>
+<text x="104" y="358.75" font-size="10.2" fill="#ffffff" font-weight="700" text-anchor="middle">初始</text>
+<text x="198" y="383.75" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">解析 state-machine 调用</text>
+<text x="198" y="406.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">读取 validate 或 render、定义路径与</text>
+<text x="198" y="422.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">--root</text>
+</g>
+<g data-state="usage-error">
+<rect x="602" y="68" width="252" height="107" rx="15" fill="#ffebe9" stroke="#ff8182" stroke-width="1.3"/>
+<rect x="606" y="72" width="244" height="99" rx="11" fill="none" stroke="#ff8182" stroke-width="1" opacity="0.8"/>
+<rect x="616" y="78" width="36" height="17" rx="8.5" fill="#1a7f37"/>
+<text x="634" y="90.5" font-size="10.2" fill="#ffffff" font-weight="700" text-anchor="middle">终态</text>
+<text x="728" y="115.5" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">未知子命令</text>
+<text x="728" y="138.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">子命令不在 validate / render /</text>
+<text x="728" y="154.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">gallery / view；打印用法；退出 2</text>
+</g>
+<g data-state="arg-error">
+<rect x="602" y="223" width="252" height="107" rx="15" fill="#ffebe9" stroke="#ff8182" stroke-width="1.3"/>
+<rect x="606" y="227" width="244" height="99" rx="11" fill="none" stroke="#ff8182" stroke-width="1" opacity="0.8"/>
+<rect x="616" y="233" width="36" height="17" rx="8.5" fill="#1a7f37"/>
+<text x="634" y="245.5" font-size="10.2" fill="#ffffff" font-weight="700" text-anchor="middle">终态</text>
+<text x="728" y="270.5" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">参数用法错误</text>
+<text x="728" y="293.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">validate / render 路径参数数量不等于</text>
+<text x="728" y="309.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">1；输出错误；退出 1</text>
+</g>
+<g data-state="path-rejected">
+<rect x="602" y="378" width="252" height="123" rx="15" fill="#ffebe9" stroke="#ff8182" stroke-width="1.3"/>
+<rect x="606" y="382" width="244" height="115" rx="11" fill="none" stroke="#ff8182" stroke-width="1" opacity="0.8"/>
+<rect x="616" y="388" width="36" height="17" rx="8.5" fill="#1a7f37"/>
+<text x="634" y="400.5" font-size="10.2" fill="#ffffff" font-weight="700" text-anchor="middle">终态</text>
+<text x="728" y="425.5" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">输入不可用</text>
+<text x="728" y="448.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">文件不存在，或 render 输入不是文件 /</text>
+<text x="728" y="464.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">越出 acceptance root；退出 1，不写文</text>
+<text x="728" y="480.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">件</text>
+</g>
+<g data-state="load">
+<rect x="602" y="619.5" width="252" height="92" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="728" y="652" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">加载并校验定义</text>
+<text x="728" y="675" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">读取定义文件；YAML 或 JSON 解析、zod</text>
+<text x="728" y="691" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">字段约束、图结构校验</text>
+</g>
+<g data-state="invalid">
+<rect x="1132" y="387.5" width="252" height="123" rx="15" fill="#ffebe9" stroke="#ff8182" stroke-width="1.3"/>
+<rect x="1136" y="391.5" width="244" height="115" rx="11" fill="none" stroke="#ff8182" stroke-width="1" opacity="0.8"/>
+<rect x="1146" y="397.5" width="36" height="17" rx="8.5" fill="#1a7f37"/>
+<text x="1164" y="410" font-size="10.2" fill="#ffffff" font-weight="700" text-anchor="middle">终态</text>
+<text x="1258" y="435" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">定义校验失败</text>
+<text x="1258" y="458" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">读取、解析或校验抛错；</text>
+<text x="1258" y="474" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">ValidationError 逐条列出 issues；退</text>
+<text x="1258" y="490" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">出 1；不产生图片或记录</text>
+</g>
+<g data-state="validate-done">
+<rect x="1132" y="558.5" width="252" height="107" rx="15" fill="#dafbe1" stroke="#4ac26b" stroke-width="1.3"/>
+<rect x="1136" y="562.5" width="244" height="99" rx="11" fill="none" stroke="#4ac26b" stroke-width="1" opacity="0.8"/>
+<rect x="1146" y="568.5" width="36" height="17" rx="8.5" fill="#1a7f37"/>
+<text x="1164" y="581" font-size="10.2" fill="#ffffff" font-weight="700" text-anchor="middle">终态</text>
+<text x="1258" y="606" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">validate 通过</text>
+<text x="1258" y="629" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">打印验收类型与每图状态、迁移数量；退</text>
+<text x="1258" y="645" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">出 0；不写文件</text>
+</g>
+<g data-state="render">
+<rect x="1132" y="713.5" width="252" height="92" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="1258" y="746" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">渲染状态机</text>
+<text x="1258" y="769" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">每图生成 SVG 与 2× PNG，使用内嵌字体</text>
+<text x="1258" y="785" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">与 resvg wasm</text>
+</g>
+<g data-state="write">
+<rect x="1656" y="713.5" width="252" height="92" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="1782" y="746" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">写入图与证据记录</text>
+<text x="1782" y="769" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">写 &lt;machine-id&gt;.svg、</text>
+<text x="1782" y="785" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">&lt;machine-id&gt;.png 与 evidence.json</text>
+</g>
+<g data-state="cleanup">
+<rect x="2180" y="713.5" width="252" height="92" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="2306" y="746" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">清理过期机器产物</text>
+<text x="2306" y="769" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">删除上一版 evidence.json 中有、当前</text>
+<text x="2306" y="785" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">定义已无的 SVG 与 PNG</text>
+</g>
+<g data-state="gallery">
+<rect x="2704" y="713.5" width="252" height="92" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="2830" y="746" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">写验收页并重建画廊</text>
+<text x="2830" y="769" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">写 acceptance/&lt;id&gt;/index.html 与</text>
+<text x="2830" y="785" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">acceptance/index.html</text>
+</g>
+<g data-state="done">
+<rect x="3217" y="714" width="252" height="91" rx="15" fill="#dafbe1" stroke="#4ac26b" stroke-width="1.3"/>
+<rect x="3221" y="718" width="244" height="83" rx="11" fill="none" stroke="#4ac26b" stroke-width="1" opacity="0.8"/>
+<rect x="3231" y="724" width="36" height="17" rx="8.5" fill="#1a7f37"/>
+<text x="3249" y="736.5" font-size="10.2" fill="#ffffff" font-weight="700" text-anchor="middle">终态</text>
+<text x="3343" y="761.5" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">渲染完成</text>
+<text x="3343" y="784.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">退出 0；输出图与证据路径</text>
+</g>
+<rect x="385" y="86.5" width="156" height="70" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="463" y="102.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">未知子命令</text>
+<text x="463" y="117.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[子命令不在 validate /</text>
+<text x="463" y="132.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">render / gallery / view]</text>
+<text x="463" y="147.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 输出错误与用法；退出 2</text>
+<rect x="379" y="241.5" width="168" height="70" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="463" y="257.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">validate / render 参数数量</text>
+<text x="463" y="272.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">不合法</text>
+<text x="463" y="287.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[路径参数数量不等于 1]</text>
+<text x="463" y="302.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 输出错误；退出 1</text>
+<rect x="387.5" y="372" width="151" height="70" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="463" y="388" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">validate 输入不存在</text>
+<text x="463" y="403" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[validate：定义文件不存</text>
+<text x="463" y="418" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">在]</text>
+<text x="463" y="433" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 输出错误；退出 1</text>
+<rect x="379" y="470" width="168" height="100" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="463" y="486" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">render 输入不可用</text>
+<text x="463" y="501" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[render：文件不存在、越</text>
+<text x="463" y="516" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">出 acceptance root 或不</text>
+<text x="463" y="531" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">是文件]</text>
+<text x="463" y="546" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 输出错误；退出 1；不写文</text>
+<text x="463" y="561" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">件</text>
+<rect x="385" y="598" width="156" height="70" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="463" y="614" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">validate 输入存在</text>
+<text x="463" y="629" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[validate：定义文件存在]</text>
+<text x="463" y="644" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 调用</text>
+<text x="463" y="659" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">loadAcceptanceDocument</text>
+<rect x="387.5" y="696" width="151" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="463" y="712" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">render 输入可用</text>
+<text x="463" y="727" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[render：存在、为文件且</text>
+<text x="463" y="742" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">在 acceptance root 内]</text>
+<text x="463" y="757" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 调用</text>
+<text x="463" y="772" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">loadAcceptanceDocument</text>
+<rect x="915" y="399" width="156" height="100" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="993" y="415" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">读取或定义校验失败</text>
+<text x="993" y="430" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[读取失败，或 YAML 解析</text>
+<text x="993" y="445" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">、字段约束、图结构校验</text>
+<text x="993" y="460" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">抛出 ValidationError]</text>
+<text x="993" y="475" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ ValidationError 列出</text>
+<text x="993" y="490" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">issues；退出 1；不写文件</text>
+<rect x="909" y="577" width="168" height="70" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="993" y="593" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">validate 校验通过</text>
+<text x="993" y="608" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[子命令为 validate]</text>
+<text x="993" y="623" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 打印状态与迁移统计；退出</text>
+<text x="993" y="638" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">0</text>
+<rect x="920.5" y="732" width="145" height="55" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="993" y="748" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">render 校验通过</text>
+<text x="993" y="763" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[子命令为 render]</text>
+<text x="993" y="778" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 准备渲染全部 machine</text>
+<rect x="1439" y="732" width="162" height="55" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="1520" y="748" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">全部图渲染完成</text>
+<text x="1520" y="763" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 写 SVG 与 PNG；构建无时</text>
+<text x="1520" y="778" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">间戳的 evidence.json</text>
+<rect x="1963" y="732" width="162" height="55" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="2044" y="748" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">图与 evidence 已写出</text>
+<text x="2044" y="763" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 对比旧 evidence.json 中</text>
+<text x="2044" y="778" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">登记的机器文件</text>
+<rect x="2487" y="739.5" width="162" height="40" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="2568" y="755.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">过期产物已删除</text>
+<text x="2568" y="770.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 写验收详情页 index.html</text>
+<rect x="3011" y="724.5" width="151" height="70" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="3086.5" y="740.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">详情页与画廊已写出</text>
+<text x="3086.5" y="755.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 重建</text>
+<text x="3086.5" y="770.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">acceptance/index.html；</text>
+<text x="3086.5" y="785.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">退出 0</text>
+</g>
+<circle cx="54" cy="1099" r="6" fill="#ffffff" stroke="#c6cbd1" stroke-width="1.3"/>
+<text x="66" y="1103.5" font-size="12" fill="#57606a" font-weight="500" text-anchor="start">普通</text>
+<circle cx="118.4" cy="1099" r="6" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="130.4" y="1103.5" font-size="12" fill="#57606a" font-weight="500" text-anchor="start">信息</text>
+<circle cx="182.8" cy="1099" r="6" fill="#dafbe1" stroke="#4ac26b" stroke-width="1.3"/>
+<text x="194.8" y="1103.5" font-size="12" fill="#57606a" font-weight="500" text-anchor="start">成功</text>
+<circle cx="247.2" cy="1099" r="6" fill="#fff8c5" stroke="#d4a72c" stroke-width="1.3"/>
+<text x="259.2" y="1103.5" font-size="12" fill="#57606a" font-weight="500" text-anchor="start">注意</text>
+<circle cx="311.6" cy="1099" r="6" fill="#ffebe9" stroke="#ff8182" stroke-width="1.3"/>
+<text x="323.6" y="1103.5" font-size="12" fill="#57606a" font-weight="500" text-anchor="start">风险</text>
+<text x="48" y="1133" font-size="12" fill="#57606a" font-weight="700" text-anchor="start">说明</text>
+<text x="48" y="1155" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="1155" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">validate 只校验并打印统计，不写任何文件；render 要求输入位于 acceptance root 内且为文件，validate 不做 root 归属检查；validate / render 路径参数数量不合法退出 1，未知子命令退出 2。</text>
+<text x="48" y="1173" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="1173" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">定义校验覆盖 schema_version、acceptance、machine 字段约束与图结构：initial 存在、状态唯一、迁移端点存在、无重复迁移、全部状态可达。</text>
+<text x="48" y="1191" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="1191" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">render 输出 &lt;machine-id&gt;.svg、&lt;machine-id&gt;.png、evidence.json、&lt;acceptance-id&gt;/index.html 与 acceptance/index.html；PNG 为 2×。</text>
+<text x="48" y="1209" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="1209" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">evidence.json 记录定义与图片的 SHA-256、bytes 与尺寸，无时间戳；同一份定义重复 render 得到相同字节与哈希。</text>
+<text x="48" y="1227" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="1227" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">重渲染时对比上一版 evidence.json，删除当前定义已移除的状态机 SVG 与 PNG；校验失败在写入前停止，不改动既有产物。</text>
+<text x="48" y="1245" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="1245" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">工具不判断验收是否通过，也不触发人工审阅；人工审阅发生在对话、PR 或 Issue，evidence.json 只绑定定义与图片字节。</text>
+<text x="48" y="1285" font-size="11.5" fill="#6e7781" font-weight="500" text-anchor="start">新功能验收 · framework · state-machine-render</text>
+<text x="3631" y="1285" font-size="11.5" fill="#6e7781" font-weight="500" text-anchor="end" font-family="'DejaVu Sans Mono','Cascadia Mono','Consolas','SFMono-Regular','Menlo','Noto Sans CJK SC',monospace">state-machine-evidence v0.1.0</text>
+</svg>

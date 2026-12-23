@@ -1,0 +1,39 @@
+{
+  "name": "project-framework-kit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "开发框架：verify / lint / state-machine / skills 的独立 CLI，配套内置 skills 与 AGENTS.md",
+  "engines": {
+    "node": ">=20.12.0"
+  },
+  "bin": {
+    "pfk": "dist/cli.js"
+  },
+  "scripts": {
+    "dev": "tsx src/cli.ts",
+    "pfk": "tsx src/cli.ts",
+    "lint": "tsx src/cli.ts lint",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "tsx --test tests/*.test.mjs",
+    "build": "node scripts/build.mjs",
+    "build:binary": "node scripts/build-binary.mjs",
+    "verify": "tsx src/cli.ts verify"
+  },
+  "dependencies": {
+    "@dagrejs/dagre": "^1.1.5",
+    "@resvg/resvg-wasm": "^2.6.2",
+    "typescript": "^5.7.2",
+    "yaml": "^2.6.1",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.25.0",
+    "tsx": "^4.19.2"
+  },
+  "allowScripts": {
+    "esbuild@0.25.12": true,
+    "esbuild@0.28.2": true
+  }
+}

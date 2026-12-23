@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "features": {
+    "framework": {
+      "description": "project-framework-kit 独立可执行文件与 verify / lint / state-machine / skills 四类工具的用户流程验证",
+      "finishCondition": "构建出的独立可执行文件 dist/bin/pfk 在全新项目中生成内置 skills、AGENTS.md 与 verify.config.json（幂等且保护冲突）；拒绝带注释的 TS/YAML（允许 shebang 与字符串内 #）并扫描本仓库通过；校验并渲染状态机得到可复现的 PNG/SVG/evidence.json 与只读画廊且拒绝坏定义与越界输入；在独立 git 仓库中运行 verify 得到 pass/fail/inconclusive 正确的 manifest、latest.json 与 decisions.tsv；最终 manifest 的 git_sha 等于当前提交且工作区干净。",
+      "checks": [
+        {
+          "name": "build: 构建独立可执行文件",
+          "run": "node scripts/build-binary.mjs",
+          "timeoutSeconds": 300
+        },
+        {
+          "name": "cli: 版本与帮助",
+          "run": "dist/bin/pfk --version && dist/bin/pfk --help > /dev/null",
+          "timeoutSeconds": 60
+        },
+        {
+          "name": "skills: 内置 skills 生成到全新项目",
+          "run": "node scripts/e2e.mjs skills",
+          "timeoutSeconds": 120
+        },
+        {
+          "name": "lint: 二进制扫描注释并给出结论",
+          "run": "node scripts/e2e.mjs lint",
+          "timeoutSeconds": 120
+        },
+        {
+          "name": "state-machine: 二进制校验、渲染与只读预览",
+          "run": "node scripts/e2e.mjs state-machine",
+          "timeoutSeconds": 180
+        },
+        {
+          "name": "verify: 二进制在独立仓库运行成功/失败/脏工作区流程",
+          "run": "node scripts/e2e.mjs verify",
+          "timeoutSeconds": 180
+        },
+        {
+          "name": "verify: 二进制对本仓库 doctor 通过",
+          "run": "dist/bin/pfk verify doctor",
+          "timeoutSeconds": 120
+        }
+      ],
+      "artifacts": [
+        "dist/bin/pfk",
+        ".task/e2e/acceptance/demo/flow.png",
+        ".task/e2e/acceptance/demo/flow.svg",
+        ".task/e2e/acceptance/demo/evidence.json",
+        ".task/e2e/acceptance/index.html",
+        ".task/e2e/skills-proj/.agents/skills/verify/SKILL.md",
+        ".task/e2e/skills-proj/AGENTS.md",
+        ".task/e2e/skills-proj/verify.config.json",
+        ".task/e2e/lint-summary.json",
+        ".task/e2e/verify-summary.json"
+      ]
+    }
+  }
+}

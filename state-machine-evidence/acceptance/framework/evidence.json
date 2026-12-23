@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "generator": {
+    "name": "state-machine-evidence",
+    "version": "0.1.0",
+    "png_scale": 2
+  },
+  "acceptance": {
+    "kind": "feature",
+    "id": "framework",
+    "title": "project-framework-kit 开发框架 CLI",
+    "ref": "v0.1.0"
+  },
+  "source": {
+    "file": "acceptance.yaml",
+    "bytes": 16199,
+    "sha256": "ae030b76472a4014529657811c32752df77d44cc6db3aec084922c9075b54227"
+  },
+  "machines": [
+    {
+      "id": "verify-run",
+      "title": "pfk verify run 验证执行与证据落盘",
+      "initial": "invoke",
+      "direction": "LR",
+      "terminal_states": [
+        "usage-error",
+        "config-error",
+        "records"
+      ],
+      "state_count": 10,
+      "transition_count": 14,
+      "svg": {
+        "file": "verify-run.svg",
+        "bytes": 25416,
+        "sha256": "0a90286cad4b341896081a7d0b2cc112e8c91b21532ea9555319d9c9d975ddbc",
+        "width": 3132,
+        "height": 1282
+      },
+      "png": {
+        "file": "verify-run.png",
+        "bytes": 790726,
+        "sha256": "954686983debf8ee30fd221dda45a79ffe725217bce1066e3c38e1bc79e46d45",
+        "width": 6264,
+        "height": 2564
+      },
+      "audience": "AI 提交者 / 验收者",
+      "summary": "从参数解析、doctor、顺序 feature checks、artifact 校验到 manifest / latest / decisions 落盘；按真实退出码与失败分支绘制。"
+    },
+    {
+      "id": "skills-init",
+      "title": "pfk init / skills install 内置 skills 生成",
+      "initial": "start",
+      "direction": "LR",
+      "terminal_states": [
+        "usage-error",
+        "failed",
+        "done"
+      ],
+      "state_count": 7,
+      "transition_count": 11,
+      "svg": {
+        "file": "skills-init.svg",
+        "bytes": 20241,
+        "sha256": "445e4f7e821c3335ca62967eed1a8484e7c45e25ed10eaf880c40b6070bdab06",
+        "width": 2642,
+        "height": 1271
+      },
+      "png": {
+        "file": "skills-init.png",
+        "bytes": 630933,
+        "sha256": "e0d0c26357024074b62cba62460d9e167a6874c5d64e517ef91fc1c9f0b4e0a9",
+        "width": 5284,
+        "height": 2542
+      },
+      "audience": "AI 提交者 / 验收者",
+      "summary": "全新目标写入内置 skills 与项目骨架，重复运行幂等；已有文件内容不同时保护为冲突，未知 --skill 上报，均以退出 1 结束。"
+    },
+    {
+      "id": "state-machine-render",
+      "title": "pfk state-machine validate / render 验收证据",
+      "initial": "start",
+      "direction": "LR",
+      "terminal_states": [
+        "usage-error",
+        "arg-error",
+        "path-rejected",
+        "invalid",
+        "validate-done",
+        "done"
+      ],
+      "state_count": 12,
+      "transition_count": 13,
+      "svg": {
+        "file": "state-machine-render.svg",
+        "bytes": 25188,
+        "sha256": "95a94cfd62e8abe88e93389a79346c5deb28602f29eed49204152e78a9b71e0f",
+        "width": 3679,
+        "height": 1307
+      },
+      "png": {
+        "file": "state-machine-render.png",
+        "bytes": 789911,
+        "sha256": "3e36f4f444b0e78bcf366339abdad49d66ac4f386c45e1fbe04a409e0a14a02f",
+        "width": 7358,
+        "height": 2614
+      },
+      "audience": "AI 提交者 / 验收者",
+      "summary": "validate 只校验不落盘；render 校验、渲染 SVG 与 2× PNG、写 evidence.json 与验收页并重建画廊，拒绝越界输入与坏定义，并清理过期机器产物。"
+    }
+  ]
+}

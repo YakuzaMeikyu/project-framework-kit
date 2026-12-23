@@ -1,0 +1,283 @@
+# project-framework-kit
+
+把 `git-relay` 内部自用的开发框架——verification、no-comment lint、状态机图示渲染 CLI、配套 `AGENTS.md` 与 skills——整理成一个独立的开发框架，以 **源代码 + 内置 skills + AGENTS.md** 的形态维护，并用一个类似 OpenSpec 的独立可执行 CLI `pfk` 交付。
+
+`pfk` 是单一自包含可执行文件（Node.js Single Executable Application，SEA）：内置 skills、模板、字体与 `resvg` wasm 全部嵌入二进制，目标机器不需要安装 Node.js 或任何 npm 依赖。一个文件里集合了 `init`、`skills`、`verify`、`lint`、`state-machine` 全部子命令。
+
+## 仓库结构
+
+```
+project-framework-kit/
+├── AGENTS.md                       本仓库的 Agent 规则（含开发、验证与证据要求）
+├── README.md
+├── package.json / tsconfig.json
+├── src/                            CLI 源代码（TypeScript ESM）
+│   ├── cli.ts                      入口：pfk 子命令分发
+│   ├── commands/                   init / skills / verify / lint / state-machine
+│   ├── verify/                     verify.config.json 校验 + doctor / run 执行器
+│   ├── lint/                       no-comment lint（TS AST / YAML AST / Shell / CSS）
+│   ├── state-machine/              状态机 schema、渲染、证据记录、画廊、只读预览
+│   ├── skills/                     内置 skills 安装
+│   └── assets.ts                   源码模式读文件，二进制模式读 SEA 内嵌资产
+├── .agents/skills/                 内置 skills（DSH 直接发现；pfk init 生成的唯一来源）
+│   ├── verify/SKILL.md
+│   ├── no-comment-lint/SKILL.md
+│   └── state-machine-evidence/SKILL.md
+├── templates/                      pfk init 写入目标项目的模板
+│   ├── AGENTS.md
+│   └── verify.config.json
+├── assets/fonts/                   状态机 PNG 渲染内置字体（Noto Sans CJK SC 子集 + DejaVu Sans Mono）
+├── scripts/
+│   ├── build.mjs                   构建 dist/cli.js（ESM bundle，可用于 npm link）
+│   ├── build-binary.mjs            构建 Node SEA 可执行文件 dist/bin/pfk-<os>-<arch>
+│   └── e2e.mjs                     独立二进制用户流程 e2e（skills / lint / state-machine / verify）
+├── tests/                          单元与集成测试（node:test + tsx）
+├── verify.config.json              本仓库自己的验证清单（feature: framework）
+├── state-machine-evidence/         本仓库自己的状态机验收证据
+└── .github/workflows/ci.yml        check + 四平台二进制构建 + tag 发布 Release
+```
+
+## 安装
+
+### 下载发布二进制（推荐）
+
+在 [Releases](https://github.com/YakuzaMeikyu/project-framework-kit/releases) 下载对应平台的文件：
+
+| 平台 | 文件 | 来源 |
+|---|---|---|
+| Linux x64 | `pfk-linux-x64` | GitHub Release 自动构建 |
+| Windows x64 | `pfk-win-x64.exe` | GitHub Release 自动构建 |
+| macOS Apple Silicon | `pfk-darwin-arm64` | 在 Mac 上 `npm run build:binary` 本机构建 |
+| macOS Intel | `pfk-darwin-x64` | 在 Mac 上 `npm run build:binary` 本机构建 |
+
+```bash
+chmod +x pfk-linux-x64
+mv pfk-linux-x64 ~/.local/bin/pfk
+pfk --version
+```
+
+> 该私有仓库当前没有可用的 macOS GitHub Actions 运行器（macOS job 会被取消/排队），所以 Release 只产出自托管 runner 可用的 linux-x64 与 win-x64 二进制；`scripts/build-binary.mjs` 本身支持在对应平台本机构建，macOS 用户可在 Mac 上克隆后执行 `npm ci && npm run build:binary`。
+
+### 从源码构建
+
+需要 Node.js ≥ 20.12（二进制构建需要本机 Node 的 SEA 能力，当前用 Node 26 验证）：
+
+```bash
+npm ci
+npm run build:binary      # 产出 dist/bin/pfk-<os>-<arch> 与 dist/bin/pfk
+dist/bin/pfk --version
+```
+
+也可以 `npm run build` 产出 ESM bundle `dist/cli.js`，或开发时直接 `npm run dev -- --help`。
+
+## 快速开始（在目标项目中采用）
+
+```bash
+cd your-project
+pfk init
+```
+
+`pfk init` 会：
+
+1. 把 3 个内置 skills 生成到 `your-project/.agents/skills/`（通用 Agent skill 保存目录，DSH/Cursor 等可直接发现）：
+   `verify`、`no-comment-lint`、`state-machine-evidence`。
+2. 缺少 `AGENTS.md` 时写入框架指引模板；已存在则保留不改。
+3. 缺少 `verify.config.json` 时写入空配置骨架；已存在则保留不改。
+4. 已有 `package.json` 时，缺省补上 `verify`、`lint`、`state-machine` 三个 npm scripts（`pfk verify`、`pfk lint`、`pfk state-machine`）；已有同名脚本不覆盖。
+
+`pfk init` 幂等：重复运行只报告未变化；已存在的 skill 文件内容不同时默认报冲突并 exit 1，用 `--force` 覆盖。只可选装部分内置 skill：`pfk init --skill verify --skill no-comment-lint`。
+
+接下来在 `verify.config.json` 中写入 feature 的 finish condition、检查和证据声明，然后：
+
+```bash
+pfk verify doctor
+pfk verify run --feature <name>
+```
+
+## 命令总览
+
+| 命令 | 作用 |
+|---|---|
+| `pfk init [path]` | 生成内置 skills + `AGENTS.md` + `verify.config.json` 骨架，并补 npm scripts |
+| `pfk skills list [--json]` | 列出内置 skills 及其描述 |
+| `pfk skills print <name>` | 输出某个内置 skill 的 `SKILL.md` |
+| `pfk skills install [path] [--skill <name>]... [--force]` | 只生成内置 skills 到 `<path>/.agents/skills/` |
+| `pfk verify doctor [--json] [--root <dir>]` | 检查 Node、git、工作树根目录、配置、no-comment lint、工作区干净 |
+| `pfk verify run --feature <name> [--note <text>] [--json] [--root <dir>]` | doctor → 顺序执行 checks → 收集 artifacts → 写 manifest / latest / decisions |
+| `pfk verify latest [--json] [--root <dir>]` | 查看最近一次运行的 manifest、verdict 与 checks |
+| `pfk lint [path] [--json]` | 扫描禁止注释规则；命中 exit 1 |
+| `pfk state-machine validate <file> [--root <dir>]` | 校验状态机定义 |
+| `pfk state-machine render <file> [--root <dir>]` | 校验并渲染 SVG、2× PNG、`evidence.json`、验收页与静态画廊 |
+| `pfk state-machine gallery [--root <dir>]` | 只重建 `acceptance/index.html` |
+| `pfk state-machine view [--port 4389] [--host 127.0.0.1] [--root <dir>]` | 仅回环地址的只读预览（只能 GET/HEAD） |
+| `pfk version [--json]` | 输出版本 |
+
+退出码约定：`0` 成功 / pass；`1` 发现注释、校验失败、检查失败或缺少证据；`2` 用法错误、配置非法或 verify inconclusive。
+
+## 内置 skills 生成
+
+- 内置 skills 的唯一来源是本仓库的 `.agents/skills/`；`pfk init` 与 `pfk skills install` 只是把它们原样生成到目标项目的 `.agents/skills/`，**不支持也不生成用户自定义 skill**。
+- 目标目录固定为 `<target>/.agents/skills/<skill-name>/`（通用的项目级 skill 保存目录）。DSH 在项目根下会自动发现 `.agents/skills/*/SKILL.md`。
+- 二进制构建时把 `.agents/skills/**` 与 `templates/**` 嵌入 SEA 资产，所以修改内置 skills 或模板后必须重新 `npm run build:binary`。
+- `--force` 覆盖内容不同的已有 skill 文件；内容相同的文件永远是「未变化」。
+
+## verify：验证与证据 manifest
+
+### `verify.config.json`
+
+配置入口在项目根目录：
+
+```json
+{
+  "schemaVersion": 1,
+  "features": {
+    "http-git": {
+      "description": "映射端口 HTTP Git 主流程",
+      "finishCondition": "一句可观察、可运行、可判定的完成条件",
+      "checks": [
+        { "name": "构建", "run": "npm run build", "timeoutSeconds": 300 },
+        { "name": "真实流程", "run": "node scripts/e2e.mjs" }
+      ],
+      "artifacts": ["dist/app.js", ".task/e2e/report.json"],
+      "env": { "APP_BASE": "http://127.0.0.1:8091" },
+      "redact": ["replace-with-secret-literal"]
+    }
+  }
+}
+```
+
+- `finishCondition`（必填）：可观察、可运行、可判定的完成条件，写入 manifest。
+- `checks`（必填，1–100 项）：按顺序在仓库根目录用 shell 执行（POSIX `/bin/sh -c`，Windows `cmd.exe /d /s /c`）；任一检查非 0 退出或超时即停止，`verdict=fail`（exit 1）。`name` 唯一，`timeoutSeconds` 默认 300。超时会杀掉整个检查进程组。
+- `artifacts`（可选）：声明必须存在的证据文件或目录（仓库内相对路径）；缺失则 fail；存在则按 `path`、`sha256`、`bytes` 写入 manifest。
+- `env`（可选）：追加给 checks 的环境变量。runner 额外注入 `PFK_VERIFY_RUN_ID`、`PFK_VERIFY_FEATURE`、`PFK_VERIFY_ROOT`、`PFK_VERIFY_EVIDENCE_DIR`。
+- `redact`（可选）：日志、check detail、错误与 manifest 中出现这些字面量时替换为 `***`。不要把秘密写进配置，检查脚本应自行脱敏。
+- `features` 可以为空（`pfk init` 写入的骨架），此时 `run` 会提示需要先写 feature。
+
+`pfk verify doctor` 的检查项：Node ≥ 20.12、`git` 可用、当前目录是 git 工作树顶层、`verify.config.json` 合法、no-comment lint、工作区干净。doctor 失败时 `run` 不执行任何 feature check，直接 `verdict=inconclusive`（exit 2）。
+
+### 一次 `verify run` 写出什么
+
+```
+.task/evidence/<run-id>/manifest.json
+.task/evidence/<run-id>/doctor.json
+.task/evidence/<run-id>/checks/<NN>-<name>.log
+.task/verify/latest.json
+.task/decisions.tsv
+```
+
+`manifest.json`：
+
+```json
+{
+  "schema_version": 1,
+  "run_id": "20261223-015308-framework",
+  "git_sha": "<提交 SHA>",
+  "feature": "framework",
+  "command": "pfk verify run --feature framework",
+  "finish_condition": "...",
+  "started_at": "...",
+  "ended_at": "...",
+  "exit_code": 0,
+  "verdict": "pass",
+  "checks": [{ "name": "build: 构建独立可执行文件", "status": "pass", "detail": "..." }],
+  "artifacts": [{ "path": "dist/bin/pfk", "sha256": "...", "bytes": 162868352 }]
+}
+```
+
+- 每个 check 的完整 stdout/stderr 日志写在 `checks/` 下并自动登记为 artifacts。
+- `latest.json` 记录最近一次 `run_id`、`feature`、`git_sha`、`manifest` 相对路径、`verdict`、`exit_code`。
+- `decisions.tsv` 表头固定为 `run_id	feature	git_sha	verdict	manifest	note`，每次运行自动追加一行。
+- 每个 `run` 的 `manifest.git_sha` 必须等于当前提交且工作区干净，才可作为完成证据；没有 `verdict=pass` 的 manifest 不得报完成。
+- `--json` 时 stdout 只输出 manifest JSON（`doctor --json` 输出 `{ root, git_sha, checks }`），便于脚本消费。
+
+## lint：禁止注释
+
+`pfk lint` 扫描说明「代码、配置、脚本中不得有注释（shebang 除外）」：
+
+- `.ts` / `.js` / `.mjs` / `.cjs`：TypeScript AST 的行注释与块注释；
+- `.yaml` / `.yml`：YAML 注释；
+- `.sh`：`#` 注释（首行 shebang 例外）；
+- `.css`：`/* ... */`；
+- `Dockerfile`、`.gitignore`、`.dockerignore`：以 `#` 开头的行；
+- Markdown 不扫描。
+
+文件清单来自 `git ls-files -z --cached --others --exclude-standard`；不是 git 仓库时回退为遍历目录（跳过 `.git`、`node_modules`、`dist`、`.task`、`build`、`coverage`、`out` 等）。输出格式为 `file:line:column [kind] "sample"`，`--json` 输出 `{ ok, root, scanned, findings[] }`。`pfk verify doctor` 内嵌同一检查。
+
+## state-machine：状态机图示与验收证据
+
+用一份 YAML 定义状态机，工具自动排版并渲染 SVG 与 2× PNG，写出带 SHA-256 的 `evidence.json`、验收详情页与按 kind 分组的静态画廊。
+
+```bash
+pfk state-machine validate state-machine-evidence/acceptance/<id>/acceptance.yaml
+pfk state-machine render   state-machine-evidence/acceptance/<id>/acceptance.yaml
+pfk state-machine view --port 4389
+```
+
+- 验收证据根目录默认是当前目录的 `state-machine-evidence/acceptance`，可用 `--root <dir>` 或 `PFK_ACCEPTANCE_ROOT` 覆盖。`render` 要求输入位于根目录内。
+- 一份定义 1–8 个状态机；每个 2–16 个状态、1–40 条迁移；`initial` 必须存在、所有状态从 `initial` 可达；支持环与自环；未知字段、重复状态/迁移、坏枚举会被拒绝。
+- 输出：`<machine-id>.svg`、`<machine-id>.png`、`evidence.json`（验收类型、定义 SHA-256、每张图 SHA-256 / bytes / 尺寸、无时间戳可复现）、`index.html`（验收详情页）、`acceptance/index.html`（静态画廊）。
+- 渲染 PNG 用 `@resvg/resvg-wasm` 与内嵌字体（Noto Sans CJK SC Regular/Bold 子集 + DejaVu Sans Mono，OFL/DejaVu 许可随 `assets/fonts/` 附带），单字体族覆盖中英文，不依赖系统字体，重复渲染字节一致。
+- `view` 只允许绑定 `127.0.0.1` / `localhost`，只接受 GET/HEAD，拒绝越出根目录的路径。
+- 完整字段契约与给 subagent 的绘制流程见内置 skill：`.agents/skills/state-machine-evidence/SKILL.md`。
+
+## 本仓库的状态机验收证据
+
+本仓库自己的功能证据由 subagent 读取最终源码、测试与 diff 后使用内置工具绘制并渲染，存于 `state-machine-evidence/acceptance/framework/`（kind=feature，ref=`v0.1.0`）：
+
+- 定义：`state-machine-evidence/acceptance/framework/acceptance.yaml`
+- 验收详情页：`state-machine-evidence/acceptance/framework/index.html`
+- 静态画廊：`state-machine-evidence/acceptance/index.html`
+- 证据记录：`state-machine-evidence/acceptance/framework/evidence.json`（定义与每张图的 SHA-256、bytes、尺寸；重复渲染字节一致）
+- 3 张状态机图：
+  - `verify-run`（10 状态 / 14 迁移）：`pfk verify run` 从参数解析、doctor、顺序 checks、artifacts 到 manifest / latest / decisions 落盘，覆盖 usage/config 错误、inconclusive、fail、pass。
+  - `skills-init`（7 状态 / 11 迁移）：`pfk init` / `pfk skills install` 的内置 skills 生成、幂等、冲突保护与未知 `--skill`。
+  - `state-machine-render`（12 状态 / 13 迁移）：`pfk state-machine validate` / `render` 的校验、渲染、证据写入、过期产物清理与坏定义/越界拒绝。
+
+![verify 运行状态机](state-machine-evidence/acceptance/framework/verify-run.png)
+
+![内置 skills 生成状态机](state-machine-evidence/acceptance/framework/skills-init.png)
+
+![状态机渲染状态机](state-machine-evidence/acceptance/framework/state-machine-render.png)
+
+## 开发本仓库
+
+```bash
+npm ci
+npm run lint          # 禁止注释检查（= pfk lint）
+npm run typecheck     # tsc --noEmit
+npm test              # 21 项 node:test 测试（lint / skills / state-machine / verify）
+npm run build:binary  # Node SEA 独立二进制
+npm run verify -- run --feature framework
+```
+
+- 单元/集成测试覆盖：5 类注释扫描与 git ignore、内置 skills 校验/安装/冲突保护、状态机 schema/图结构/渲染/画廊/只读预览、verify 的 doctor/pass/fail/inconclusive/缺 artifact/超时/脱敏/配置校验。
+- 独立二进制用户流程由 `verify.config.json` 的 `framework` feature 驱动：`scripts/e2e.mjs` 分别在子进程驱动 `dist/bin/pfk` 的 `init`/`skills`、`lint`、`state-machine`（validate/render/重新渲染一致性/坏定义/越界/`view`）与 `verify`（独立 git 仓库里的 pass/fail/inconclusive）。
+- 完成门槛：提交后运行 `npm run verify -- run --feature framework`，取得 `.task/evidence/<run-id>/manifest.json` 的 `verdict=pass`（`git_sha` 为当前提交、工作区干净）；`manifest.artifacts` 登记构建出的 `dist/bin/pfk`、e2e 渲染产物、生成到目标项目的 skill 与摘要文件。
+
+## CI 与发布
+
+`.github/workflows/ci.yml`：
+
+- `check`（ubuntu）：`npm ci` → `lint` → `typecheck` → `test` → `build:binary` → `npm run verify -- run --feature framework`；上传验证证据与状态机证据 artifact。
+- `binaries`（ubuntu-latest → linux-x64、windows-latest → win-x64）：分别在各自平台构建 `pfk-<target>`，执行 `--version` 与 `skills list` 冒烟测试并上传 artifact。macOS 运行器在该私有仓库当前不可用，因此不在矩阵中。
+- `release`（仅 `v*` tag）：汇总矩阵构建出的二进制（linux-x64、win-x64），`gh release create` 发布 GitHub Release（如 `v0.1.0`）。
+
+## 边界与限制
+
+- `pfk` 是 Node SEA 单文件可执行程序，体积约 160 MB（含 Node 运行时、TypeScript 编译器、字体与 wasm）；这是为「零运行时依赖的单文件二进制」付出的代价。
+- `pfk verify` 要求工作目录是 git 仓库顶层；manifest 用 git SHA 绑定代码，工作区不干净时只能得到 `inconclusive`。
+- 状态机 PNG 使用内嵌的 Noto Sans CJK SC 子集（Latin、常用标点、全角符号与 U+4E00–U+9FFF 汉字）与 DejaVu Sans Mono；超出子集范围的字符（如日文假名、CJK 扩展 A 区、emoji）不会渲染；需要时替换 `assets/fonts/` 后重建二进制。
+- 检查命令通过系统 shell 执行，跨平台脚本需自行兼容（CI 的 `check` 只在 ubuntu 运行 `verify`）。
+- 状态机预览只绑定回环地址，不做鉴权；画廊是静态快照，不代替人类验收结论。
+- `pfk init` 只在目标已有 `package.json` 时补 npm scripts，不创建 `package.json`；不覆盖已存在的 `AGENTS.md`、`verify.config.json` 与同名脚本。
+- 本仓库是私有仓库，不发布 npm 包；分发自 GitHub Releases 的二进制。
+- 本次只新建并交付本框架仓库；`git-relay` 仓库本身未改动，它迁移到本框架（用 `pfk` / 内置 skills 替换自带的 `scripts/verify-git-relay.ts`、`scripts/lint-no-comments.mjs`、`state-machine-evidence/`）是后续独立工作。
+
+## 来源
+
+本框架抽取并泛化自 `YakuzaMeikyu/git-relay` 仓库内部自用的开发设施：
+
+- `scripts/verify-git-relay.ts` + `docs/agent/verification.md` + `docs/agent/verify-git-relay/SKILL.md` → 通用的 `verify.config.json` 驱动验证器与 `verify` skill；
+- `scripts/lint-no-comments.mjs` → 通用的 `pfk lint` 与 `no-comment-lint` skill；
+- `state-machine-evidence/`（CLI + schema/render/evidence/gallery/view）与 `.agents/skills/state-machine-evidence/SKILL.md` → `pfk state-machine` 与同名内置 skill；
+- `AGENTS.md` 中的验证、禁止注释与状态机证据规则 → 本仓库 `AGENTS.md` 与 `templates/AGENTS.md`。

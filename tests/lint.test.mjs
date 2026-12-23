@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { formatFinding, lintRepository } from '../src/lint/no-comments.ts';
+
+test('lint finds comments across languages and allows shebang', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'pfk-lint-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(join(root, 'clean.ts'), 'export const value = 1;\n');
+  writeFileSync(join(root, 'clean.yaml'), 'key: value\nother: 1\n');
+  writeFileSync(join(root, 'clean.sh'), '#!/usr/bin/env bash\necho "a # b"\n');
+  writeFileSync(join(root, 'clean.css'), 'a { color: red; }\n');
+  writeFileSync(join(root, 'dirty.ts'), '// line comment\nexport const a = 1;\n/* block */\nexport const b = 2;\n');
+  writeFileSync(join(root, 'dirty.js'), "const url = 'http://example.com';\n// note\n");
+  writeFileSync(join(root, 'dirty.yaml'), 'key: value # trailing\n# heading\nother: 1\n');
+  writeFileSync(join(root, 'dirty.sh'), '#!/bin/sh\n# note\necho ok\n');
+  writeFileSync(join(root, 'dirty.css'), 'a { color: red; /* note */ }\n');
+  writeFileSync(join(root, 'Dockerfile'), 'FROM node:26\n# note\n');
+  writeFileSync(join(root, '.gitignore'), 'dist/\n');
+  const result = lintRepository(root);
+  const kinds = new Set(result.findings.map((finding) => finding.kind));
+  assert.deepEqual([...kinds].sort(), ['code', 'css', 'hash', 'shell', 'yaml']);
+  assert.equal(result.findings.filter((finding) => finding.file === 'dirty.ts').length, 2);
+  assert.equal(result.findings.filter((finding) => finding.file === 'dirty.yaml').length, 2);
+  assert.equal(result.findings.filter((finding) => finding.file === 'dirty.js').length, 1);
+  assert.equal(result.findings.filter((finding) => finding.file === 'clean.ts').length, 0);
+  assert.equal(result.findings.filter((finding) => finding.file === 'clean.sh').length, 0);
+  assert.equal(result.findings.filter((finding) => finding.file === 'clean.css').length, 0);
+  assert.equal(result.findings.filter((finding) => finding.file === 'Dockerfile').length, 1);
+  const sample = result.findings.find((finding) => finding.file === 'dirty.ts');
+  assert.equal(sample.line, 1);
+  assert.equal(sample.column, 1);
+  assert.match(formatFinding(sample), /^dirty\.ts:1:1 \[code\] /);
+});
+
+test('lint respects git ignore and reports clean repositories', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'pfk-lint-git-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd: root, stdio: 'ignore' });
+  git('init', '-q', '-b', 'main');
+  git('config', 'user.name', 'test');
+  git('config', 'user.email', 'test@example.invalid');
+  writeFileSync(join(root, '.gitignore'), 'ignored/\n.node_modules/\n');
+  mkdirSync(join(root, 'ignored'));
+  writeFileSync(join(root, 'ignored', 'skip.ts'), '// ignored comment\n');
+  writeFileSync(join(root, 'src.ts'), 'export const answer = 42;\n');
+  writeFileSync(join(root, 'untracked.ts'), 'export const extra = 1;\n');
+  git('add', '-A');
+  git('commit', '-q', '-m', 'init');
+  writeFileSync(join(root, 'added.ts'), '// added after commit\n');
+  const result = lintRepository(root);
+  assert.equal(result.findings.length, 1);
+  assert.equal(result.findings[0].file, 'added.ts');
+  assert.equal(result.findings[0].line, 1);
+});
