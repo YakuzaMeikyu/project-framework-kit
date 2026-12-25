@@ -76,9 +76,13 @@ function e2eSkills() {
     const generated = readFileSync(join(project, '.agents', 'skills', name, 'SKILL.md'), 'utf8');
     assert.equal(generated, readFileSync(join(root, '.agents', 'skills', name, 'SKILL.md'), 'utf8'));
   }
-  assert.match(readFileSync(join(project, '.agents', 'skills', 'ui-evidence', 'SKILL.md'), 'utf8'), /Before 与 After GIF/);
+  const generatedUiSkill = readFileSync(join(project, '.agents', 'skills', 'ui-evidence', 'SKILL.md'), 'utf8');
+  assert.match(generatedUiSkill, /仅当改动涉及动效或动画反馈.*GIF/);
+  assert.match(generatedUiSkill, /纯静态前端改动.*不需要 GIF/);
   assert.equal(readFileSync(join(project, 'AGENTS.md'), 'utf8'), readFileSync(join(root, 'templates', 'AGENTS.md'), 'utf8'));
-  assert.match(readFileSync(join(project, 'AGENTS.md'), 'utf8'), /Before 与 After GIF/);
+  const generatedAgents = readFileSync(join(project, 'AGENTS.md'), 'utf8');
+  assert.match(generatedAgents, /仅当改动涉及动效或动画反馈/);
+  assert.match(generatedAgents, /纯静态 UI 改动不需要 GIF/);
   assert.deepEqual(readJson(join(project, 'verify.config.json')), { schemaVersion: 1, features: {} });
   const again = JSON.parse(expectOk(pfk(['init', project, '--json']), 're-init').stdout);
   assert.equal(again.skills.written.length, 0);
@@ -101,7 +105,8 @@ function e2eSkills() {
   const printedUi = expectOk(pfk(['skills', 'print', 'ui-evidence']), 'skills print ui-evidence');
   assert.match(printedUi.stdout, /^---\nname: ui-evidence\n/);
   assert.match(printedUi.stdout, /本地采集、本地拼装/);
-  console.log('✔ e2e skills passed: init 生成 4 个内置 skills / AGENTS.md / verify.config.json，含 ui-evidence GIF 要求，幂等与冲突保护正确');
+  assert.match(printedUi.stdout, /仅当改动涉及动效或动画反馈/);
+  console.log('✔ e2e skills passed: init 生成 4 个内置 skills / AGENTS.md / verify.config.json，含 ui-evidence 截图与仅动效 GIF 要求，幂等与冲突保护正确');
 }
 
 function e2eLint() {

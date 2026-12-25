@@ -122,13 +122,13 @@ pfk verify run --feature <name>
 - 二进制构建时把 `.agents/skills/**` 与 `templates/**` 嵌入 SEA 资产，所以修改内置 skills 或模板后必须重新 `npm run build:binary`。
 - `--force` 覆盖内容不同的已有 skill 文件；内容相同的文件永远是「未变化」。
 
-## ui-evidence：UI 改动的 Before/After 截图与 GIF 证据
+## ui-evidence：UI 改动的 Before/After 截图与动效 GIF 证据
 
-`ui-evidence` 把 UI 改动的验收证据固化为框架要求，并规定低 token 成本的 GIF 采集方式：
+`ui-evidence` 把 UI 改动的验收证据固化为框架要求：所有 UI 改动都要求真实应用的 Before/After 截图，只有涉及动效或动画反馈的改动才要求 GIF，并规定低 token 成本的 GIF 采集方式：
 
-- **硬性要求**：涉及 UI 的改动在 PR 中必须附真实应用的 Before 与 After 截图，并附 Before 与 After GIF（同一场景、视口、主题，标明基线提交与改动提交）；用真实浏览器/应用窗口与真实输入操作，不使用 Playwright / Puppeteer / Selenium / CDP 或 headless 截图替代；采集结束立即回收本次启动的 Chrome/Chromium 与 Xvfb。
+- **硬性要求**：涉及 UI 的改动在 PR 中必须附真实应用的 Before 与 After 截图（同一场景、视口、主题，标明基线提交与改动提交）。仅当改动涉及动效或动画反馈（动画、过渡、加载态/骨架屏动画、悬停/点击/聚焦等交互反馈动效、滚动驱动效果等）时，才必须附 Before 与 After GIF；纯静态 UI 改动（布局、样式、文案、图标、静态图表等）不需要 GIF，只需截图。用真实浏览器/应用窗口与真实输入操作，不使用 Playwright / Puppeteer / Selenium / CDP 或 headless 截图替代；采集结束立即回收本次启动的 Chrome/Chromium 与 Xvfb。
 - **为什么 GIF 不需要很多 token**：成本取决于帧是否进入模型上下文。逐帧截图送模型时，每一帧都是一次图片输入和一次工具往返，一段 6–11 秒、20–25fps 的 GIF 有约 86–131 帧，会快速累积到数万甚至数十万 token。而本地采集、本地拼装时，帧只写入本地磁盘：在一次实际验证中，8 个 4–11.5 秒、480–600px 宽的 GIF（86–131 帧/个）由 Python 直接读取 X11 窗口像素并用 Pillow 本地量化拼装，模型只查看少量汇总联系表与元数据，逐帧图片从未进入模型上下文。
-- **要求做法**：真实窗口像素 → 本地帧序列 → 本地编码 GIF；采集命令只输出一行摘要（路径、尺寸、帧数、时长、字节数）；模型自检最多查看一张本地拼好的联系表或最终 GIF 元数据；交付时直接附最终 GIF 文件/链接，而不是帧序列。
+- **要求做法**：需要 GIF 时，真实窗口像素 → 本地帧序列 → 本地编码 GIF；采集命令只输出一行摘要（路径、尺寸、帧数、时长、字节数）；模型自检最多查看一张本地拼好的联系表或最终 GIF 元数据；交付时直接附最终 GIF 文件/链接，而不是帧序列。
 - **证据入库与自检清单**：详见 `.agents/skills/ui-evidence/SKILL.md`；`templates/AGENTS.md` 同步写入该要求，`pfk init` 生成到目标项目。
 
 ## verify：验证与证据 manifest
@@ -265,6 +265,20 @@ pfk state-machine view --port 4389
 
 ![gif-requirement-checks 状态机](state-machine-evidence/acceptance/ui-evidence/gif-requirement-checks.png)
 
+0.2.1 把 `ui-evidence` 的 GIF 要求收窄为仅动效/动画反馈类 UI 改动后，由 subagent 直接读取实现提交 `2259c20` 的源码、测试与 diff 后绘制，存于 `state-machine-evidence/acceptance/ui-evidence-motion-only/`（kind=feature，ref=`v0.2.1`）：
+
+- 定义：`state-machine-evidence/acceptance/ui-evidence-motion-only/acceptance.yaml`（SHA-256 `a9d2d48679941dce1ff09841c59853e8363d5d375ef505d9d2e275010973fea0`）
+- 验收详情页：`state-machine-evidence/acceptance/ui-evidence-motion-only/index.html`
+- 证据记录：`state-machine-evidence/acceptance/ui-evidence-motion-only/evidence.json`（SHA-256 `c350650d3d099b077cad9f2d81cc2273760f098fdf5c10f0d0d5b4369f6f6929`）
+- 静态画廊：`state-machine-evidence/acceptance/index.html`
+- 2 张状态机图：
+  - `ui-evidence-gif-scope`（15 状态 / 22 迁移，PNG 6356×4764，SHA-256 `89df2520a0966f2a1de5d53253b49bc58569fe0a48e55fa3885500feb40b5d62`；SVG 43358 bytes，SHA-256 `3fe30f034cb4f452a52ea73131664e2a8000269db214ca9bf41e149b6d72e972`）：UI 改动范围判定与采集流程，覆盖无 UI 跳过、纯静态 UI 仅 Before/After 截图、动效或动画反馈才要求 Before/After GIF，以及逐帧送模型、自动化/headless、回收残留、README 缺失等拒绝分支。
+  - `motion-only-guards`（15 状态 / 27 迁移，PNG 12620×3696，SHA-256 `e535e178e61a5c4e9d94d77899439bc0aa79b66835a51f2e99a1e85c7864de12`；SVG 52056 bytes，SHA-256 `b5f9ba82295306a903f9583187a7b04c6d39e50ed83f3ecb226e835409925f1f`）：`tests/skills.test.mjs` 与 `scripts/e2e.mjs` 对仅动效 GIF 要求、静态改动无需 GIF、旧文案失败与二进制重建的守卫。
+
+![ui-evidence-gif-scope 状态机](state-machine-evidence/acceptance/ui-evidence-motion-only/ui-evidence-gif-scope.png)
+
+![motion-only-guards 状态机](state-machine-evidence/acceptance/ui-evidence-motion-only/motion-only-guards.png)
+
 ## 开发本仓库
 
 ```bash
@@ -276,7 +290,7 @@ npm run build:binary  # Node SEA 独立二进制
 npm run verify -- run --feature framework
 ```
 
-- 单元/集成测试覆盖：5 类注释扫描与 git ignore、内置 skills 校验/安装/冲突保护（含 `ui-evidence` 与模板 GIF 要求）、状态机 schema/图结构/渲染/画廊/只读预览、verify 的 doctor/pass/fail/inconclusive/缺 artifact/超时/脱敏/配置校验。
+- 单元/集成测试覆盖：5 类注释扫描与 git ignore、内置 skills 校验/安装/冲突保护（含 `ui-evidence` 与模板的 UI 证据要求：静态改动只需截图，仅动效/动画反馈改动要求 GIF）、状态机 schema/图结构/渲染/画廊/只读预览、verify 的 doctor/pass/fail/inconclusive/缺 artifact/超时/脱敏/配置校验。
 - 独立二进制用户流程由 `verify.config.json` 的 `framework` feature 驱动：`scripts/e2e.mjs` 分别在子进程驱动 `dist/bin/pfk` 的 `init`/`skills`、`lint`、`state-machine`（validate/render/重新渲染一致性/坏定义/越界/`view`）与 `verify`（独立 git 仓库里的 pass/fail/inconclusive）。
 - 完成门槛：提交后运行 `npm run verify -- run --feature framework`，取得 `.task/evidence/<run-id>/manifest.json` 的 `verdict=pass`（`git_sha` 为当前提交、工作区干净）；`manifest.artifacts` 登记构建出的 `dist/bin/pfk`、e2e 渲染产物、生成到目标项目的 skill 与摘要文件。
 
@@ -286,7 +300,7 @@ npm run verify -- run --feature framework
 
 - `check`（ubuntu）：`npm ci` → `lint` → `typecheck` → `test` → `build:binary` → `npm run verify -- run --feature framework`；上传验证证据与状态机证据 artifact。
 - `binaries`（ubuntu-latest → linux-x64、windows-latest → win-x64）：分别在各自平台构建 `pfk-<target>`，执行 `--version` 与 `skills list` 冒烟测试并上传 artifact。macOS 运行器在该私有仓库当前不可用，因此不在矩阵中。
-- `release`（仅 `v*` tag）：汇总矩阵构建出的二进制（linux-x64、win-x64），`gh release create` 发布 GitHub Release（如 `v0.2.0`）。
+- `release`（仅 `v*` tag）：汇总矩阵构建出的二进制（linux-x64、win-x64），`gh release create` 发布 GitHub Release（如 `v0.2.1`）。
 
 ## 边界与限制
 
@@ -297,7 +311,7 @@ npm run verify -- run --feature framework
 - 状态机预览只绑定回环地址，不做鉴权；画廊是静态快照，不代替人类验收结论。
 - `pfk init` 只在目标已有 `package.json` 时补 npm scripts，不创建 `package.json`；不覆盖已存在的 `AGENTS.md`、`verify.config.json` 与同名脚本。
 - 本仓库是私有仓库，不发布 npm 包；分发自 GitHub Releases 的二进制。
-- `ui-evidence` 不内置采集脚本：按运行平台使用本地工具（Linux 的 X11/Pillow 或 `ffmpeg -f x11grab`、macOS 的 `screencapture -V`、Windows 的 `ffmpeg -f gdigrab` 等）采集并拼装 GIF；运行环境缺少这些工具时需先安装或使用等价的本地采集方式。
+- 需要 GIF 时，`ui-evidence` 不内置采集脚本：按运行平台使用本地工具（Linux 的 X11/Pillow 或 `ffmpeg -f x11grab`、macOS 的 `screencapture -V`、Windows 的 `ffmpeg -f gdigrab` 等）采集并拼装 GIF；运行环境缺少这些工具时需先安装或使用等价的本地采集方式。
 - 本次只新建并交付本框架仓库；`git-relay` 仓库本身未改动，它迁移到本框架（用 `pfk` / 内置 skills 替换自带的 `scripts/verify-git-relay.ts`、`scripts/lint-no-comments.mjs`、`state-machine-evidence/`）是后续独立工作。
 
 ## 来源
@@ -308,4 +322,4 @@ npm run verify -- run --feature framework
 - `scripts/lint-no-comments.mjs` → 通用的 `pfk lint` 与 `no-comment-lint` skill；
 - `state-machine-evidence/`（CLI + schema/render/evidence/gallery/view）与 `.agents/skills/state-machine-evidence/SKILL.md` → `pfk state-machine` 与同名内置 skill；
 - `AGENTS.md` 中的验证、禁止注释与状态机证据规则 → 本仓库 `AGENTS.md` 与 `templates/AGENTS.md`；
-- `AGENTS.md` 中的 UI Before/After 证据规则与真实浏览器/应用窗口采集、Chrome/Xvfb 回收规范 → `ui-evidence` skill 与 `templates/AGENTS.md`，并补充本地采集/拼装 GIF 的低 token 要求。
+- `AGENTS.md` 中的 UI Before/After 证据规则与真实浏览器/应用窗口采集、Chrome/Xvfb 回收规范 → `ui-evidence` skill 与 `templates/AGENTS.md`，并补充仅动效/动画反馈改动要求本地采集/拼装 GIF 的低 token 要求。

@@ -1,0 +1,344 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3178" height="2382" viewBox="0 0 3178 2382" role="img" aria-label="UI 改动证据范围判定与采集流程（仅动效要求 GIF）" font-family="'Noto Sans CJK SC','Noto Sans SC','Microsoft YaHei','WenQuanYi Micro Hei','Segoe UI',sans-serif">
+<title>UI 改动证据范围判定与采集流程（仅动效要求 GIF）</title>
+<desc>新功能验收 · UI 改动证据范围判定与采集流程（仅动效要求 GIF） · ui-evidence-gif-scope</desc>
+<metadata id="state-machine-evidence">{&quot;schema_version&quot;:1,&quot;generator&quot;:&quot;state-machine-evidence@0.2.1&quot;,&quot;acceptance&quot;:{&quot;kind&quot;:&quot;feature&quot;,&quot;id&quot;:&quot;ui-evidence-motion-only&quot;,&quot;title&quot;:&quot;ui-evidence：仅动效/动画反馈类 UI 改动要求 GIF 证据&quot;,&quot;ref&quot;:&quot;v0.2.1&quot;},&quot;machine&quot;:{&quot;id&quot;:&quot;ui-evidence-gif-scope&quot;,&quot;title&quot;:&quot;UI 改动证据范围判定与采集流程（仅动效要求 GIF）&quot;,&quot;audience&quot;:&quot;AI 提交者 / 验收者&quot;,&quot;initial&quot;:&quot;assess&quot;,&quot;direction&quot;:&quot;LR&quot;}}</metadata>
+<defs><marker id="arrow-ui-evidence-gif-scope" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 Z" fill="#6e7781"/></marker></defs>
+<rect x="0" y="0" width="3178" height="2382" fill="#f6f8fa"/>
+<rect x="0" y="0" width="3178" height="6" fill="#8250df"/>
+<rect x="36" y="162" width="3106" height="1985" rx="18" fill="#d8dee4" opacity="0.45"/>
+<rect x="36" y="159" width="3106" height="1985" rx="18" fill="#ffffff" stroke="#d8dee4" stroke-width="1.2"/>
+<rect x="48" y="30" width="92" height="28" rx="14" fill="#8250df"/>
+<text x="94" y="48.5" font-size="12.5" fill="#ffffff" font-weight="700" text-anchor="middle">新功能验收</text>
+<text x="152" y="49" font-size="13" fill="#57606a" font-weight="500" text-anchor="start">ui-evidence：仅动效/动画反馈类 UI 改动要求 GIF 证据 · v0.2.1</text>
+<rect x="2938" y="30" width="192" height="28" rx="14" fill="#eef1f4" stroke="#d0d7de" stroke-width="1"/>
+<text x="3034" y="48.5" font-size="12" fill="#424a53" font-weight="600" text-anchor="middle">使用方 · AI 提交者 / 验收者</text>
+<text x="48" y="101" font-size="28" fill="#1f2328" font-weight="700" text-anchor="start">UI 改动证据范围判定与采集流程（仅动效要求 GIF）</text>
+<text x="48" y="130" font-size="13.5" fill="#57606a" font-weight="400" text-anchor="start">依据 .agents/skills/ui-evidence/SKILL.md 与 templates/AGENTS.md：所有 UI 改动提供真实应用 Before/After 截图；仅动效或动画反馈类改动额外要求本地采集、本地拼装的 Before/After GIF，纯静态 UI 改动只需截图、不需要 GIF；需要 GIF 时逐帧送模型、自动化/headless 替代、回收残留与 README 缺失均不能进入 PR。</text>
+<g transform="translate(69,177)">
+<path d="M 1384 630.75 L 1523 630.75 L 1662 630.75" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ui-evidence-gif-scope)"/>
+<path d="M 1132 630.39 L 993 630 L 728 630 L 463 630 L 261.17 396.75" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ui-evidence-gif-scope)"/>
+<path d="M 1149.17 692.25 L 993 780.5 L 728 780.5 L 463 780.5 L 248.61 1089.75" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ui-evidence-gif-scope)"/>
+<path d="M 324 344.08 L 463 366.5 L 602 384.86" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ui-evidence-gif-scope)"/>
+<path d="M 292.02 250.75 L 463 118 L 602 136.36" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ui-evidence-gif-scope)"/>
+<path d="M 231.43 396.75 L 463 902.5 L 649.05 1029.75" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ui-evidence-gif-scope)"/>
+<path d="M 602 193.65 L 463 238.5 L 324 283.22" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ui-evidence-gif-scope)"/>
+<path d="M 227.61 1089.75 L 463 509.5 L 602 452.85" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ui-evidence-gif-scope)"/>
+<path d="M 324 1214.93 L 463 1272.5 L 728 1272.5 L 993 1272.5 L 1258 1272.5 L 1523 1272.5 L 1788 1272.5 L 2053 1272.5 L 2221.15 1366.25" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ui-evidence-gif-scope)"/>
+<path d="M 324 1162.75 L 463 1162.75 L 602 1121.31" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ui-evidence-gif-scope)"/>
+<path d="M 854 401.5 L 993 401.5 L 1186.91 569.25" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ui-evidence-gif-scope)"/>
+<path d="M 2199.98 1474.25 L 2053 1541.5 L 1788 1541.5 L 1523 1541.5 L 1258 1541.5 L 993 1541.5 L 728 1541.5 L 463 1541.5 L 249.08 1235.75" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ui-evidence-gif-scope)"/>
+<path d="M 854 1051.54 L 993 1016 L 1135.79 1069.75" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ui-evidence-gif-scope)"/>
+<path d="M 772.27 1137.75 L 993 1407 L 1132 1407" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ui-evidence-gif-scope)"/>
+<path d="M 794.17 1029.75 L 993 867.5 L 1132 867.5" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ui-evidence-gif-scope)"/>
+<path d="M 1132 1141.66 L 993 1170.25 L 854 1124.88" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ui-evidence-gif-scope)"/>
+<path d="M 1384 1407 L 1523 1407 L 1662 1407" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ui-evidence-gif-scope)"/>
+<path d="M 1857.8 1461 L 2053 1612 L 2204.65 1684.25" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ui-evidence-gif-scope)"/>
+<path d="M 1914 1407 L 2053 1407 L 2192 1413.95" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ui-evidence-gif-scope)"/>
+<path d="M 2444 1738.25 L 2580 1738.25 L 2716 1738.25" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ui-evidence-gif-scope)"/>
+<path d="M 2192 1785.68 L 2053 1838 L 1914 1815.31" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ui-evidence-gif-scope)"/>
+<path d="M 1914 1761.59 L 2053 1725 L 2192 1731.95" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ui-evidence-gif-scope)"/>
+<g data-state="assess">
+<rect x="1132" y="569.25" width="252" height="123" rx="15" fill="#ffffff" stroke="#57606a" stroke-width="2.4"/>
+<rect x="1146" y="579.25" width="36" height="17" rx="8.5" fill="#1f2328"/>
+<text x="1164" y="591.75" font-size="10.2" fill="#ffffff" font-weight="700" text-anchor="middle">初始</text>
+<text x="1258" y="616.75" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">判定改动范围</text>
+<text x="1258" y="639.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">加载 ui-evidence skill；判断是否影响</text>
+<text x="1258" y="655.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">用户可见界面，以及是否涉及动效或动画</text>
+<text x="1258" y="671.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">反馈</text>
+</g>
+<g data-state="no-ui">
+<rect x="1662" y="577.25" width="252" height="107" rx="15" fill="#dafbe1" stroke="#4ac26b" stroke-width="1.3"/>
+<rect x="1666" y="581.25" width="244" height="99" rx="11" fill="none" stroke="#4ac26b" stroke-width="1" opacity="0.8"/>
+<rect x="1676" y="587.25" width="36" height="17" rx="8.5" fill="#1a7f37"/>
+<text x="1694" y="599.75" font-size="10.2" fill="#ffffff" font-weight="700" text-anchor="middle">终态</text>
+<text x="1788" y="624.75" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">无 UI 改动：跳过</text>
+<text x="1788" y="647.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">只改后端、脚本或文档且不影响界面；不</text>
+<text x="1788" y="663.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">需要 Before/After 截图与 GIF</text>
+</g>
+<g data-state="static-capture">
+<rect x="72" y="250.75" width="252" height="146" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="198" y="283.25" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">纯静态 UI：Before/After 截</text>
+<text x="198" y="305.25" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">图</text>
+<text x="198" y="328.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">只改布局、样式、文案、图标、静态图表</text>
+<text x="198" y="344.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">、静态状态等，不涉及动效或动画反馈；</text>
+<text x="198" y="360.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">真实窗口与真实输入采集截图，不录制</text>
+<text x="198" y="376.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">GIF</text>
+</g>
+<g data-state="static-gif-rejected">
+<rect x="602" y="99" width="252" height="108" rx="15" fill="#ffebe9" stroke="#ff8182" stroke-width="1.3"/>
+<text x="728" y="131.5" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">纯静态改动被要求 GIF：拒绝</text>
+<text x="728" y="154.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">纯静态 UI 改动不需要 GIF；拒绝额外采</text>
+<text x="728" y="170.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">集 GIF，只保留 Before/After 真实窗口</text>
+<text x="728" y="186.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">截图</text>
+</g>
+<g data-state="static-done">
+<rect x="1132" y="806" width="252" height="123" rx="15" fill="#dafbe1" stroke="#4ac26b" stroke-width="1.3"/>
+<rect x="1136" y="810" width="244" height="115" rx="11" fill="none" stroke="#4ac26b" stroke-width="1" opacity="0.8"/>
+<rect x="1146" y="816" width="36" height="17" rx="8.5" fill="#1a7f37"/>
+<text x="1164" y="828.5" font-size="10.2" fill="#ffffff" font-weight="700" text-anchor="middle">终态</text>
+<text x="1258" y="853.5" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">纯静态完成：只需截图</text>
+<text x="1258" y="876.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">纯静态 UI 改动只需 Before/After 截图</text>
+<text x="1258" y="892.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">；README 说明不涉及动效、不需要 GIF</text>
+<text x="1258" y="908.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">；不额外采集 GIF</text>
+</g>
+<g data-state="motion-capture">
+<rect x="72" y="1089.75" width="252" height="146" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="198" y="1122.25" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">动效/动画反馈：截图与 GIF</text>
+<text x="198" y="1144.25" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">本地采集</text>
+<text x="198" y="1167.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">动画、过渡、加载态/骨架屏动画、悬停/</text>
+<text x="198" y="1183.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">点击/聚焦反馈动效、滚动驱动效果等；</text>
+<text x="198" y="1199.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">Before/After 截图与 GIF 帧仅在本地采</text>
+<text x="198" y="1215.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">集</text>
+</g>
+<g data-state="headless-rejected">
+<rect x="602" y="347.5" width="252" height="108" rx="15" fill="#ffebe9" stroke="#ff8182" stroke-width="1.3"/>
+<text x="728" y="380" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">自动化/headless 替代：拒绝</text>
+<text x="728" y="403" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">Playwright、Puppeteer、Selenium、CDP</text>
+<text x="728" y="419" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">或 headless 截图不算真实窗口证据；改</text>
+<text x="728" y="435" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">用真实窗口与真实输入</text>
+</g>
+<g data-state="frame-rejected">
+<rect x="2192" y="1366.25" width="252" height="108" rx="15" fill="#ffebe9" stroke="#ff8182" stroke-width="1.3"/>
+<text x="2318" y="1398.75" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">逐帧截图送模型：拒绝</text>
+<text x="2318" y="1421.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">面向模型的截图工具逐帧抓帧会累积大量</text>
+<text x="2318" y="1437.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">token；帧只写本地磁盘，不进入模型上</text>
+<text x="2318" y="1453.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">下文</text>
+</g>
+<g data-state="recycle">
+<rect x="602" y="1029.75" width="252" height="108" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="728" y="1062.25" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">立即回收 Chrome/Xvfb</text>
+<text x="728" y="1085.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">采集结束立即回收本次启动的 Chrome 与</text>
+<text x="728" y="1101.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">Xvfb；只匹配本任务 profile 与</text>
+<text x="728" y="1117.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">display，确认无残留</text>
+</g>
+<g data-state="residual">
+<rect x="1132" y="1069.75" width="252" height="92" rx="15" fill="#ffebe9" stroke="#ff8182" stroke-width="1.3"/>
+<text x="1258" y="1102.25" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">回收失败/仍有残留</text>
+<text x="1258" y="1125.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">本任务 Chrome/Xvfb 仍存活、回收失败</text>
+<text x="1258" y="1141.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">或无法确认；不得继续拼装、入库或 PR</text>
+</g>
+<g data-state="assemble">
+<rect x="1132" y="1353" width="252" height="108" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="1258" y="1385.5" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">本地拼装 Before/After GIF</text>
+<text x="1258" y="1408.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">真实窗口像素 → 本地帧序列 → 本地编码</text>
+<text x="1258" y="1424.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">GIF；12–25fps、3–8 秒、约 128 色、循</text>
+<text x="1258" y="1440.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">环播放</text>
+</g>
+<g data-state="selfcheck">
+<rect x="1662" y="1353" width="252" height="108" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="1788" y="1385.5" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">自检与一行摘要</text>
+<text x="1788" y="1408.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">模型最多查看一张本地联系表或 GIF 元</text>
+<text x="1788" y="1424.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">数据；命令只输出路径、尺寸、帧数、时</text>
+<text x="1788" y="1440.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">长、字节</text>
+</g>
+<g data-state="readme">
+<rect x="2192" y="1684.25" width="252" height="108" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="2318" y="1716.75" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">证据入库 README</text>
+<text x="2318" y="1739.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">docs/evidence/&lt;evidence-id&gt;/ 保存</text>
+<text x="2318" y="1755.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">Before/After 截图与 README；动效改动</text>
+<text x="2318" y="1771.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">另存 before.gif 与 after.gif</text>
+</g>
+<g data-state="missing-readme">
+<rect x="1662" y="1740.75" width="252" height="108" rx="15" fill="#ffebe9" stroke="#ff8182" stroke-width="1.3"/>
+<text x="1788" y="1773.25" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">README 缺失/不完整</text>
+<text x="1788" y="1796.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">缺场景、基线/改动提交、视口、主题、</text>
+<text x="1788" y="1812.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">步骤、采集命令、GIF 参数或限制，或含</text>
+<text x="1788" y="1828.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">token、密钥、私有内容</text>
+</g>
+<g data-state="pr">
+<rect x="2716" y="1676.75" width="252" height="123" rx="15" fill="#dafbe1" stroke="#4ac26b" stroke-width="1.3"/>
+<rect x="2720" y="1680.75" width="244" height="115" rx="11" fill="none" stroke="#4ac26b" stroke-width="1" opacity="0.8"/>
+<rect x="2730" y="1686.75" width="36" height="17" rx="8.5" fill="#1a7f37"/>
+<text x="2748" y="1699.25" font-size="10.2" fill="#ffffff" font-weight="700" text-anchor="middle">终态</text>
+<text x="2842" y="1724.25" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">PR 展示</text>
+<text x="2842" y="1747.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">附 Before/After 截图；动效改动还须附</text>
+<text x="2842" y="1763.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">最终 Before/After GIF 与基线、改动提</text>
+<text x="2842" y="1779.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">交；不贴帧序列</text>
+</g>
+<rect x="1439" y="595.75" width="168" height="70" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="1523" y="611.75" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">改动不影响用户可见界面</text>
+<text x="1523" y="626.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[只改后端、脚本或文档]</text>
+<text x="1523" y="641.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 跳过 Before/After 截图与</text>
+<text x="1523" y="656.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">GIF</text>
+<rect x="644" y="565" width="168" height="130" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="728" y="581" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">纯静态 UI 改动</text>
+<text x="728" y="596" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[影响界面但不涉及动效或</text>
+<text x="728" y="611" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">动画反馈（布局、样式、</text>
+<text x="728" y="626" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">文案、图标、静态图表、</text>
+<text x="728" y="641" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">静态状态）]</text>
+<text x="728" y="656" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 加载 ui-evidence skill；</text>
+<text x="728" y="671" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">采集 Before/After 真实窗</text>
+<text x="728" y="686" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">口截图；不录制 GIF</text>
+<rect x="644" y="723" width="168" height="115" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="728" y="739" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">动效/动画反馈类 UI 改动</text>
+<text x="728" y="754" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[涉及动画、过渡、加载态</text>
+<text x="728" y="769" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">动画、悬停/点击/聚焦反</text>
+<text x="728" y="784" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">馈动效或滚动驱动效果]</text>
+<text x="728" y="799" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 必须 Before/After 截图 +</text>
+<text x="728" y="814" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">GIF；开始真实窗口本地采</text>
+<text x="728" y="829" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">集</text>
+<rect x="379" y="309" width="168" height="115" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="463" y="325" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">用自动化/headless 截静态图</text>
+<text x="463" y="340" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[使用</text>
+<text x="463" y="355" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">Playwright/Puppeteer/Se</text>
+<text x="463" y="370" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">lenium/CDP 或 headless</text>
+<text x="463" y="385" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">替代真实窗口]</text>
+<text x="463" y="400" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 拒绝该方式；改用真实窗口</text>
+<text x="463" y="415" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">与真实输入</text>
+<rect x="385" y="68" width="156" height="100" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="463" y="84" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">要求纯静态改动补 GIF</text>
+<text x="463" y="99" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[改动无动效/动画反馈却要</text>
+<text x="463" y="114" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">求提供 GIF 证据]</text>
+<text x="463" y="129" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 拒绝额外 GIF；只需</text>
+<text x="463" y="144" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">Before/After 真实窗口截</text>
+<text x="463" y="159" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">图</text>
+<rect x="382" y="837.5" width="162" height="130" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="463" y="853.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">静态截图采集完成</text>
+<text x="463" y="868.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[Before/After 同场景、视</text>
+<text x="463" y="883.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">口、主题、步骤；真实窗</text>
+<text x="463" y="898.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">口与真实输入；标明基线/</text>
+<text x="463" y="913.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">改动提交]</text>
+<text x="463" y="928.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 记录基线 SHA 与改动 SHA</text>
+<text x="463" y="943.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">；立即回收本次启动的</text>
+<text x="463" y="958.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">Chrome/Xvfb</text>
+<rect x="379" y="196" width="168" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="463" y="212" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">放弃额外 GIF 要求</text>
+<text x="463" y="227" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[确认改动不涉及动效/动画</text>
+<text x="463" y="242" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">反馈]</text>
+<text x="463" y="257" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 只保留 Before/After 截图</text>
+<text x="463" y="272" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">并继续</text>
+<rect x="379" y="452" width="168" height="115" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="463" y="468" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">用自动化/headless 抓帧</text>
+<text x="463" y="483" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[使用</text>
+<text x="463" y="498" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">Playwright/Puppeteer/Se</text>
+<text x="463" y="513" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">lenium/CDP 或 headless</text>
+<text x="463" y="528" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">替代真实窗口]</text>
+<text x="463" y="543" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 拒绝该方式；改用真实窗口</text>
+<text x="463" y="558" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">与真实输入</text>
+<rect x="1174" y="1230" width="168" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="1258" y="1246" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">逐帧截图送模型</text>
+<text x="1258" y="1261" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[用面向模型的截图工具逐</text>
+<text x="1258" y="1276" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">帧抓帧并送入模型上下文]</text>
+<text x="1258" y="1291" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 拒绝；帧只写本地磁盘，不</text>
+<text x="1258" y="1306" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">送入模型</text>
+<rect x="379" y="1097.75" width="168" height="130" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="463" y="1113.75" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">动效截图与 GIF 帧采集完成</text>
+<text x="463" y="1128.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[真实窗口与真实输入；</text>
+<text x="463" y="1143.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">Before/After 同场景、视</text>
+<text x="463" y="1158.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">口、主题、步骤；同步记</text>
+<text x="463" y="1173.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">录基线/改动 SHA]</text>
+<text x="463" y="1188.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ GIF 帧仅写本地磁盘；立即</text>
+<text x="463" y="1203.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">回收本次启动的</text>
+<text x="463" y="1218.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">Chrome/Xvfb</text>
+<rect x="909" y="351.5" width="168" height="100" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="993" y="367.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">改用真实窗口与真实输入</text>
+<text x="993" y="382.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[放弃</text>
+<text x="993" y="397.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">Playwright/Puppeteer/Se</text>
+<text x="993" y="412.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">lenium/CDP 与 headless]</text>
+<text x="993" y="427.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 重新判定改动范围后按真实</text>
+<text x="993" y="442.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">窗口采集</text>
+<rect x="1182.5" y="1499" width="151" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="1258" y="1515" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">放弃逐帧送模型</text>
+<text x="1258" y="1530" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[改用本地采集脚本；帧不</text>
+<text x="1258" y="1545" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">进入模型上下文]</text>
+<text x="1258" y="1560" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 从真实窗口重新采集</text>
+<text x="1258" y="1575" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">Before/After 与 GIF 帧</text>
+<rect x="912" y="958.5" width="162" height="115" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="993" y="974.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">回收失败或发现残留</text>
+<text x="993" y="989.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[本任务 Chrome/Xvfb 仍存</text>
+<text x="993" y="1004.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">活、回收失败或无法确认</text>
+<text x="993" y="1019.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">已回收]</text>
+<text x="993" y="1034.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 不得拼装、入库或 PR；只</text>
+<text x="993" y="1049.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">结束本任务</text>
+<text x="993" y="1064.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">profile/display 对应进程</text>
+<rect x="915" y="1357" width="156" height="100" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="993" y="1373" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">动效改动且进程已回收</text>
+<text x="993" y="1388" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[涉及动效/动画反馈；本次</text>
+<text x="993" y="1403" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">启动的 Chrome/Xvfb 已结</text>
+<text x="993" y="1418" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">束且本任务无残留]</text>
+<text x="993" y="1433" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 开始本地拼装 Before 与</text>
+<text x="993" y="1448" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">After GIF</text>
+<rect x="915" y="810" width="156" height="115" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="993" y="826" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">纯静态改动且进程已回收</text>
+<text x="993" y="841" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[不涉及动效/动画反馈；本</text>
+<text x="993" y="856" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">次启动的 Chrome/Xvfb 已</text>
+<text x="993" y="871" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">结束且本任务无残留]</text>
+<text x="993" y="886" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 入库并 PR 展示</text>
+<text x="993" y="901" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">Before/After 截图；不采</text>
+<text x="993" y="916" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">集 GIF</text>
+<rect x="909" y="1120.25" width="168" height="100" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="993" y="1136.25" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">清理残留后重试</text>
+<text x="993" y="1151.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[只结束本任务传入</text>
+<text x="993" y="1166.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">profile 与 display 对应</text>
+<text x="993" y="1181.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">进程]</text>
+<text x="993" y="1196.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 重新回收并确认本任务无残</text>
+<text x="993" y="1211.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">留</text>
+<rect x="1442" y="1342" width="162" height="130" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="1523" y="1358" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">Before/After GIF 已在本地</text>
+<text x="1523" y="1373" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">拼装</text>
+<text x="1523" y="1388" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[真实窗口像素→本地帧序列</text>
+<text x="1523" y="1403" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">→本地编码；12–25fps、</text>
+<text x="1523" y="1418" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">3–8 秒、约 128 色、循环]</text>
+<text x="1523" y="1433" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 生成 before.gif 与</text>
+<text x="1523" y="1448" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">after.gif；模型最多查看</text>
+<text x="1523" y="1463" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">一张联系表或元数据</text>
+<rect x="1975" y="1569.5" width="156" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="2053" y="1585.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">自检通过</text>
+<text x="2053" y="1600.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[未逐帧读取；GIF 尺寸、</text>
+<text x="2053" y="1615.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">fps、时长、字节已记录]</text>
+<text x="2053" y="1630.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 入库截图、before.gif、</text>
+<text x="2053" y="1645.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">after.gif 与 README.md</text>
+<rect x="1969" y="1364.5" width="168" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="2053" y="1380.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">自检时逐帧拆分读取</text>
+<text x="2053" y="1395.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[逐帧读取或把帧序列贴进</text>
+<text x="2053" y="1410.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">对话或 PR]</text>
+<text x="2053" y="1425.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 拒绝；最多保留一张联系表</text>
+<text x="2053" y="1440.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">或 GIF 元数据</text>
+<rect x="2499" y="1673.25" width="162" height="130" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="2580" y="1689.25" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">证据与说明齐全</text>
+<text x="2580" y="1704.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[截图、README 与动效改动</text>
+<text x="2580" y="1719.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">必需的</text>
+<text x="2580" y="1734.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">before.gif/after.gif 完</text>
+<text x="2580" y="1749.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">整；无 token、密钥或私</text>
+<text x="2580" y="1764.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">有内容]</text>
+<text x="2580" y="1779.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ PR 附最终截图与 GIF、基</text>
+<text x="2580" y="1794.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">线/改动提交；不贴帧序列</text>
+<rect x="1972" y="1795.5" width="162" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="2053" y="1811.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">README 缺失或不完整</text>
+<text x="2053" y="1826.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[缺必填字段或含 token、</text>
+<text x="2053" y="1841.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">密钥、私有账号、真实用</text>
+<text x="2053" y="1856.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">户数据]</text>
+<text x="2053" y="1871.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 补齐并脱敏；不得提交 PR</text>
+<rect x="1975" y="1682.5" width="156" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="2053" y="1698.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">补齐 README 后复查</text>
+<text x="2053" y="1713.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[README 含场景、提交、视</text>
+<text x="2053" y="1728.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">口、主题、步骤、采集命</text>
+<text x="2053" y="1743.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">令、GIF 参数与限制]</text>
+<text x="2053" y="1758.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 重新自检证据目录</text>
+</g>
+<circle cx="54" cy="2174" r="6" fill="#ffffff" stroke="#c6cbd1" stroke-width="1.3"/>
+<text x="66" y="2178.5" font-size="12" fill="#57606a" font-weight="500" text-anchor="start">普通</text>
+<circle cx="118.4" cy="2174" r="6" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="130.4" y="2178.5" font-size="12" fill="#57606a" font-weight="500" text-anchor="start">信息</text>
+<circle cx="182.8" cy="2174" r="6" fill="#dafbe1" stroke="#4ac26b" stroke-width="1.3"/>
+<text x="194.8" y="2178.5" font-size="12" fill="#57606a" font-weight="500" text-anchor="start">成功</text>
+<circle cx="247.2" cy="2174" r="6" fill="#fff8c5" stroke="#d4a72c" stroke-width="1.3"/>
+<text x="259.2" y="2178.5" font-size="12" fill="#57606a" font-weight="500" text-anchor="start">注意</text>
+<circle cx="311.6" cy="2174" r="6" fill="#ffebe9" stroke="#ff8182" stroke-width="1.3"/>
+<text x="323.6" y="2178.5" font-size="12" fill="#57606a" font-weight="500" text-anchor="start">风险</text>
+<text x="48" y="2208" font-size="12" fill="#57606a" font-weight="700" text-anchor="start">说明</text>
+<text x="48" y="2230" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="2230" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">范围来自 .agents/skills/ui-evidence/SKILL.md（v0.2.1）：所有 UI 改动都要 Before/After 真实窗口截图；仅动效或动画反馈类改动需要 Before/After GIF；纯静态前端改动只需截图，不需要 GIF。</text>
+<text x="48" y="2248" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="2248" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">纯静态包括只改布局、样式、文案、图标、静态图表、静态状态等，不涉及任何动效或动画反馈；此时不额外采集 GIF，README 说明不涉及动效。</text>
+<text x="48" y="2266" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="2266" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">需要 GIF 时必须真实窗口本地采集、本地拼装；逐帧截图送入模型上下文、Playwright/Puppeteer/Selenium/CDP 或 headless 替代均被拒绝。</text>
+<text x="48" y="2284" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="2284" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">采集结束立即回收本次启动的 Chrome/Xvfb：启动 Chrome 带任务专属 --user-data-dir（任务临时目录），回收只匹配本任务 profile 与 display；有残留不得继续拼装、入库或 PR。</text>
+<text x="48" y="2302" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="2302" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">自检最多查看一张本地联系表或 GIF 元数据，命令只输出一行摘要；证据入库 docs/evidence/&lt;evidence-id&gt;/ 含 Before/After 截图与 README，动效改动另存 before.gif 与 after.gif。</text>
+<text x="48" y="2320" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="2320" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">本图描述 ui-evidence skill 的要求与流程，不描述额外代码分支；纯静态改动若被要求 GIF 则拒绝该要求，只保留 Before/After 截图。</text>
+<text x="48" y="2360" font-size="11.5" fill="#6e7781" font-weight="500" text-anchor="start">新功能验收 · ui-evidence-motion-only · ui-evidence-gif-scope</text>
+<text x="3130" y="2360" font-size="11.5" fill="#6e7781" font-weight="500" text-anchor="end" font-family="'DejaVu Sans Mono','Cascadia Mono','Consolas','SFMono-Regular','Menlo','Noto Sans CJK SC',monospace">state-machine-evidence v0.2.1</text>
+</svg>

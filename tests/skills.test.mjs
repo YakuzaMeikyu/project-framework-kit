@@ -19,19 +19,27 @@ test('builtin skills are valid bundles with matching frontmatter names', () => {
   assert.equal(builtinSkill('missing-skill'), undefined);
 });
 
-test('ui-evidence skill and AGENTS template require local GIF evidence', () => {
+test('ui-evidence skill and AGENTS template require GIF evidence only for motion changes', () => {
   const skill = builtinSkill('ui-evidence');
   assert.ok(skill);
+  assert.match(skill.description, /Before\/After 截图/);
+  assert.match(skill.description, /动效/);
   assert.match(skill.description, /GIF/);
   const head = skill.files.find((file) => file.path === 'SKILL.md');
   assert.ok(head);
+  assert.match(head.content, /PR 必须附真实应用的 Before 与 After 截图/);
+  assert.match(head.content, /仅当改动涉及动效或动画反馈.*GIF/);
+  assert.match(head.content, /纯静态前端改动.*不需要 GIF/);
   assert.match(head.content, /Before 与 After GIF/);
   assert.match(head.content, /本地采集、本地拼装/);
   assert.match(head.content, /逐帧截图/);
   assert.match(head.content, /Chrome\/Xvfb/);
   const agents = loadTemplate('AGENTS.md');
   assert.match(agents, /`ui-evidence`/);
+  assert.match(agents, /Before 与 After 截图/);
+  assert.match(agents, /仅当改动涉及动效或动画反馈/);
   assert.match(agents, /Before 与 After GIF/);
+  assert.match(agents, /纯静态 UI 改动不需要 GIF/);
   assert.match(agents, /不得把逐帧截图送入模型上下文/);
 });
 

@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "generator": {
+    "name": "state-machine-evidence",
+    "version": "0.2.1",
+    "png_scale": 2
+  },
+  "acceptance": {
+    "kind": "feature",
+    "id": "ui-evidence-motion-only",
+    "title": "ui-evidence：仅动效/动画反馈类 UI 改动要求 GIF 证据",
+    "ref": "v0.2.1"
+  },
+  "source": {
+    "file": "acceptance.yaml",
+    "bytes": 23264,
+    "sha256": "a9d2d48679941dce1ff09841c59853e8363d5d375ef505d9d2e275010973fea0"
+  },
+  "machines": [
+    {
+      "id": "ui-evidence-gif-scope",
+      "title": "UI 改动证据范围判定与采集流程（仅动效要求 GIF）",
+      "initial": "assess",
+      "direction": "LR",
+      "terminal_states": [
+        "no-ui",
+        "static-done",
+        "pr"
+      ],
+      "state_count": 15,
+      "transition_count": 22,
+      "svg": {
+        "file": "ui-evidence-gif-scope.svg",
+        "bytes": 43358,
+        "sha256": "3fe30f034cb4f452a52ea73131664e2a8000269db214ca9bf41e149b6d72e972",
+        "width": 3178,
+        "height": 2382
+      },
+      "png": {
+        "file": "ui-evidence-gif-scope.png",
+        "bytes": 1615541,
+        "sha256": "89df2520a0966f2a1de5d53253b49bc58569fe0a48e55fa3885500feb40b5d62",
+        "width": 6356,
+        "height": 4764
+      },
+      "audience": "AI 提交者 / 验收者",
+      "summary": "依据 .agents/skills/ui-evidence/SKILL.md 与 templates/AGENTS.md：所有 UI 改动提供真实应用 Before/After 截图；仅动效或动画反馈类改动额外要求本地采集、本地拼装的 Before/After GIF，纯静态 UI 改动只需截图、不需要 GIF；需要 GIF 时逐帧送模型、自动化/headless 替代、回收残留与 README 缺失均不能进入 PR。"
+    },
+    {
+      "id": "motion-only-guards",
+      "title": "ui-evidence 仅动效 GIF 要求的测试、e2e 与二进制交付守卫",
+      "initial": "start",
+      "direction": "LR",
+      "terminal_states": [
+        "passed",
+        "failed"
+      ],
+      "state_count": 15,
+      "transition_count": 27,
+      "svg": {
+        "file": "motion-only-guards.svg",
+        "bytes": 52056,
+        "sha256": "b5f9ba82295306a903f9583187a7b04c6d39e50ed83f3ecb226e835409925f1f",
+        "width": 6310,
+        "height": 1848
+      },
+      "png": {
+        "file": "motion-only-guards.png",
+        "bytes": 2350481,
+        "sha256": "e535e178e61a5c4e9d94d77899439bc0aa79b66835a51f2e99a1e85c7864de12",
+        "width": 12620,
+        "height": 3696
+      },
+      "audience": "AI 提交者 / 验收者",
+      "summary": "依据 tests/skills.test.mjs、scripts/e2e.mjs、src/skills/builtin.ts、src/assets.ts 与 verify.config.json：断言仅动效/动画反馈改动要求 GIF、纯静态前端改动不需要 GIF；e2e 用 dist/bin/pfk 在全新项目 init 与 install 并断言生成内容、幂等、冲突与 --force；旧版无条件 GIF 要求与内置旧 skill/模板的二进制都会让检查失败。"
+    }
+  ]
+}
