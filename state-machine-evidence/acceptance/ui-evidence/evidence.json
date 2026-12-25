@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "generator": {
+    "name": "state-machine-evidence",
+    "version": "0.2.0",
+    "png_scale": 2
+  },
+  "acceptance": {
+    "kind": "feature",
+    "id": "ui-evidence",
+    "title": "ui-evidence：UI 改动本地 Before/After GIF 证据与框架交付",
+    "ref": "v0.2.0"
+  },
+  "source": {
+    "file": "acceptance.yaml",
+    "bytes": 27085,
+    "sha256": "1209afe1a23a9a3869a2b099345caea6da7cd612ee1e986334450c20b95bd71c"
+  },
+  "machines": [
+    {
+      "id": "ui-gif-evidence",
+      "title": "UI 改动 Before/After GIF 证据采集与交付",
+      "initial": "uncollected",
+      "direction": "LR",
+      "terminal_states": [
+        "no-visual",
+        "pr"
+      ],
+      "state_count": 13,
+      "transition_count": 20,
+      "svg": {
+        "file": "ui-gif-evidence.svg",
+        "bytes": 38893,
+        "sha256": "893b01e3904a70981ab5ec2fa2610e0debe7cfa9b1fee2b1fa765fa9181b4803",
+        "width": 2118,
+        "height": 2594
+      },
+      "png": {
+        "file": "ui-gif-evidence.png",
+        "bytes": 1497942,
+        "sha256": "c875e32be733a8f567c112e4467e546c340e9eb2bcf88e924bd8a8d3742fa03d",
+        "width": 4236,
+        "height": 5188
+      },
+      "audience": "AI 提交者 / 验收者",
+      "summary": "依据 .agents/skills/ui-evidence/SKILL.md：真实窗口本地采集 Before/After → 立即回收 Chrome/Xvfb → 本地拼装 GIF → 自检（最多一张联系表）→ 证据入库 README → PR 展示；逐帧送模型、自动化/headless 替代、回收失败与 README 缺失均不能进入 PR。"
+    },
+    {
+      "id": "skill-delivery",
+      "title": "pfk init / skills install 内置 skills 与项目骨架交付",
+      "initial": "invoke",
+      "direction": "LR",
+      "terminal_states": [
+        "help",
+        "usage-error",
+        "done",
+        "failed"
+      ],
+      "state_count": 11,
+      "transition_count": 18,
+      "svg": {
+        "file": "skill-delivery.svg",
+        "bytes": 31712,
+        "sha256": "fac884c080e8497c251ec6f18e552fd15ee662c4a3319b2ee2e0b81408d7802d",
+        "width": 3644,
+        "height": 1497
+      },
+      "png": {
+        "file": "skill-delivery.png",
+        "bytes": 1050426,
+        "sha256": "7695bc5b991d76c64ace40c094e0ed858ce2dd62c0318160bd5b1df305831a17",
+        "width": 7288,
+        "height": 2994
+      },
+      "audience": "AI 提交者 / 验收者",
+      "summary": "依据 src/skills/builtin.ts、src/commands/init.ts 与 src/assets.ts：默认安装 4 个内置 skills（含 ui-evidence）；内容相同记 unchanged，内容不同且未传 --force 记 conflicts 并保留本地文件，缺失或 --force 记 written；未知 --skill 记 unknown；冲突或未知 skill 非空时退出 1。"
+    },
+    {
+      "id": "gif-requirement-checks",
+      "title": "ui-evidence 与 AGENTS 模板 GIF 要求的测试守卫",
+      "initial": "start",
+      "direction": "LR",
+      "terminal_states": [
+        "passed",
+        "failed"
+      ],
+      "state_count": 13,
+      "transition_count": 21,
+      "svg": {
+        "file": "gif-requirement-checks.svg",
+        "bytes": 41831,
+        "sha256": "e4083dabbd8c8d4cbb7f1c38ea38a35753f9ee37daa8a2e86df48ec4d8dc38e7",
+        "width": 6306,
+        "height": 1575
+      },
+      "png": {
+        "file": "gif-requirement-checks.png",
+        "bytes": 1837112,
+        "sha256": "819f959708a8f3b45ec523ea2004153cdcfabd45a1f4aeb77dcc5e94f62a9dd0",
+        "width": 12612,
+        "height": 3150
+      },
+      "audience": "AI 提交者 / 验收者",
+      "summary": "依据 tests/skills.test.mjs 与 scripts/e2e.mjs skills：断言 4 个内置 skills（含 ui-evidence）与模板中的 GIF 要求、init 生成内容与仓库源一致、幂等与冲突保护、--force 与 skills list/print；任一断言不满足则检查失败，不得放宽断言。"
+    }
+  ]
+}

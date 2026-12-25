@@ -61,7 +61,7 @@ function e2eSkills() {
   mkdirSync(project, { recursive: true });
   writeFileSync(join(project, 'package.json'), JSON.stringify({ name: 'e2e-project', scripts: { test: 'echo existing' } }, null, 2) + '\n');
   const init = JSON.parse(expectOk(pfk(['init', project, '--json']), 'init').stdout);
-  assert.equal(init.skills.written.length, 3);
+  assert.equal(init.skills.written.length, 4);
   assert.equal(init.skills.conflicts.length, 0);
   assert.equal(init.agents, 'written');
   assert.equal(init.verifyConfig, 'written');
@@ -72,15 +72,17 @@ function e2eSkills() {
   assert.equal(pkg.scripts.verify, 'pfk verify');
   assert.equal(pkg.scripts.lint, 'pfk lint');
   assert.equal(pkg.scripts['state-machine'], 'pfk state-machine');
-  for (const name of ['verify', 'no-comment-lint', 'state-machine-evidence']) {
+  for (const name of ['verify', 'no-comment-lint', 'state-machine-evidence', 'ui-evidence']) {
     const generated = readFileSync(join(project, '.agents', 'skills', name, 'SKILL.md'), 'utf8');
     assert.equal(generated, readFileSync(join(root, '.agents', 'skills', name, 'SKILL.md'), 'utf8'));
   }
+  assert.match(readFileSync(join(project, '.agents', 'skills', 'ui-evidence', 'SKILL.md'), 'utf8'), /Before 与 After GIF/);
   assert.equal(readFileSync(join(project, 'AGENTS.md'), 'utf8'), readFileSync(join(root, 'templates', 'AGENTS.md'), 'utf8'));
+  assert.match(readFileSync(join(project, 'AGENTS.md'), 'utf8'), /Before 与 After GIF/);
   assert.deepEqual(readJson(join(project, 'verify.config.json')), { schemaVersion: 1, features: {} });
   const again = JSON.parse(expectOk(pfk(['init', project, '--json']), 're-init').stdout);
   assert.equal(again.skills.written.length, 0);
-  assert.equal(again.skills.unchanged.length, 3);
+  assert.equal(again.skills.unchanged.length, 4);
   assert.equal(again.agents, 'exists');
   assert.equal(again.verifyConfig, 'exists');
   assert.equal(again.npmScripts.status, 'unchanged');
@@ -93,10 +95,13 @@ function e2eSkills() {
   assert.equal(forced.written.length, 1);
   assert.match(readFileSync(target, 'utf8'), /^---\nname: verify\n/);
   const list = JSON.parse(expectOk(pfk(['skills', 'list', '--json']), 'skills list').stdout);
-  assert.deepEqual(list.map((skill) => skill.name), ['no-comment-lint', 'state-machine-evidence', 'verify']);
+  assert.deepEqual(list.map((skill) => skill.name), ['no-comment-lint', 'state-machine-evidence', 'ui-evidence', 'verify']);
   const printed = expectOk(pfk(['skills', 'print', 'state-machine-evidence']), 'skills print');
   assert.match(printed.stdout, /^---\nname: state-machine-evidence\n/);
-  console.log('✔ e2e skills passed: init 生成 3 个内置 skills / AGENTS.md / verify.config.json，幂等与冲突保护正确');
+  const printedUi = expectOk(pfk(['skills', 'print', 'ui-evidence']), 'skills print ui-evidence');
+  assert.match(printedUi.stdout, /^---\nname: ui-evidence\n/);
+  assert.match(printedUi.stdout, /本地采集、本地拼装/);
+  console.log('✔ e2e skills passed: init 生成 4 个内置 skills / AGENTS.md / verify.config.json，含 ui-evidence GIF 要求，幂等与冲突保护正确');
 }
 
 function e2eLint() {

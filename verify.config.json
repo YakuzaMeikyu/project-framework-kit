@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "features": {
     "framework": {
-      "description": "project-framework-kit 独立可执行文件与 verify / lint / state-machine / skills 四类工具的用户流程验证",
-      "finishCondition": "构建出的独立可执行文件 dist/bin/pfk 在全新项目中生成内置 skills、AGENTS.md 与 verify.config.json（幂等且保护冲突）；拒绝带注释的 TS/YAML（允许 shebang 与字符串内 #）并扫描本仓库通过；校验并渲染状态机得到可复现的 PNG/SVG/evidence.json 与只读画廊且拒绝坏定义与越界输入；在独立 git 仓库中运行 verify 得到 pass/fail/inconclusive 正确的 manifest、latest.json 与 decisions.tsv；最终 manifest 的 git_sha 等于当前提交且工作区干净。",
+      "description": "project-framework-kit 独立可执行文件与 verify / lint / state-machine / skills（含 ui-evidence GIF 证据要求）的用户流程验证",
+      "finishCondition": "构建出的独立可执行文件 dist/bin/pfk 在全新项目中生成内置 skills（verify、no-comment-lint、state-machine-evidence、ui-evidence）、AGENTS.md 与 verify.config.json（幂等且保护冲突）；ui-evidence skill 与 AGENTS.md 模板要求 UI 改动提供真实应用的 Before/After 截图与 GIF、GIF 必须本地采集与本地拼装且不得把逐帧截图送入模型上下文、采集结束回收 Chrome/Xvfb；拒绝带注释的 TS/YAML（允许 shebang 与字符串内 #）并扫描本仓库通过；校验并渲染状态机得到可复现的 PNG/SVG/evidence.json 与只读画廊且拒绝坏定义与越界输入；在独立 git 仓库中运行 verify 得到 pass/fail/inconclusive 正确的 manifest、latest.json 与 decisions.tsv；最终 manifest 的 git_sha 等于当前提交且工作区干净。",
       "checks": [
         {
           "name": "build: 构建独立可执行文件",

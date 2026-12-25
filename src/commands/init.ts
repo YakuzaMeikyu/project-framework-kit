@@ -65,7 +65,7 @@ function usage(): void {
     '  3. 缺少 verify.config.json 时写入空配置骨架；已存在则保留不改',
     '  4. 目标已有 package.json 时缺省补上 npm scripts（verify、lint、state-machine），已有同名脚本不改',
     '',
-    '内置 skills 是框架仓库 .agents/skills/ 中的那一组（verify、no-comment-lint、state-machine-evidence）。',
+    '内置 skills 是框架仓库 .agents/skills/ 中的那一组（verify、no-comment-lint、state-machine-evidence、ui-evidence）。',
   ].join('\n'));
 }
 
