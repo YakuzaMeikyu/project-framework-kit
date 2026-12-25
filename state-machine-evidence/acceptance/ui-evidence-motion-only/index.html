@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ui-evidence：仅动效/动画反馈类 UI 改动要求 GIF 证据 · 验收状态机证据</title>
+<style>
+:root{color-scheme:light;--bg:#f6f8fa;--ink:#1f2328;--muted:#57606a;--line:#d0d7de;--soft:#f0f3f6}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;color:var(--ink);background:linear-gradient(180deg,#eef3fb 0,#f6f8fa 360px);font-family:"Segoe UI","Microsoft YaHei","Noto Sans SC",sans-serif;line-height:1.55}
+a{color:#0969da;text-decoration:none}a:hover{text-decoration:underline}
+.page{max-width:1180px;margin:0 auto;padding:44px 28px 72px}
+.topline{display:flex;justify-content:space-between;align-items:center;gap:16px;color:var(--muted);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.brandmark{font-weight:750;color:#424a53}
+h1{font-size:34px;line-height:1.2;margin:20px 0 12px;letter-spacing:-.02em}
+.lede{font-size:16px;color:var(--muted);max-width:760px;margin:0 0 30px}
+.badge{display:inline-flex;align-items:center;border:1px solid transparent;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.kind-issue{background:#ddf4ff;border-color:#54aeff;color:#0969da}
+.kind-feature{background:#fbefff;border-color:#c297ff;color:#8250df}
+.kind-pr{background:#dafbe1;border-color:#4ac26b;color:#1a7f37}
+.mono,code{font-family:"Cascadia Mono","Consolas","SFMono-Regular",monospace}
+.group{margin:34px 0 0}.group-head{display:flex;align-items:baseline;gap:12px;border-bottom:1px solid var(--line);padding-bottom:8px}.group-head h2{font-size:19px;margin:0}.group-head span{font-size:12px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:18px;margin-top:16px}
+.record-card{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#fff;color:inherit;box-shadow:0 2px 10px rgba(31,35,40,.05);transition:transform .15s ease,box-shadow .15s ease}
+.record-card:hover{text-decoration:none;transform:translateY(-2px);box-shadow:0 8px 24px rgba(31,35,40,.11)}
+.thumb{display:flex;align-items:center;justify-content:center;background:#eaeef2;border-bottom:1px solid var(--line);height:190px;overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:contain}
+.record-body{padding:16px 18px 18px}.record-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:12px}.record-body h3{font-size:17px;line-height:1.35;margin:10px 0 6px}.record-body p{color:var(--muted);font-size:13px;margin:0}.record-foot{margin-top:12px;font-size:12px;color:var(--muted)}
+.empty{border:1px dashed #afb8c1;background:#fff;border-radius:16px;padding:28px;color:var(--muted)}
+.empty code{color:var(--ink)}
+.hero{border:1px solid var(--line);background:#fff;border-radius:20px;padding:28px 30px;box-shadow:0 2px 12px rgba(31,35,40,.05)}
+.hero .eyebrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.hero h1{margin:12px 0 8px}.hero .sub{color:var(--muted);margin:0;font-size:15px}
+.facts{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:18px;font-size:12.5px;color:var(--muted)}.facts strong{color:var(--ink);font-weight:600}
+.back{display:inline-block;margin-bottom:18px;font-size:13px;font-weight:600}
+.machine{margin-top:24px;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:#fff;box-shadow:0 2px 12px rgba(31,35,40,.05)}
+.machine-head{display:flex;justify-content:space-between;gap:18px;align-items:flex-start;padding:22px 26px 16px}.machine-head h2{margin:4px 0 6px;font-size:21px}.machine-head p{margin:0;color:var(--muted);font-size:13px}
+.kicker{margin:0!important;font-size:11px!important;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#8250df!important}
+.stats{flex:0 0 auto;text-align:right;font-size:12px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:8px 12px;white-space:nowrap}
+.diagram{margin:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:#f6f8fa;padding:14px;overflow:auto}
+.diagram img{display:block;width:100%;height:auto;border-radius:10px}
+.links{display:flex;flex-wrap:wrap;gap:8px 18px;padding:13px 26px;font-size:12.5px;font-weight:600}
+.provenance{margin-top:24px;border:1px solid var(--line);background:#fff;border-radius:16px;padding:22px 26px}.provenance h2{margin:0 0 12px;font-size:17px}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:7px 16px;margin:0;font-size:12.5px}.kv dt{color:var(--muted)}.kv dd{margin:0;overflow-wrap:anywhere}
+.hash{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.foot{margin-top:26px;color:var(--muted);font-size:12px}
+@media(max-width:700px){.page{padding:28px 16px 48px}h1{font-size:28px}.machine-head{display:block}.stats{display:inline-block;margin-top:12px;text-align:left}.kv{grid-template-columns:1fr}.hero{padding:22px}}
+</style>
+</head>
+<body>
+<main class="page">
+<a class="back" href="../index.html">← 全部验收证据</a>
+<header class="hero">
+<div class="eyebrow"><span class="badge kind-feature">新功能验收</span><span class="mono">ui-evidence-motion-only</span></div>
+<h1>ui-evidence：仅动效/动画反馈类 UI 改动要求 GIF 证据</h1>
+<p class="sub">验收状态机证据 · 由状态机渲染工具根据 acceptance.yaml 自动生成</p>
+<div class="facts"><span><strong>2</strong> 张状态机图</span><span>渲染器 <strong>state-machine-evidence v0.2.1</strong></span><span>PNG 倍率 <strong>2×</strong></span></div>
+</header>
+<section class="machine" id="ui-evidence-gif-scope">
+<div class="machine-head"><div><p class="kicker">ui-evidence-gif-scope · 使用方 AI 提交者 / 验收者</p><h2>UI 改动证据范围判定与采集流程（仅动效要求 GIF）</h2><p>依据 .agents/skills/ui-evidence/SKILL.md 与 templates/AGENTS.md：所有 UI 改动提供真实应用 Before/After 截图；仅动效或动画反馈类改动额外要求本地采集、本地拼装的 Before/After GIF，纯静态 UI 改动只需截图、不需要 GIF；需要 GIF 时逐帧送模型、自动化/headless 替代、回收残留与 README 缺失均不能进入 PR。</p></div><div class="stats">15 个状态 · 22 条迁移</div></div>
+<figure class="diagram"><img src="ui-evidence-gif-scope.png" alt="UI 改动证据范围判定与采集流程（仅动效要求 GIF） 状态机图" width="6356" height="4764" loading="lazy"></figure>
+<div class="links"><a href="ui-evidence-gif-scope.svg">打开 SVG 原图</a><a href="ui-evidence-gif-scope.png">打开 PNG 原图</a><span class="hash">PNG sha256 89df2520a0966f2a1de5d53253b49bc58569fe0a48e55fa3885500feb40b5d62</span></div>
+</section>
+<section class="machine" id="motion-only-guards">
+<div class="machine-head"><div><p class="kicker">motion-only-guards · 使用方 AI 提交者 / 验收者</p><h2>ui-evidence 仅动效 GIF 要求的测试、e2e 与二进制交付守卫</h2><p>依据 tests/skills.test.mjs、scripts/e2e.mjs、src/skills/builtin.ts、src/assets.ts 与 verify.config.json：断言仅动效/动画反馈改动要求 GIF、纯静态前端改动不需要 GIF；e2e 用 dist/bin/pfk 在全新项目 init 与 install 并断言生成内容、幂等、冲突与 --force；旧版无条件 GIF 要求与内置旧 skill/模板的二进制都会让检查失败。</p></div><div class="stats">15 个状态 · 27 条迁移</div></div>
+<figure class="diagram"><img src="motion-only-guards.png" alt="ui-evidence 仅动效 GIF 要求的测试、e2e 与二进制交付守卫 状态机图" width="12620" height="3696" loading="lazy"></figure>
+<div class="links"><a href="motion-only-guards.svg">打开 SVG 原图</a><a href="motion-only-guards.png">打开 PNG 原图</a><span class="hash">PNG sha256 e535e178e61a5c4e9d94d77899439bc0aa79b66835a51f2e99a1e85c7864de12</span></div>
+</section>
+<section class="provenance"><h2>证据来源</h2><dl class="kv">
+<dt>验收类型</dt><dd>新功能验收</dd>
+<dt>引用</dt><dd>v0.2.1</dd>
+<dt>定义文件</dt><dd><a href="acceptance.yaml">acceptance.yaml</a></dd>
+<dt>定义 SHA-256</dt><dd class="hash">a9d2d48679941dce1ff09841c59853e8363d5d375ef505d9d2e275010973fea0</dd>
+<dt>机器可读记录</dt><dd><a href="evidence.json">evidence.json</a></dd>
+</dl></section>
+<p class="foot">这是渲染时的静态证据快照。它证明定义与图片的字节一致，不等于评审通过；验收结论由对应 Issue、新功能或 PR 的评审者给出。</p>
+</main>
+</body>
+</html>

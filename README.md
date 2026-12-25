@@ -265,6 +265,20 @@ pfk state-machine view --port 4389
 
 ![gif-requirement-checks 状态机](state-machine-evidence/acceptance/ui-evidence/gif-requirement-checks.png)
 
+0.2.1 把 `ui-evidence` 的 GIF 要求收窄为仅动效/动画反馈类 UI 改动后，由 subagent 直接读取实现提交 `2259c20` 的源码、测试与 diff 后绘制，存于 `state-machine-evidence/acceptance/ui-evidence-motion-only/`（kind=feature，ref=`v0.2.1`）：
+
+- 定义：`state-machine-evidence/acceptance/ui-evidence-motion-only/acceptance.yaml`（SHA-256 `a9d2d48679941dce1ff09841c59853e8363d5d375ef505d9d2e275010973fea0`）
+- 验收详情页：`state-machine-evidence/acceptance/ui-evidence-motion-only/index.html`
+- 证据记录：`state-machine-evidence/acceptance/ui-evidence-motion-only/evidence.json`（SHA-256 `c350650d3d099b077cad9f2d81cc2273760f098fdf5c10f0d0d5b4369f6f6929`）
+- 静态画廊：`state-machine-evidence/acceptance/index.html`
+- 2 张状态机图：
+  - `ui-evidence-gif-scope`（15 状态 / 22 迁移，PNG 6356×4764，SHA-256 `89df2520a0966f2a1de5d53253b49bc58569fe0a48e55fa3885500feb40b5d62`；SVG 43358 bytes，SHA-256 `3fe30f034cb4f452a52ea73131664e2a8000269db214ca9bf41e149b6d72e972`）：UI 改动范围判定与采集流程，覆盖无 UI 跳过、纯静态 UI 仅 Before/After 截图、动效或动画反馈才要求 Before/After GIF，以及逐帧送模型、自动化/headless、回收残留、README 缺失等拒绝分支。
+  - `motion-only-guards`（15 状态 / 27 迁移，PNG 12620×3696，SHA-256 `e535e178e61a5c4e9d94d77899439bc0aa79b66835a51f2e99a1e85c7864de12`；SVG 52056 bytes，SHA-256 `b5f9ba82295306a903f9583187a7b04c6d39e50ed83f3ecb226e835409925f1f`）：`tests/skills.test.mjs` 与 `scripts/e2e.mjs` 对仅动效 GIF 要求、静态改动无需 GIF、旧文案失败与二进制重建的守卫。
+
+![ui-evidence-gif-scope 状态机](state-machine-evidence/acceptance/ui-evidence-motion-only/ui-evidence-gif-scope.png)
+
+![motion-only-guards 状态机](state-machine-evidence/acceptance/ui-evidence-motion-only/motion-only-guards.png)
+
 ## 开发本仓库
 
 ```bash
@@ -297,7 +311,7 @@ npm run verify -- run --feature framework
 - 状态机预览只绑定回环地址，不做鉴权；画廊是静态快照，不代替人类验收结论。
 - `pfk init` 只在目标已有 `package.json` 时补 npm scripts，不创建 `package.json`；不覆盖已存在的 `AGENTS.md`、`verify.config.json` 与同名脚本。
 - 本仓库是私有仓库，不发布 npm 包；分发自 GitHub Releases 的二进制。
-- `ui-evidence` 不内置采集脚本：按运行平台使用本地工具（Linux 的 X11/Pillow 或 `ffmpeg -f x11grab`、macOS 的 `screencapture -V`、Windows 的 `ffmpeg -f gdigrab` 等）采集并拼装 GIF；运行环境缺少这些工具时需先安装或使用等价的本地采集方式。
+- 需要 GIF 时，`ui-evidence` 不内置采集脚本：按运行平台使用本地工具（Linux 的 X11/Pillow 或 `ffmpeg -f x11grab`、macOS 的 `screencapture -V`、Windows 的 `ffmpeg -f gdigrab` 等）采集并拼装 GIF；运行环境缺少这些工具时需先安装或使用等价的本地采集方式。
 - 本次只新建并交付本框架仓库；`git-relay` 仓库本身未改动，它迁移到本框架（用 `pfk` / 内置 skills 替换自带的 `scripts/verify-git-relay.ts`、`scripts/lint-no-comments.mjs`、`state-machine-evidence/`）是后续独立工作。
 
 ## 来源

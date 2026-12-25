@@ -1,0 +1,402 @@
+schema_version: 1
+acceptance:
+  kind: feature
+  id: ui-evidence-motion-only
+  title: "ui-evidence：仅动效/动画反馈类 UI 改动要求 GIF 证据"
+  ref: "v0.2.1"
+machines:
+  - id: ui-evidence-gif-scope
+    title: "UI 改动证据范围判定与采集流程（仅动效要求 GIF）"
+    audience: "AI 提交者 / 验收者"
+    summary: "依据 .agents/skills/ui-evidence/SKILL.md 与 templates/AGENTS.md：所有 UI 改动提供真实应用 Before/After 截图；仅动效或动画反馈类改动额外要求本地采集、本地拼装的 Before/After GIF，纯静态 UI 改动只需截图、不需要 GIF；需要 GIF 时逐帧送模型、自动化/headless 替代、回收残留与 README 缺失均不能进入 PR。"
+    direction: LR
+    initial: assess
+    states:
+      - id: assess
+        label: "判定改动范围"
+        note: "加载 ui-evidence skill；判断是否影响用户可见界面，以及是否涉及动效或动画反馈"
+        tone: neutral
+      - id: no-ui
+        label: "无 UI 改动：跳过"
+        note: "只改后端、脚本或文档且不影响界面；不需要 Before/After 截图与 GIF"
+        tone: success
+      - id: static-capture
+        label: "纯静态 UI：Before/After 截图"
+        note: "只改布局、样式、文案、图标、静态图表、静态状态等，不涉及动效或动画反馈；真实窗口与真实输入采集截图，不录制 GIF"
+        tone: info
+      - id: static-gif-rejected
+        label: "纯静态改动被要求 GIF：拒绝"
+        note: "纯静态 UI 改动不需要 GIF；拒绝额外采集 GIF，只保留 Before/After 真实窗口截图"
+        tone: danger
+      - id: static-done
+        label: "纯静态完成：只需截图"
+        note: "纯静态 UI 改动只需 Before/After 截图；README 说明不涉及动效、不需要 GIF；不额外采集 GIF"
+        tone: success
+      - id: motion-capture
+        label: "动效/动画反馈：截图与 GIF 本地采集"
+        note: "动画、过渡、加载态/骨架屏动画、悬停/点击/聚焦反馈动效、滚动驱动效果等；Before/After 截图与 GIF 帧仅在本地采集"
+        tone: info
+      - id: headless-rejected
+        label: "自动化/headless 替代：拒绝"
+        note: "Playwright、Puppeteer、Selenium、CDP 或 headless 截图不算真实窗口证据；改用真实窗口与真实输入"
+        tone: danger
+      - id: frame-rejected
+        label: "逐帧截图送模型：拒绝"
+        note: "面向模型的截图工具逐帧抓帧会累积大量 token；帧只写本地磁盘，不进入模型上下文"
+        tone: danger
+      - id: recycle
+        label: "立即回收 Chrome/Xvfb"
+        note: "采集结束立即回收本次启动的 Chrome 与 Xvfb；只匹配本任务 profile 与 display，确认无残留"
+        tone: info
+      - id: residual
+        label: "回收失败/仍有残留"
+        note: "本任务 Chrome/Xvfb 仍存活、回收失败或无法确认；不得继续拼装、入库或 PR"
+        tone: danger
+      - id: assemble
+        label: "本地拼装 Before/After GIF"
+        note: "真实窗口像素 → 本地帧序列 → 本地编码 GIF；12–25fps、3–8 秒、约 128 色、循环播放"
+        tone: info
+      - id: selfcheck
+        label: "自检与一行摘要"
+        note: "模型最多查看一张本地联系表或 GIF 元数据；命令只输出路径、尺寸、帧数、时长、字节"
+        tone: info
+      - id: readme
+        label: "证据入库 README"
+        note: "docs/evidence/<evidence-id>/ 保存 Before/After 截图与 README；动效改动另存 before.gif 与 after.gif"
+        tone: info
+      - id: missing-readme
+        label: "README 缺失/不完整"
+        note: "缺场景、基线/改动提交、视口、主题、步骤、采集命令、GIF 参数或限制，或含 token、密钥、私有内容"
+        tone: danger
+      - id: pr
+        label: "PR 展示"
+        note: "附 Before/After 截图；动效改动还须附最终 Before/After GIF 与基线、改动提交；不贴帧序列"
+        tone: success
+    transitions:
+      - from: assess
+        to: no-ui
+        event: "改动不影响用户可见界面"
+        guard: "只改后端、脚本或文档"
+        action: "跳过 Before/After 截图与 GIF"
+      - from: assess
+        to: static-capture
+        event: "纯静态 UI 改动"
+        guard: "影响界面但不涉及动效或动画反馈（布局、样式、文案、图标、静态图表、静态状态）"
+        action: "加载 ui-evidence skill；采集 Before/After 真实窗口截图；不录制 GIF"
+      - from: assess
+        to: motion-capture
+        event: "动效/动画反馈类 UI 改动"
+        guard: "涉及动画、过渡、加载态动画、悬停/点击/聚焦反馈动效或滚动驱动效果"
+        action: "必须 Before/After 截图 + GIF；开始真实窗口本地采集"
+      - from: static-capture
+        to: headless-rejected
+        event: "用自动化/headless 截静态图"
+        guard: "使用 Playwright/Puppeteer/Selenium/CDP 或 headless 替代真实窗口"
+        action: "拒绝该方式；改用真实窗口与真实输入"
+      - from: static-capture
+        to: static-gif-rejected
+        event: "要求纯静态改动补 GIF"
+        guard: "改动无动效/动画反馈却要求提供 GIF 证据"
+        action: "拒绝额外 GIF；只需 Before/After 真实窗口截图"
+      - from: static-capture
+        to: recycle
+        event: "静态截图采集完成"
+        guard: "Before/After 同场景、视口、主题、步骤；真实窗口与真实输入；标明基线/改动提交"
+        action: "记录基线 SHA 与改动 SHA；立即回收本次启动的 Chrome/Xvfb"
+      - from: static-gif-rejected
+        to: static-capture
+        event: "放弃额外 GIF 要求"
+        guard: "确认改动不涉及动效/动画反馈"
+        action: "只保留 Before/After 截图并继续"
+      - from: motion-capture
+        to: headless-rejected
+        event: "用自动化/headless 抓帧"
+        guard: "使用 Playwright/Puppeteer/Selenium/CDP 或 headless 替代真实窗口"
+        action: "拒绝该方式；改用真实窗口与真实输入"
+      - from: motion-capture
+        to: frame-rejected
+        event: "逐帧截图送模型"
+        guard: "用面向模型的截图工具逐帧抓帧并送入模型上下文"
+        action: "拒绝；帧只写本地磁盘，不送入模型"
+      - from: motion-capture
+        to: recycle
+        event: "动效截图与 GIF 帧采集完成"
+        guard: "真实窗口与真实输入；Before/After 同场景、视口、主题、步骤；同步记录基线/改动 SHA"
+        action: "GIF 帧仅写本地磁盘；立即回收本次启动的 Chrome/Xvfb"
+      - from: headless-rejected
+        to: assess
+        event: "改用真实窗口与真实输入"
+        guard: "放弃 Playwright/Puppeteer/Selenium/CDP 与 headless"
+        action: "重新判定改动范围后按真实窗口采集"
+      - from: frame-rejected
+        to: motion-capture
+        event: "放弃逐帧送模型"
+        guard: "改用本地采集脚本；帧不进入模型上下文"
+        action: "从真实窗口重新采集 Before/After 与 GIF 帧"
+      - from: recycle
+        to: residual
+        event: "回收失败或发现残留"
+        guard: "本任务 Chrome/Xvfb 仍存活、回收失败或无法确认已回收"
+        action: "不得拼装、入库或 PR；只结束本任务 profile/display 对应进程"
+      - from: recycle
+        to: assemble
+        event: "动效改动且进程已回收"
+        guard: "涉及动效/动画反馈；本次启动的 Chrome/Xvfb 已结束且本任务无残留"
+        action: "开始本地拼装 Before 与 After GIF"
+      - from: recycle
+        to: static-done
+        event: "纯静态改动且进程已回收"
+        guard: "不涉及动效/动画反馈；本次启动的 Chrome/Xvfb 已结束且本任务无残留"
+        action: "入库并 PR 展示 Before/After 截图；不采集 GIF"
+      - from: residual
+        to: recycle
+        event: "清理残留后重试"
+        guard: "只结束本任务传入 profile 与 display 对应进程"
+        action: "重新回收并确认本任务无残留"
+      - from: assemble
+        to: selfcheck
+        event: "Before/After GIF 已在本地拼装"
+        guard: "真实窗口像素→本地帧序列→本地编码；12–25fps、3–8 秒、约 128 色、循环"
+        action: "生成 before.gif 与 after.gif；模型最多查看一张联系表或元数据"
+      - from: selfcheck
+        to: readme
+        event: "自检通过"
+        guard: "未逐帧读取；GIF 尺寸、fps、时长、字节已记录"
+        action: "入库截图、before.gif、after.gif 与 README.md"
+      - from: selfcheck
+        to: frame-rejected
+        event: "自检时逐帧拆分读取"
+        guard: "逐帧读取或把帧序列贴进对话或 PR"
+        action: "拒绝；最多保留一张联系表或 GIF 元数据"
+      - from: readme
+        to: pr
+        event: "证据与说明齐全"
+        guard: "截图、README 与动效改动必需的 before.gif/after.gif 完整；无 token、密钥或私有内容"
+        action: "PR 附最终截图与 GIF、基线/改动提交；不贴帧序列"
+      - from: readme
+        to: missing-readme
+        event: "README 缺失或不完整"
+        guard: "缺必填字段或含 token、密钥、私有账号、真实用户数据"
+        action: "补齐并脱敏；不得提交 PR"
+      - from: missing-readme
+        to: readme
+        event: "补齐 README 后复查"
+        guard: "README 含场景、提交、视口、主题、步骤、采集命令、GIF 参数与限制"
+        action: "重新自检证据目录"
+    notes:
+      - "范围来自 .agents/skills/ui-evidence/SKILL.md（v0.2.1）：所有 UI 改动都要 Before/After 真实窗口截图；仅动效或动画反馈类改动需要 Before/After GIF；纯静态前端改动只需截图，不需要 GIF。"
+      - "纯静态包括只改布局、样式、文案、图标、静态图表、静态状态等，不涉及任何动效或动画反馈；此时不额外采集 GIF，README 说明不涉及动效。"
+      - "需要 GIF 时必须真实窗口本地采集、本地拼装；逐帧截图送入模型上下文、Playwright/Puppeteer/Selenium/CDP 或 headless 替代均被拒绝。"
+      - "采集结束立即回收本次启动的 Chrome/Xvfb：启动 Chrome 带任务专属 --user-data-dir（任务临时目录），回收只匹配本任务 profile 与 display；有残留不得继续拼装、入库或 PR。"
+      - "自检最多查看一张本地联系表或 GIF 元数据，命令只输出一行摘要；证据入库 docs/evidence/<evidence-id>/ 含 Before/After 截图与 README，动效改动另存 before.gif 与 after.gif。"
+      - "本图描述 ui-evidence skill 的要求与流程，不描述额外代码分支；纯静态改动若被要求 GIF 则拒绝该要求，只保留 Before/After 截图。"
+  - id: motion-only-guards
+    title: "ui-evidence 仅动效 GIF 要求的测试、e2e 与二进制交付守卫"
+    audience: "AI 提交者 / 验收者"
+    summary: "依据 tests/skills.test.mjs、scripts/e2e.mjs、src/skills/builtin.ts、src/assets.ts 与 verify.config.json：断言仅动效/动画反馈改动要求 GIF、纯静态前端改动不需要 GIF；e2e 用 dist/bin/pfk 在全新项目 init 与 install 并断言生成内容、幂等、冲突与 --force；旧版无条件 GIF 要求与内置旧 skill/模板的二进制都会让检查失败。"
+    direction: LR
+    initial: start
+    states:
+      - id: start
+        label: "运行测试与 e2e"
+        note: "tests/skills.test.mjs 与 node scripts/e2e.mjs skills；e2e 使用 dist/bin/pfk"
+        tone: neutral
+      - id: bundles
+        label: "断言内置 skills 包"
+        note: "4 个排序名称固定；每个含 SKILL.md 且 frontmatter name 匹配、description 长于 10；builtinSkill('missing-skill') 为 undefined"
+        tone: info
+      - id: content
+        label: "断言 ui-evidence 仅动效 GIF 要求"
+        note: "description 含 Before/After 截图、动效、GIF；SKILL.md 含仅动效/动画反馈才要求 GIF、纯静态不需要 GIF、本地采集拼装、逐帧截图、Chrome/Xvfb"
+        tone: info
+      - id: template
+        label: "断言 AGENTS 模板与空 verify 配置"
+        note: "模板含 ui-evidence、Before/After 截图、仅动效/动画反馈 GIF、纯静态不需要 GIF、逐帧不送模型；含 pfk verify run --feature 与 pfk lint"
+        tone: info
+      - id: install
+        label: "单元测试：安装/幂等/冲突"
+        note: "installBuiltinSkills：首次写 4 个、逐字节一致、重复 unchanged、本地改写 conflicts 且保留、--force 恢复、未知 nope"
+        tone: info
+      - id: e2e-init
+        label: "e2e：dist/bin/pfk init 全新项目"
+        note: "skills.written=4、conflicts=0、agents=written、verifyConfig=written、npmScripts 补 verify/lint/state-machine 并保留 test"
+        tone: info
+      - id: e2e-generated
+        label: "e2e：生成内容含仅动效 GIF 断言"
+        note: "4 个 SKILL.md 与仓库源逐字节相同；ui-evidence 与 AGENTS.md 含仅动效/动画反馈 GIF、纯静态不需要 GIF；verify.config.json 为空配置"
+        tone: info
+      - id: e2e-idempotent
+        label: "e2e：重复 init 幂等"
+        note: "written=0、unchanged=4；agents=exists；verifyConfig=exists；npmScripts=unchanged"
+        tone: info
+      - id: e2e-conflict
+        label: "e2e：本地改写触发冲突"
+        note: "改写 verify/SKILL.md 为 local edit 后 skills install：exit 1、conflicts=1、本地内容保留"
+        tone: warning
+      - id: e2e-force
+        label: "e2e：--force 覆盖恢复"
+        note: "skills install --skill verify --force：exit 0、written=1、verify/SKILL.md 恢复 frontmatter"
+        tone: info
+      - id: e2e-list-print
+        label: "e2e：skills list 与 print"
+        note: "list --json 名称排序为 4 个内置 skill；print ui-evidence 含 frontmatter、仅动效 GIF 要求、本地采集、本地拼装"
+        tone: info
+      - id: passed
+        label: "检查通过 exit 0"
+        note: "tests/skills.test.mjs 与 node scripts/e2e.mjs skills 均通过；e2e 打印通过摘要"
+        tone: success
+      - id: failed
+        label: "检查失败 exit 1"
+        note: "任一断言、退出码或生成内容不满足；修复实现或重建二进制后重跑，不放宽断言"
+        tone: danger
+      - id: legacy-rejected
+        label: "旧版无条件 GIF 要求：断言失败"
+        note: "v0.2.0 文案缺少仅动效/动画反馈与纯静态不需要 GIF 表述；新断言失败，退出 1"
+        tone: danger
+      - id: stale-binary
+        label: "二进制内置旧 skill/模板"
+        note: "dist/bin/pfk 未重建，生成到项目的 ui-evidence/AGENTS.md 仍是旧无条件 GIF 文案；e2e 断言失败"
+        tone: danger
+    transitions:
+      - from: start
+        to: bundles
+        event: "单元测试：内置 skills 包"
+        guard: "loadBuiltinSkills 排序名称为 4 个；SKILL.md frontmatter name 匹配；description 长于 10"
+        action: "builtinSkill('verify') 存在；builtinSkill('missing-skill') 为 undefined"
+      - from: bundles
+        to: content
+        event: "断言 ui-evidence 与 AGENTS 模板"
+        guard: "description 与 SKILL.md、模板命中新增的仅动效 GIF 与纯静态不需要 GIF 正则"
+        action: "loadBuiltinSkills 与 loadTemplate；任一正则不命中即断言失败 exit 1"
+      - from: content
+        to: template
+        event: "断言模板与空 verify 配置"
+        guard: "模板含 ui-evidence、Before/After 截图、仅动效/动画反馈、Before/After GIF、纯静态不需要 GIF、逐帧不送模型"
+        action: "模板含 pfk verify run --feature 与 pfk lint；verify 配置为 {schemaVersion:1, features:{}}"
+      - from: template
+        to: install
+        event: "单元测试：安装内置 skills"
+        guard: "首次写 4 个且逐字节一致；重复调用 unchanged=4；本地改写 conflicts=1 且保留；--force 写回 1 个"
+        action: "names 含 verify 与 nope 时只处理 verify，unknown=['nope']"
+      - from: install
+        to: e2e-init
+        event: "e2e：在全新项目 init"
+        guard: "pfk init 输出 skills.written=4、conflicts=0、agents=written、verifyConfig=written、npmScripts.status=updated"
+        action: "npmScripts 补 verify/lint/state-machine 并保留已有 test；使用 dist/bin/pfk"
+      - from: e2e-init
+        to: e2e-generated
+        event: "e2e：断言生成内容"
+        guard: "4 个 SKILL.md 与仓库源、AGENTS.md 与模板逐字节相同；verify.config.json 为空配置"
+        action: "生成 ui-evidence 与 AGENTS.md 含仅动效 GIF、纯静态不需要 GIF；任一不命中 exit 1"
+      - from: e2e-generated
+        to: e2e-idempotent
+        event: "e2e：重复 init"
+        guard: "written=0、unchanged=4、agents=exists、verifyConfig=exists、npmScripts=unchanged"
+        action: "断言幂等"
+      - from: e2e-idempotent
+        to: e2e-conflict
+        event: "e2e：本地改写后冲突"
+        guard: "verify/SKILL.md 改为 local edit 后 skills install 退出 1、conflicts=1、本地文件保留"
+        action: "expectCode 断言 exit 1"
+      - from: e2e-conflict
+        to: e2e-force
+        event: "e2e：--force 覆盖"
+        guard: "skills install --skill verify --force 退出 0、written=1、frontmatter 恢复"
+        action: "expectOk 断言 exit 0"
+      - from: e2e-force
+        to: e2e-list-print
+        event: "e2e：skills list 与 print"
+        guard: "list --json 名称排序为 4 个；print ui-evidence 含 frontmatter、仅动效 GIF 要求、本地采集、本地拼装"
+        action: "断言输出"
+      - from: e2e-list-print
+        to: passed
+        event: "全部断言通过"
+        guard: "tests/skills.test.mjs 与 scripts/e2e.mjs skills 均 exit 0"
+        action: "e2e 打印通过摘要；检查进程退出 0"
+      - from: content
+        to: legacy-rejected
+        event: "旧版无条件 GIF 要求"
+        guard: "skill/模板缺仅动效/动画反馈 GIF 或纯静态不需要 GIF 表述"
+        action: "新断言失败 exit 1；不放宽断言"
+      - from: legacy-rejected
+        to: content
+        event: "修正为仅动效 GIF 要求"
+        guard: "SKILL.md 与 AGENTS.md 已更新为仅动效/动画反馈要求 GIF"
+        action: "重跑测试与 e2e 断言"
+      - from: e2e-generated
+        to: stale-binary
+        event: "二进制内置旧 skill/模板"
+        guard: "dist/bin/pfk 构建早于 skill/模板修改；生成内容仍是旧无条件 GIF 文案"
+        action: "e2e 断言失败退出 1；重建二进制后重跑"
+      - from: stale-binary
+        to: e2e-init
+        event: "重建二进制后重跑"
+        guard: "node scripts/build-binary.mjs 成功并嵌入新 skill 与模板"
+        action: "重新 init 全新项目并断言"
+      - from: bundles
+        to: failed
+        event: "断言不满足"
+        guard: "内置 skills 包或 frontmatter 与预期不符"
+        action: "测试进程 exit 1；不放宽断言"
+      - from: content
+        to: failed
+        event: "断言不满足"
+        guard: "ui-evidence 或 AGENTS 模板缺 GIF 范围要求或本地采集要求"
+        action: "测试进程 exit 1；不放宽断言"
+      - from: template
+        to: failed
+        event: "断言不满足"
+        guard: "模板或 verify 配置与预期不符"
+        action: "测试进程 exit 1；不放宽断言"
+      - from: install
+        to: failed
+        event: "断言不满足"
+        guard: "写入数量、幂等、冲突保留或 --force 恢复与预期不符"
+        action: "测试进程 exit 1；不放宽断言"
+      - from: e2e-init
+        to: failed
+        event: "断言不满足"
+        guard: "init 输出、npm scripts 或写入文件与预期不符"
+        action: "e2e 进程 exit 1；不放宽断言"
+      - from: e2e-generated
+        to: failed
+        event: "断言不满足"
+        guard: "生成 skill/AGENTS 与仓库源不一致或缺少仅动效 GIF 断言"
+        action: "e2e 进程 exit 1；不放宽断言"
+      - from: e2e-idempotent
+        to: failed
+        event: "断言不满足"
+        guard: "重复 init 出现写入、冲突或状态变化"
+        action: "e2e 进程 exit 1；不放宽断言"
+      - from: e2e-conflict
+        to: failed
+        event: "断言不满足"
+        guard: "退出码非 1、冲突数非 1 或本地文件被改"
+        action: "e2e 进程 exit 1；不放宽断言"
+      - from: e2e-force
+        to: failed
+        event: "断言不满足"
+        guard: "退出码非 0、写入数非 1 或 frontmatter 未恢复"
+        action: "e2e 进程 exit 1；不放宽断言"
+      - from: e2e-list-print
+        to: failed
+        event: "断言不满足"
+        guard: "list 名称或 print 内容与预期不符"
+        action: "e2e 进程 exit 1；不放宽断言"
+      - from: legacy-rejected
+        to: failed
+        event: "不修正旧版要求"
+        guard: "仍保留无条件 GIF 要求"
+        action: "断言持续失败；不得进入通过态"
+      - from: stale-binary
+        to: failed
+        event: "不重建二进制"
+        guard: "仍使用内置旧 skill/模板的 dist/bin/pfk"
+        action: "e2e 持续失败；不得进入通过态"
+    notes:
+      - "tests/skills.test.mjs 断言 4 个内置 skill 排序名称、SKILL.md frontmatter、description 长度、ui-evidence 与 AGENTS 模板的仅动效 GIF 要求、模板与空 verify 配置、install 写入/幂等/冲突/--force/未知 skill。"
+      - "ui-evidence 新增正则：description 含 Before/After 截图、动效、GIF；SKILL.md 含 PR 必须附真实应用的 Before 与 After 截图、仅当改动涉及动效或动画反馈…GIF、纯静态前端改动…不需要 GIF、Before 与 After GIF、本地采集、本地拼装、逐帧截图、Chrome/Xvfb。"
+      - "AGENTS 模板新增正则：Before 与 After 截图、仅当改动涉及动效或动画反馈、Before 与 After GIF、纯静态 UI 改动不需要 GIF、不得把逐帧截图送入模型上下文；模板仍含 ui-evidence、pfk verify run --feature 与 pfk lint。"
+      - "v0.2.0 的旧 skill/模板是无条件 GIF 文案，缺少仅动效与纯静态不需要 GIF 的表述，新断言会失败；旧版 e2e 也只在生成内容中检查 Before 与 After GIF，缺少动效/静态范围断言。"
+      - "scripts/e2e.mjs skills 用 dist/bin/pfk 在全新项目 init 并断言 4 个 skill、AGENTS.md、verify.config.json、npm scripts；重复 init 幂等，本地改写后冲突 exit 1，--force exit 0，list/print 输出含仅动效 GIF 要求。"
+      - "dist/bin/pfk 构建时嵌入 .agents/skills 与 templates（src/assets.ts）；改动 skill/模板后未重建二进制，e2e 生成旧内容会断言失败，须先 node scripts/build-binary.mjs 再重跑。"
