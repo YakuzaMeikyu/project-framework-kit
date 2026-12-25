@@ -1,0 +1,493 @@
+schema_version: 1
+acceptance:
+  kind: feature
+  id: ui-evidence
+  title: "ui-evidence：UI 改动本地 Before/After GIF 证据与框架交付"
+  ref: "v0.2.0"
+machines:
+  - id: ui-gif-evidence
+    title: "UI 改动 Before/After GIF 证据采集与交付"
+    audience: "AI 提交者 / 验收者"
+    summary: "依据 .agents/skills/ui-evidence/SKILL.md：真实窗口本地采集 Before/After → 立即回收 Chrome/Xvfb → 本地拼装 GIF → 自检（最多一张联系表）→ 证据入库 README → PR 展示；逐帧送模型、自动化/headless 替代、回收失败与 README 缺失均不能进入 PR。"
+    direction: LR
+    initial: uncollected
+    states:
+      - id: uncollected
+        label: "未采集（无 Before 真实窗口证据）"
+        note: "UI 改动涉及布局、样式、文案、图表、过渡、动画、交互、加载态或主题时，在提交 PR 前加载 ui-evidence skill"
+        tone: neutral
+      - id: before
+        label: "Before 本地采集"
+        note: "检出或构建基线提交；真实窗口与真实输入（鼠标、键盘、滚动）；专属 --user-data-dir 与 Xvfb"
+        tone: info
+      - id: after
+        label: "After 本地采集"
+        note: "改动提交；与 Before 同场景、同视口、同主题、同操作步骤；记录基线 SHA 与改动 SHA"
+        tone: info
+      - id: cleanup
+        label: "立即回收 Chrome / Xvfb"
+        note: "采集结束立即回收本次启动的进程；只匹配本任务 profile 与 display；确认无残留"
+        tone: info
+      - id: reap-failed
+        label: "回收失败 / 仍有残留"
+        note: "本任务 Chrome/Xvfb 仍存活、回收失败或无法确认已回收；不得进入拼装、入库或 PR"
+        tone: danger
+      - id: assemble
+        label: "本地拼装 GIF"
+        note: "真实窗口像素 → 本地帧序列 → 本地编码 GIF；建议 12–25fps、3–8 秒、约 128 色、循环播放；帧只写本地磁盘"
+        tone: info
+      - id: selfcheck
+        label: "自检与一行摘要"
+        note: "模型最多查看一张本地拼好的联系表或只看最终 GIF 元数据；命令只输出路径、尺寸、帧数、时长、字节"
+        tone: info
+      - id: frame-rejected
+        label: "逐帧截图送模型被拒绝"
+        note: "每帧都是一次图片输入与工具往返；6–11 秒、20–25fps 的 GIF 约 86–131 帧，会累积到数万至数十万 token"
+        tone: danger
+      - id: headless-rejected
+        label: "自动化 / headless 替代被拒绝"
+        note: "Playwright、Puppeteer、Selenium、CDP 或 headless 截图不算真实窗口证据；必须用真实输入"
+        tone: danger
+      - id: no-visual
+        label: "不需要 UI 证据"
+        note: "只改后端、脚本或文档且不影响界面时跳过 Before/After 采集与 GIF"
+        tone: success
+      - id: readme
+        label: "证据入库 README"
+        note: "docs/evidence/<evidence-id>/ 保存 before.gif、after.gif、必要静态截图与 README.md"
+        tone: info
+      - id: missing-readme
+        label: "证据缺少 README / 不完整"
+        note: "缺场景、基线/改动提交、视口、主题、操作步骤、采集命令、GIF 参数或限制，或含 token、密钥、私有内容"
+        tone: danger
+      - id: pr
+        label: "PR 展示"
+        note: "在 PR 中附最终 GIF 文件或可访问链接，标明基线提交与改动提交；不贴帧序列"
+        tone: success
+    transitions:
+      - from: uncollected
+        to: no-visual
+        event: "改动不影响用户可见界面"
+        guard: "只改后端、脚本或文档"
+        action: "跳过 Before/After 采集与 GIF"
+      - from: uncollected
+        to: before
+        event: "开始采集 UI 改动证据"
+        guard: "改动影响用户可见界面且尚未采集"
+        action: "加载 ui-evidence skill；检出基线与改动提交；固定场景、视口、主题与种子数据"
+      - from: before
+        to: headless-rejected
+        event: "尝试自动化或 headless 抓帧"
+        guard: "使用 Playwright/Puppeteer/Selenium/CDP 或 headless 替代真实窗口"
+        action: "拒绝该方式；改用真实浏览器或应用窗口与真实输入"
+      - from: before
+        to: frame-rejected
+        event: "逐帧截图送模型"
+        guard: "用面向模型的截图工具逐帧抓帧再拼装 GIF"
+        action: "拒绝该方式；帧只写本地磁盘，不送入模型上下文"
+      - from: before
+        to: cleanup
+        event: "Before 采集完成"
+        guard: "真实窗口与真实输入；同场景/视口/主题/操作步骤；固定 fps 与时长；命令仅输出一行摘要"
+        action: "记录基线 SHA；立即回收本次启动的 Chrome 与 Xvfb"
+      - from: after
+        to: headless-rejected
+        event: "尝试自动化或 headless 抓帧"
+        guard: "使用 Playwright/Puppeteer/Selenium/CDP 或 headless 替代真实窗口"
+        action: "拒绝该方式；改用真实浏览器或应用窗口与真实输入"
+      - from: after
+        to: frame-rejected
+        event: "逐帧截图送模型"
+        guard: "用面向模型的截图工具逐帧抓帧再拼装 GIF"
+        action: "拒绝该方式；帧只写本地磁盘，不送入模型上下文"
+      - from: after
+        to: cleanup
+        event: "After 采集完成"
+        guard: "与 Before 同场景、视口、主题、操作步骤；记录改动 SHA；固定 fps 与时长；命令仅输出一行摘要"
+        action: "记录改动 SHA；立即回收本次启动的 Chrome 与 Xvfb"
+      - from: cleanup
+        to: after
+        event: "Before 进程已回收"
+        guard: "本次启动的 Chrome/Xvfb 已结束且本任务 profile/display 无残留；处于 Before 采集之后"
+        action: "继续采集 After"
+      - from: cleanup
+        to: assemble
+        event: "After 进程已回收"
+        guard: "本次启动的 Chrome/Xvfb 已结束且本任务 profile/display 无残留；处于 After 采集之后"
+        action: "开始本地拼装 Before 与 After GIF"
+      - from: cleanup
+        to: reap-failed
+        event: "回收失败或发现残留"
+        guard: "本任务 Chrome/Xvfb 仍存活、回收失败或无法确认已回收"
+        action: "只结束本任务传入 profile 与 display 的进程；确认无残留"
+      - from: reap-failed
+        to: cleanup
+        event: "清理残留后重试"
+        guard: "只结束本任务 profile 与 display 对应的进程"
+        action: "重新回收并确认本任务 profile/display 无残留"
+      - from: frame-rejected
+        to: before
+        event: "放弃逐帧送模型"
+        guard: "已丢弃送入模型上下文的帧，改用本地采集脚本"
+        action: "从真实窗口重新采集 Before 与 After"
+      - from: headless-rejected
+        to: before
+        event: "放弃自动化或 headless"
+        guard: "改用真实窗口与真实输入"
+        action: "带任务专属 --user-data-dir 重新启动 Chrome 与 Xvfb"
+      - from: assemble
+        to: selfcheck
+        event: "Before/After GIF 已在本地拼装"
+        guard: "真实窗口像素 → 本地帧序列 → 本地编码；12–25fps、3–8 秒、约 128 色、循环；命令仅输出一行摘要"
+        action: "生成 before.gif 与 after.gif；模型仅查看元数据或一张联系表"
+      - from: selfcheck
+        to: readme
+        event: "自检通过"
+        guard: "最多查看一张联系表；未拆帧逐个读取；GIF 尺寸、fps、时长、字节已记录"
+        action: "把 before.gif、after.gif、静态截图与 README.md 写入 docs/evidence/<evidence-id>/"
+      - from: selfcheck
+        to: frame-rejected
+        event: "自检时逐帧拆分读取"
+        guard: "逐帧读取或把帧序列贴进对话或 PR"
+        action: "拒绝；最多保留一张联系表或 GIF 元数据"
+      - from: readme
+        to: missing-readme
+        event: "README 缺失或不完整"
+        guard: "缺 README.md 或缺必填字段，或含 token、密钥、私有账号、真实用户数据"
+        action: "补齐 README 并脱敏；不得提交 PR"
+      - from: readme
+        to: pr
+        event: "证据与说明齐全"
+        guard: "before.gif、after.gif 与 README.md 完整；无 token、密钥或私有内容"
+        action: "在 PR 附最终 GIF 文件或可访问链接与基线、改动提交"
+      - from: missing-readme
+        to: readme
+        event: "补齐 README 后重新检查"
+        guard: "README 含场景、提交、视口、主题、步骤、采集命令、GIF 参数与限制"
+        action: "重新自检证据目录"
+    notes:
+      - "流程来自 .agents/skills/ui-evidence/SKILL.md：何时使用、6 条硬性要求、Token 成本规则、采集流程 1–6 与自检清单；本图描述该 skill 的要求，不是代码分支；ui-evidence 不内置采集或回收脚本，按运行平台使用本地工具（README 边界与限制）。"
+      - "Before 与 After 必须同场景、同视口、同主题、同操作步骤，并标明基线提交与改动提交；静态截图不能代替 GIF。"
+      - "GIF 只能由真实窗口像素经本地帧序列在本地编码；面向模型的截图工具逐帧抓帧送模型、Playwright/Puppeteer/Selenium/CDP 或 headless 替代均被拒绝。"
+      - "采集结束立即回收本次启动的 Chrome/Chromium 与 Xvfb：启动带任务专属 --user-data-dir（任务临时目录），回收只匹配本任务 profile 与 display；有残留不得继续。"
+      - "模型自检最多查看一张本地拼好的联系表或只看最终 GIF 元数据；采集脚本与命令只输出一行摘要（路径、尺寸、帧数、时长、字节），交付附最终 GIF 而非帧序列。"
+      - "证据入库 docs/evidence/<evidence-id>/ 含 before.gif、after.gif 与 README.md，PR 中必须可访问；缺项或含 token、密钥、私有账号、真实用户数据时不得进入 PR。"
+  - id: skill-delivery
+    title: "pfk init / skills install 内置 skills 与项目骨架交付"
+    audience: "AI 提交者 / 验收者"
+    summary: "依据 src/skills/builtin.ts、src/commands/init.ts 与 src/assets.ts：默认安装 4 个内置 skills（含 ui-evidence）；内容相同记 unchanged，内容不同且未传 --force 记 conflicts 并保留本地文件，缺失或 --force 记 written；未知 --skill 记 unknown；冲突或未知 skill 非空时退出 1。"
+    direction: LR
+    initial: invoke
+    states:
+      - id: invoke
+        label: "解析 init / skills install 调用"
+        note: "读取目标路径（默认 .）、--skill、--force、--json；init 另读 --no-agents、--no-verify-config"
+        tone: neutral
+      - id: help
+        label: "打印用法"
+        note: "init help/--help/-h；skills 无子命令/help/--help/-h；退出 0；不写文件"
+        tone: success
+      - id: usage-error
+        label: "用法错误"
+        note: "init 或 skills install 剩余位置参数多于一个；退出 2"
+        tone: danger
+      - id: install
+        label: "逐文件处理内置 skills"
+        note: "loadBuiltinSkills()：源码运行读取仓库 .agents/skills，独立二进制读取构建时嵌入的 skills 资产；当前 4 个内置 skill；写入 <target>/.agents/skills/<name>/"
+        tone: info
+      - id: conflict
+        label: "冲突：需 --force"
+        note: "目标已存在且内容不同、未传 --force；记入 conflicts；保留本地文件；继续其余文件"
+        tone: danger
+      - id: unknown-skill
+        label: "未知 --skill 上报"
+        note: "名称不在内置列表；记入 unknown；跳过该 skill；继续其余 skill"
+        tone: warning
+      - id: init-extra
+        label: "init 写 AGENTS.md 与 verify.config.json"
+        note: "缺失才写模板；已存在记 exists；--no-agents / --no-verify-config 跳过；skills install 不写"
+        tone: info
+      - id: npm-scripts
+        label: "init 补 package.json scripts"
+        note: "package.json 存在且合法时补 verify、lint、state-machine；已有同名脚本不改；非法 JSON 记 invalid"
+        tone: info
+      - id: finish
+        label: "汇总并决定退出码"
+        note: "返回 written / unchanged / conflicts / unknown 与 agents、verifyConfig、npmScripts 状态"
+        tone: info
+      - id: done
+        label: "退出 0"
+        note: "conflicts 与 unknown 均为空；写入、未变化或 --force 覆盖都可成功"
+        tone: success
+      - id: failed
+        label: "退出 1"
+        note: "conflicts 或 unknown 非空；冲突文件保持原样；未知 skill 已上报"
+        tone: danger
+    transitions:
+      - from: invoke
+        to: help
+        event: "请求帮助"
+        guard: "init help/--help/-h；skills 无子命令/help/--help/-h"
+        action: "打印用法；退出 0；不写文件"
+      - from: invoke
+        to: usage-error
+        event: "参数用法错误"
+        guard: "init 或 skills install 剩余位置参数多于一个"
+        action: "输出错误与用法；退出 2"
+      - from: invoke
+        to: install
+        event: "参数解析成功"
+        guard: "目标路径与选项合法；子命令为 init 或 skills install"
+        action: "解析目标目录；--skill 选内置 skill，默认全部 4 个；--force 透传"
+      - from: install
+        to: install
+        event: "文件缺失"
+        guard: "目标文件不存在"
+        action: "创建目录并写入内置内容；记入 written"
+      - from: install
+        to: install
+        event: "内容一致"
+        guard: "目标已存在且与内置内容逐字节相同"
+        action: "记入 unchanged；不重写（幂等）"
+      - from: install
+        to: install
+        event: "内容不同且传 --force"
+        guard: "目标已存在、内容不同且 options.force 为真"
+        action: "覆盖写入；记入 written"
+      - from: install
+        to: conflict
+        event: "内容不同且未传 --force"
+        guard: "目标已存在、内容不同且 options.force 为假"
+        action: "记入 conflicts；保留本地文件；继续其余文件"
+      - from: conflict
+        to: install
+        event: "登记冲突后继续"
+        guard: "当前运行未传 --force"
+        action: "处理下一个文件或 skill"
+      - from: conflict
+        to: invoke
+        event: "加 --force 重新运行"
+        guard: "用户显式传 --force 重新执行同一命令"
+        action: "重新解析参数；覆盖前不修改本地文件"
+      - from: install
+        to: unknown-skill
+        event: "未知 --skill"
+        guard: "名称不在内置 skill 列表"
+        action: "记入 unknown；跳过该 skill"
+      - from: unknown-skill
+        to: install
+        event: "继续其余 skill"
+        action: "处理下一个 skill；不写入未知名称"
+      - from: install
+        to: init-extra
+        event: "init 的 skills 处理完成"
+        guard: "子命令为 init"
+        action: "写 AGENTS.md 与 verify.config.json（缺失才写）"
+      - from: install
+        to: finish
+        event: "skills install 处理完成"
+        guard: "子命令为 skills install"
+        action: "不写 AGENTS.md、verify.config.json 与 package.json scripts"
+      - from: init-extra
+        to: npm-scripts
+        event: "目标已有合法 package.json"
+        guard: "package.json 存在且为 JSON 对象"
+        action: "补缺失的 verify、lint、state-machine；已有同名脚本不改"
+      - from: npm-scripts
+        to: finish
+        event: "scripts 处理完成"
+        action: "记录 updated 或 unchanged"
+      - from: init-extra
+        to: finish
+        event: "无法补 scripts"
+        guard: "package.json 不存在、JSON 非法或不是对象"
+        action: "记录 skipped 或 invalid；不写 scripts"
+      - from: finish
+        to: failed
+        event: "存在冲突或未知 skill"
+        guard: "conflicts 或 unknown 非空"
+        action: "退出 1；冲突文件未被覆盖"
+      - from: finish
+        to: done
+        event: "无冲突且无未知 skill"
+        guard: "conflicts 与 unknown 均为空"
+        action: "退出 0"
+    notes:
+      - "内置 skills 唯一来源是仓库 .agents/skills/，当前 4 个：no-comment-lint、state-machine-evidence、ui-evidence、verify；每个只含 SKILL.md；loadBuiltinSkills 按名称排序；源码运行读取仓库文件，独立二进制读取构建时嵌入的 skills 资产（src/assets.ts）；修改内置 skills 或模板后必须重建二进制。"
+      - "init 默认安装全部内置 skills 到 <target>/.agents/skills/；--skill 可只选部分；skills install 不写 AGENTS.md、verify.config.json 与 package.json scripts。"
+      - "幂等：已存在且内容逐字节相同记 unchanged；重复 init 时 AGENTS.md 与 verify.config.json 记 exists，package.json scripts 记 unchanged。"
+      - "冲突保护：已存在且内容不同且未传 --force 记 conflicts 并保留本地文件；--force 才覆盖；未知 --skill 记 unknown；二者非空时退出 1。"
+      - "init 在 AGENTS.md 缺失时写 templates/AGENTS.md，在 verify.config.json 缺失时写空骨架 {schemaVersion:1, features:{}}；已存在则保留；--no-agents / --no-verify-config 跳过对应写入。"
+      - "package.json：不存在记 skipped，JSON 非法或非对象记 invalid 且不补 scripts；有效时只补缺失的 verify=pfk verify、lint=pfk lint、state-machine=pfk state-machine。"
+  - id: gif-requirement-checks
+    title: "ui-evidence 与 AGENTS 模板 GIF 要求的测试守卫"
+    audience: "AI 提交者 / 验收者"
+    summary: "依据 tests/skills.test.mjs 与 scripts/e2e.mjs skills：断言 4 个内置 skills（含 ui-evidence）与模板中的 GIF 要求、init 生成内容与仓库源一致、幂等与冲突保护、--force 与 skills list/print；任一断言不满足则检查失败，不得放宽断言。"
+    direction: LR
+    initial: start
+    states:
+      - id: start
+        label: "运行测试与 e2e"
+        note: "tests/skills.test.mjs 与 node scripts/e2e.mjs skills；e2e 使用 dist/bin/pfk"
+        tone: neutral
+      - id: bundles
+        label: "断言内置 skills 包"
+        note: "loadBuiltinSkills 排序名称固定为 4 个；每个含 SKILL.md 且 frontmatter name 匹配、description 长于 10"
+        tone: info
+      - id: content
+        label: "断言 ui-evidence 与 AGENTS 模板 GIF 要求"
+        note: "ui-evidence description 含 GIF；SKILL.md 含 Before 与 After GIF、本地采集、本地拼装、逐帧截图、Chrome/Xvfb"
+        tone: info
+      - id: template
+        label: "断言模板与空 verify 配置"
+        note: "AGENTS.md 含 pfk verify run --feature 与 pfk lint；verify.config.json 等于 {schemaVersion:1, features:{}}"
+        tone: info
+      - id: install
+        label: "e2e：全新项目 init"
+        note: "写入 4 个 skills 且 conflicts=0；agents=written；verifyConfig=written；npm scripts 补 verify、lint、state-machine 并保留已有 test"
+        tone: info
+      - id: compare
+        label: "e2e：生成内容与源一致"
+        note: "4 个 SKILL.md 与仓库 .agents/skills 逐字节相同；ui-evidence 与 AGENTS.md 含 Before 与 After GIF 要求"
+        tone: info
+      - id: idempotent
+        label: "e2e：重复 init 幂等"
+        note: "written=0、unchanged=4；agents=exists；verifyConfig=exists；npm scripts=unchanged"
+        tone: info
+      - id: conflict
+        label: "e2e：本地修改触发冲突"
+        note: "改写 verify/SKILL.md 后 skills install 退出 1、conflicts=1；本地内容保留"
+        tone: warning
+      - id: force
+        label: "e2e：--force 覆盖恢复"
+        note: "skills install --skill verify --force 退出 0、written=1；目标恢复 frontmatter"
+        tone: info
+      - id: subset
+        label: "单元测试：子集安装与未知 skill"
+        note: "installBuiltinSkills 传 names 含 verify 与 nope、force 为真：只处理 verify；unknown 返回 nope"
+        tone: info
+      - id: list-print
+        label: "e2e：skills list 与 print"
+        note: "list 名称排序为 4 个内置 skill；print ui-evidence 含 frontmatter 与本地采集、本地拼装"
+        tone: info
+      - id: passed
+        label: "检查通过 exit 0"
+        note: "e2e skills 打印通过摘要；tests/skills.test.mjs 全部通过"
+        tone: success
+      - id: failed
+        label: "检查失败 exit 1"
+        note: "任一断言不满足；单元测试或 e2e 进程退出 1；修复实现或模板后重跑，不放宽断言"
+        tone: danger
+    transitions:
+      - from: start
+        to: bundles
+        event: "断言内置 skills 包"
+        guard: "loadBuiltinSkills 返回 4 个排序名称；每个 SKILL.md frontmatter name 匹配、description 长于 10"
+        action: "builtinSkill('verify') 存在；builtinSkill('missing-skill') 为 undefined"
+      - from: bundles
+        to: content
+        event: "断言 ui-evidence 与 AGENTS 模板 GIF 要求"
+        guard: "GIF、Before 与 After GIF、本地采集、本地拼装、逐帧截图、Chrome/Xvfb 等正则命中"
+        action: "读取 ui-evidence SKILL.md 与 templates/AGENTS.md；模板还须含 ui-evidence 与不得把逐帧截图送入模型上下文"
+      - from: content
+        to: template
+        event: "断言模板与空 verify 配置"
+        guard: "templates/AGENTS.md 含 pfk verify run --feature 与 pfk lint；verify.config.json 为 {schemaVersion:1, features:{}}"
+        action: "loadTemplate('AGENTS.md') 与 loadTemplate('verify.config.json')"
+      - from: template
+        to: install
+        event: "e2e：全新项目 init"
+        guard: "init 的 skills.written=4、conflicts=0；agents=written；verifyConfig=written；npmScripts 更新"
+        action: "补齐 verify、lint、state-machine 且保留已有 test"
+      - from: install
+        to: compare
+        event: "e2e：校验生成内容"
+        guard: "4 个生成 SKILL.md 与仓库源相同；ui-evidence 与 AGENTS.md 含 Before 与 After GIF；AGENTS.md 等于模板"
+        action: "逐字节比较生成文件"
+      - from: compare
+        to: idempotent
+        event: "e2e：重复 init"
+        guard: "written=0、unchanged=4；agents=exists；verifyConfig=exists；npmScripts=unchanged"
+        action: "验证幂等"
+      - from: idempotent
+        to: conflict
+        event: "e2e：本地改写后冲突"
+        guard: "skills install 退出 1；conflicts=1；本地文件保留"
+        action: "把 verify/SKILL.md 改为 local edit 后重跑 install"
+      - from: conflict
+        to: force
+        event: "e2e：--force 覆盖"
+        guard: "skills install --skill verify --force 退出 0；written=1"
+        action: "目标恢复 frontmatter"
+      - from: force
+        to: subset
+        event: "单元测试：子集安装与未知 skill"
+        guard: "installBuiltinSkills 传 names 含 verify 与 nope、force 为真"
+        action: "只处理 verify；unknown 返回 ['nope']"
+      - from: subset
+        to: list-print
+        event: "e2e：skills list 与 print"
+        guard: "list 名称为 4 个排序内置 skill；print ui-evidence 含 frontmatter 与本地采集、本地拼装"
+        action: "检查 skills list --json 与 skills print ui-evidence"
+      - from: list-print
+        to: passed
+        event: "全部断言通过"
+        guard: "tests/skills.test.mjs 与 scripts/e2e.mjs skills 均通过"
+        action: "e2e 打印通过摘要；退出 0"
+      - from: bundles
+        to: failed
+        event: "断言不满足"
+        guard: "实际技能包或 frontmatter 与预期不符"
+        action: "断言失败；检查进程退出 1；不放宽断言"
+      - from: content
+        to: failed
+        event: "断言不满足"
+        guard: "ui-evidence 或 AGENTS.md 缺少 GIF 要求"
+        action: "断言失败；检查进程退出 1；不放宽断言"
+      - from: template
+        to: failed
+        event: "断言不满足"
+        guard: "模板或 verify 配置与预期不符"
+        action: "断言失败；检查进程退出 1；不放宽断言"
+      - from: install
+        to: failed
+        event: "断言不满足"
+        guard: "init 输出或写入文件数与预期不符"
+        action: "断言失败；检查进程退出 1；不放宽断言"
+      - from: compare
+        to: failed
+        event: "断言不满足"
+        guard: "生成内容与仓库源或模板不一致"
+        action: "断言失败；检查进程退出 1；不放宽断言"
+      - from: idempotent
+        to: failed
+        event: "断言不满足"
+        guard: "重复 init 出现写入或冲突"
+        action: "断言失败；检查进程退出 1；不放宽断言"
+      - from: conflict
+        to: failed
+        event: "断言不满足"
+        guard: "退出码不是 1、冲突数不为 1 或本地文件被改"
+        action: "断言失败；检查进程退出 1；不放宽断言"
+      - from: force
+        to: failed
+        event: "断言不满足"
+        guard: "退出码不是 0、写入数不为 1 或 frontmatter 未恢复"
+        action: "断言失败；检查进程退出 1；不放宽断言"
+      - from: subset
+        to: failed
+        event: "断言不满足"
+        guard: "未知 skill 未记录或 verify 未写入"
+        action: "断言失败；不放宽断言"
+      - from: list-print
+        to: failed
+        event: "断言不满足"
+        guard: "list 名称或 print 内容与预期不符"
+        action: "断言失败；检查进程退出 1；不放宽断言"
+    notes:
+      - "tests/skills.test.mjs 断言：4 个内置 skill 排序名称、SKILL.md frontmatter 与 description 长度、ui-evidence 与 AGENTS.md 的 GIF 要求、模板与空 verify 配置、install 的幂等/冲突/--force/未知 skill。"
+      - "ui-evidence 正则：Before 与 After GIF、本地采集、本地拼装、逐帧截图、Chrome/Xvfb；AGENTS.md 正则：ui-evidence、Before 与 After GIF、不得把逐帧截图送入模型上下文。"
+      - "scripts/e2e.mjs skills 在 dist/bin/pfk 上对全新项目执行 init 与 skills install，断言 4 个 skills 写入、生成内容与仓库源一致、GIF 要求存在、幂等与冲突保护。"
+      - "e2e 还断言 init 补齐 package.json scripts（保留已有 test）、生成空 verify.config.json、AGENTS.md 等于模板；重复 init 全部未变化。"
+      - "冲突场景先本地改写 verify/SKILL.md，skills install 退出 1 且文件保留；再加 --skill verify --force 退出 0 并恢复 frontmatter；子集安装未知 nope 记入 unknown。"
+      - "本图按验证内容组织守卫；tests/skills.test.mjs 与 scripts/e2e.mjs skills 是两个独立进程；任一断言不满足即检查失败，不放宽断言。"

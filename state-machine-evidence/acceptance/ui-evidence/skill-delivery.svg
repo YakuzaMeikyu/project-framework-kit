@@ -1,0 +1,253 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3644" height="1497" viewBox="0 0 3644 1497" role="img" aria-label="pfk init / skills install 内置 skills 与项目骨架交付" font-family="'Noto Sans CJK SC','Noto Sans SC','Microsoft YaHei','WenQuanYi Micro Hei','Segoe UI',sans-serif">
+<title>pfk init / skills install 内置 skills 与项目骨架交付</title>
+<desc>新功能验收 · pfk init / skills install 内置 skills 与项目骨架交付 · skill-delivery</desc>
+<metadata id="state-machine-evidence">{&quot;schema_version&quot;:1,&quot;generator&quot;:&quot;state-machine-evidence@0.2.0&quot;,&quot;acceptance&quot;:{&quot;kind&quot;:&quot;feature&quot;,&quot;id&quot;:&quot;ui-evidence&quot;,&quot;title&quot;:&quot;ui-evidence：UI 改动本地 Before/After GIF 证据与框架交付&quot;,&quot;ref&quot;:&quot;v0.2.0&quot;},&quot;machine&quot;:{&quot;id&quot;:&quot;skill-delivery&quot;,&quot;title&quot;:&quot;pfk init / skills install 内置 skills 与项目骨架交付&quot;,&quot;audience&quot;:&quot;AI 提交者 / 验收者&quot;,&quot;initial&quot;:&quot;invoke&quot;,&quot;direction&quot;:&quot;LR&quot;}}</metadata>
+<defs><marker id="arrow-skill-delivery" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 Z" fill="#6e7781"/></marker></defs>
+<rect x="0" y="0" width="3644" height="1497" fill="#f6f8fa"/>
+<rect x="0" y="0" width="3644" height="6" fill="#8250df"/>
+<rect x="36" y="162" width="3572" height="1100" rx="18" fill="#d8dee4" opacity="0.45"/>
+<rect x="36" y="159" width="3572" height="1100" rx="18" fill="#ffffff" stroke="#d8dee4" stroke-width="1.2"/>
+<rect x="48" y="30" width="92" height="28" rx="14" fill="#8250df"/>
+<text x="94" y="48.5" font-size="12.5" fill="#ffffff" font-weight="700" text-anchor="middle">新功能验收</text>
+<text x="152" y="49" font-size="13" fill="#57606a" font-weight="500" text-anchor="start">ui-evidence：UI 改动本地 Before/After GIF 证据与框架交付 · v0.2.0</text>
+<rect x="3404" y="30" width="192" height="28" rx="14" fill="#eef1f4" stroke="#d0d7de" stroke-width="1"/>
+<text x="3500" y="48.5" font-size="12" fill="#424a53" font-weight="600" text-anchor="middle">使用方 · AI 提交者 / 验收者</text>
+<text x="48" y="101" font-size="28" fill="#1f2328" font-weight="700" text-anchor="start">pfk init / skills install 内置 skills 与项目骨架交付</text>
+<text x="48" y="130" font-size="13.5" fill="#57606a" font-weight="400" text-anchor="start">依据 src/skills/builtin.ts、src/commands/init.ts 与 src/assets.ts：默认安装 4 个内置 skills（含 ui-evidence）；内容相同记 unchanged，内容不同且未传 --force 记 conflicts 并保留本地文件，缺失或 --force 记 written；未知 --skill 记 unknown；冲突或未知 skill 非空时退出 1。</text>
+<g transform="translate(69,177)">
+<path d="M 854 193.75 L 993 121.5 L 1132 121.5" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-skill-delivery)"/>
+<path d="M 854 267.45 L 993 276.5 L 1132 276.5" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-skill-delivery)"/>
+<path d="M 854 324.75 L 993 397 L 1146.59 493.5" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-skill-delivery)"/>
+<path d="M 1183.67 633.5 L 1132 682.17 L 1132 694.33 L 1258 706.5 L 1384 694.33 L 1384 682.17 L 1332.33 633.5" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-skill-delivery)"/>
+<path d="M 1211.33 633.5 L 1132 752.5 L 1132 782.25 L 1258 812 L 1384 782.25 L 1384 752.5 L 1304.67 633.5" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-skill-delivery)"/>
+<path d="M 1223.99 633.5 L 1132 822.83 L 1132 870.17 L 1258 917.5 L 1384 870.17 L 1384 822.83 L 1292.01 633.5" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-skill-delivery)"/>
+<path d="M 1156.77 633.5 L 993 746.75 L 728 746.75 L 463 746.75 L 244.57 493.5" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-skill-delivery)"/>
+<path d="M 324 472.43 L 463 508.75 L 728 508.75 L 993 508.75 L 1132 537.47" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-skill-delivery)"/>
+<path d="M 277.39 385.5 L 463 259.25 L 602 259.25" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-skill-delivery)"/>
+<path d="M 1182.67 633.5 L 993 809.75 L 792.33 666.25" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-skill-delivery)"/>
+<path d="M 854 620.25 L 993 620.25 L 1132 590.48" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-skill-delivery)"/>
+<path d="M 1384 584.91 L 1517 607.5 L 1650 607.5" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-skill-delivery)"/>
+<path d="M 1379.47 493.5 L 1517 414.25 L 1776 414.25 L 2038 414.25 L 2300 414.25 L 2539 414.25 L 2680.96 493.25" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-skill-delivery)"/>
+<path d="M 1902 572.51 L 2038 534.75 L 2174 534.75" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-skill-delivery)"/>
+<path d="M 2426 534.75 L 2539 534.75 L 2652 540.66" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-skill-delivery)"/>
+<path d="M 1902 642.49 L 2038 680.25 L 2300 680.25 L 2539 680.25 L 2680.96 601.25" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-skill-delivery)"/>
+<path d="M 2904 510.4 L 3043 469.75 L 3182 469.75" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-skill-delivery)"/>
+<path d="M 2904 584.1 L 3043 624.75 L 3182 624.75" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-skill-delivery)"/>
+<g data-state="invoke">
+<rect x="602" y="186.75" width="252" height="145" rx="15" fill="#ffffff" stroke="#57606a" stroke-width="2.4"/>
+<rect x="616" y="196.75" width="36" height="17" rx="8.5" fill="#1f2328"/>
+<text x="634" y="209.25" font-size="10.2" fill="#ffffff" font-weight="700" text-anchor="middle">初始</text>
+<text x="728" y="234.25" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">解析 init / skills install</text>
+<text x="728" y="256.25" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">调用</text>
+<text x="728" y="279.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">读取目标路径（默认 .）、--skill、</text>
+<text x="728" y="295.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">--force、--json；init 另读</text>
+<text x="728" y="311.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">--no-agents、--no-verify-config</text>
+</g>
+<g data-state="help">
+<rect x="1132" y="68" width="252" height="107" rx="15" fill="#dafbe1" stroke="#4ac26b" stroke-width="1.3"/>
+<rect x="1136" y="72" width="244" height="99" rx="11" fill="none" stroke="#4ac26b" stroke-width="1" opacity="0.8"/>
+<rect x="1146" y="78" width="36" height="17" rx="8.5" fill="#1a7f37"/>
+<text x="1164" y="90.5" font-size="10.2" fill="#ffffff" font-weight="700" text-anchor="middle">终态</text>
+<text x="1258" y="115.5" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">打印用法</text>
+<text x="1258" y="138.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">init help/--help/-h；skills 无子命令</text>
+<text x="1258" y="154.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">/help/--help/-h；退出 0；不写文件</text>
+</g>
+<g data-state="usage-error">
+<rect x="1132" y="223" width="252" height="107" rx="15" fill="#ffebe9" stroke="#ff8182" stroke-width="1.3"/>
+<rect x="1136" y="227" width="244" height="99" rx="11" fill="none" stroke="#ff8182" stroke-width="1" opacity="0.8"/>
+<rect x="1146" y="233" width="36" height="17" rx="8.5" fill="#1a7f37"/>
+<text x="1164" y="245.5" font-size="10.2" fill="#ffffff" font-weight="700" text-anchor="middle">终态</text>
+<text x="1258" y="270.5" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">用法错误</text>
+<text x="1258" y="293.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">init 或 skills install 剩余位置参数</text>
+<text x="1258" y="309.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">多于一个；退出 2</text>
+</g>
+<g data-state="install">
+<rect x="1132" y="493.5" width="252" height="140" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="1258" y="526" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">逐文件处理内置 skills</text>
+<text x="1258" y="549" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">loadBuiltinSkills()：源码运行读取仓</text>
+<text x="1258" y="565" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">库 .agents/skills，独立二进制读取构</text>
+<text x="1258" y="581" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">建时嵌入的 skills 资产；当前 4 个内</text>
+<text x="1258" y="597" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">置 skill；写入</text>
+<text x="1258" y="613" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">&lt;target&gt;/.agents/skills/&lt;name&gt;/</text>
+</g>
+<g data-state="conflict">
+<rect x="72" y="385.5" width="252" height="108" rx="15" fill="#ffebe9" stroke="#ff8182" stroke-width="1.3"/>
+<text x="198" y="418" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">冲突：需 --force</text>
+<text x="198" y="441" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">目标已存在且内容不同、未传 --force；</text>
+<text x="198" y="457" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">记入 conflicts；保留本地文件；继续其</text>
+<text x="198" y="473" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">余文件</text>
+</g>
+<g data-state="unknown-skill">
+<rect x="602" y="574.25" width="252" height="92" rx="15" fill="#fff8c5" stroke="#d4a72c" stroke-width="1.3"/>
+<text x="728" y="606.75" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">未知 --skill 上报</text>
+<text x="728" y="629.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">名称不在内置列表；记入 unknown；跳过</text>
+<text x="728" y="645.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">该 skill；继续其余 skill</text>
+</g>
+<g data-state="init-extra">
+<rect x="1650" y="542.5" width="252" height="130" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="1776" y="575" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">init 写 AGENTS.md 与</text>
+<text x="1776" y="597" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">verify.config.json</text>
+<text x="1776" y="620" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">缺失才写模板；已存在记 exists；</text>
+<text x="1776" y="636" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">--no-agents / --no-verify-config 跳</text>
+<text x="1776" y="652" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">过；skills install 不写</text>
+</g>
+<g data-state="npm-scripts">
+<rect x="2174" y="469.75" width="252" height="130" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="2300" y="502.25" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">init 补 package.json</text>
+<text x="2300" y="524.25" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">scripts</text>
+<text x="2300" y="547.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">package.json 存在且合法时补 verify、</text>
+<text x="2300" y="563.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">lint、state-machine；已有同名脚本不</text>
+<text x="2300" y="579.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">改；非法 JSON 记 invalid</text>
+</g>
+<g data-state="finish">
+<rect x="2652" y="493.25" width="252" height="108" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="2778" y="525.75" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">汇总并决定退出码</text>
+<text x="2778" y="548.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">返回 written / unchanged / conflicts</text>
+<text x="2778" y="564.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">/ unknown 与 agents、verifyConfig、</text>
+<text x="2778" y="580.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">npmScripts 状态</text>
+</g>
+<g data-state="done">
+<rect x="3182" y="571.25" width="252" height="107" rx="15" fill="#dafbe1" stroke="#4ac26b" stroke-width="1.3"/>
+<rect x="3186" y="575.25" width="244" height="99" rx="11" fill="none" stroke="#4ac26b" stroke-width="1" opacity="0.8"/>
+<rect x="3196" y="581.25" width="36" height="17" rx="8.5" fill="#1a7f37"/>
+<text x="3214" y="593.75" font-size="10.2" fill="#ffffff" font-weight="700" text-anchor="middle">终态</text>
+<text x="3308" y="618.75" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">退出 0</text>
+<text x="3308" y="641.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">conflicts 与 unknown 均为空；写入、</text>
+<text x="3308" y="657.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">未变化或 --force 覆盖都可成功</text>
+</g>
+<g data-state="failed">
+<rect x="3182" y="416.25" width="252" height="107" rx="15" fill="#ffebe9" stroke="#ff8182" stroke-width="1.3"/>
+<rect x="3186" y="420.25" width="244" height="99" rx="11" fill="none" stroke="#ff8182" stroke-width="1" opacity="0.8"/>
+<rect x="3196" y="426.25" width="36" height="17" rx="8.5" fill="#1a7f37"/>
+<text x="3214" y="438.75" font-size="10.2" fill="#ffffff" font-weight="700" text-anchor="middle">终态</text>
+<text x="3308" y="463.75" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">退出 1</text>
+<text x="3308" y="486.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">conflicts 或 unknown 非空；冲突文件</text>
+<text x="3308" y="502.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">保持原样；未知 skill 已上报</text>
+</g>
+<rect x="909" y="71.5" width="168" height="100" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="993" y="87.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">请求帮助</text>
+<text x="993" y="102.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[init help/--help/-h；</text>
+<text x="993" y="117.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">skills 无子命令</text>
+<text x="993" y="132.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">/help/--help/-h]</text>
+<text x="993" y="147.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 打印用法；退出 0；不写文</text>
+<text x="993" y="162.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">件</text>
+<rect x="915" y="241.5" width="156" height="70" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="993" y="257.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">参数用法错误</text>
+<text x="993" y="272.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[init 或 skills install</text>
+<text x="993" y="287.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">剩余位置参数多于一个]</text>
+<text x="993" y="302.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 输出错误与用法；退出 2</text>
+<rect x="909" y="339.5" width="168" height="115" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="993" y="355.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">参数解析成功</text>
+<text x="993" y="370.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[目标路径与选项合法；子</text>
+<text x="993" y="385.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">命令为 init 或 skills</text>
+<text x="993" y="400.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">install]</text>
+<text x="993" y="415.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 解析目标目录；--skill 选</text>
+<text x="993" y="430.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">内置 skill，默认全部 4</text>
+<text x="993" y="445.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">个；--force 透传</text>
+<rect x="1174" y="671.5" width="168" height="70" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="1258" y="687.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">文件缺失</text>
+<text x="1258" y="702.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[目标文件不存在]</text>
+<text x="1258" y="717.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 创建目录并写入内置内容；</text>
+<text x="1258" y="732.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">记入 written</text>
+<rect x="1174" y="769.5" width="168" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="1258" y="785.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">内容一致</text>
+<text x="1258" y="800.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[目标已存在且与内置内容</text>
+<text x="1258" y="815.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">逐字节相同]</text>
+<text x="1258" y="830.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 记入 unchanged；不重写（</text>
+<text x="1258" y="845.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">幂等）</text>
+<rect x="1180" y="882.5" width="156" height="70" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="1258" y="898.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">内容不同且传 --force</text>
+<text x="1258" y="913.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[目标已存在、内容不同且</text>
+<text x="1258" y="928.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">options.force 为真]</text>
+<text x="1258" y="943.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 覆盖写入；记入 written</text>
+<rect x="644" y="704.25" width="168" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="728" y="720.25" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">内容不同且未传 --force</text>
+<text x="728" y="735.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[目标已存在、内容不同且</text>
+<text x="728" y="750.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">options.force 为假]</text>
+<text x="728" y="765.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 记入 conflicts；保留本地</text>
+<text x="728" y="780.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">文件；继续其余文件</text>
+<rect x="650" y="481.25" width="156" height="55" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="728" y="497.25" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">登记冲突后继续</text>
+<text x="728" y="512.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[当前运行未传 --force]</text>
+<text x="728" y="527.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 处理下一个文件或 skill</text>
+<rect x="379" y="216.75" width="168" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="463" y="232.75" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">加 --force 重新运行</text>
+<text x="463" y="247.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[用户显式传 --force 重新</text>
+<text x="463" y="262.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">执行同一命令]</text>
+<text x="463" y="277.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 重新解析参数；覆盖前不修</text>
+<text x="463" y="292.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">改本地文件</text>
+<rect x="912" y="774.75" width="162" height="70" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="993" y="790.75" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">未知 --skill</text>
+<text x="993" y="805.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[名称不在内置 skill 列表]</text>
+<text x="993" y="820.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 记入 unknown；跳过该</text>
+<text x="993" y="835.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">skill</text>
+<rect x="909" y="592.75" width="168" height="55" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="993" y="608.75" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">继续其余 skill</text>
+<text x="993" y="623.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 处理下一个 skill；不写入</text>
+<text x="993" y="638.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">未知名称</text>
+<rect x="1439" y="565" width="156" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="1517" y="581" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">init 的 skills 处理完成</text>
+<text x="1517" y="596" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[子命令为 init]</text>
+<text x="1517" y="611" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 写 AGENTS.md 与</text>
+<text x="1517" y="626" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">verify.config.json（缺失</text>
+<text x="1517" y="641" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">才写）</text>
+<rect x="1957" y="371.75" width="162" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="2038" y="387.75" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">skills install 处理完成</text>
+<text x="2038" y="402.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[子命令为 skills install]</text>
+<text x="2038" y="417.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 不写 AGENTS.md、</text>
+<text x="2038" y="432.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">verify.config.json 与</text>
+<text x="2038" y="447.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">package.json scripts</text>
+<rect x="1957" y="484.75" width="162" height="100" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="2038" y="500.75" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">目标已有合法 package.json</text>
+<text x="2038" y="515.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[package.json 存在且为</text>
+<text x="2038" y="530.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">JSON 对象]</text>
+<text x="2038" y="545.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 补缺失的 verify、lint、</text>
+<text x="2038" y="560.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">state-machine；已有同名</text>
+<text x="2038" y="575.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">脚本不改</text>
+<rect x="2481" y="507.25" width="116" height="55" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="2539" y="523.25" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">scripts 处理完成</text>
+<text x="2539" y="538.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 记录 updated 或</text>
+<text x="2539" y="553.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">unchanged</text>
+<rect x="2219" y="637.75" width="162" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="2300" y="653.75" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">无法补 scripts</text>
+<text x="2300" y="668.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[package.json 不存在、</text>
+<text x="2300" y="683.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">JSON 非法或不是对象]</text>
+<text x="2300" y="698.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 记录 skipped 或 invalid</text>
+<text x="2300" y="713.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">；不写 scripts</text>
+<rect x="2959" y="434.75" width="168" height="70" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="3043" y="450.75" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">存在冲突或未知 skill</text>
+<text x="3043" y="465.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[conflicts 或 unknown 非</text>
+<text x="3043" y="480.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">空]</text>
+<text x="3043" y="495.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 退出 1；冲突文件未被覆盖</text>
+<rect x="2965" y="589.75" width="156" height="70" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="3043" y="605.75" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">无冲突且无未知 skill</text>
+<text x="3043" y="620.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[conflicts 与 unknown 均</text>
+<text x="3043" y="635.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">为空]</text>
+<text x="3043" y="650.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 退出 0</text>
+</g>
+<circle cx="54" cy="1289" r="6" fill="#ffffff" stroke="#c6cbd1" stroke-width="1.3"/>
+<text x="66" y="1293.5" font-size="12" fill="#57606a" font-weight="500" text-anchor="start">普通</text>
+<circle cx="118.4" cy="1289" r="6" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="130.4" y="1293.5" font-size="12" fill="#57606a" font-weight="500" text-anchor="start">信息</text>
+<circle cx="182.8" cy="1289" r="6" fill="#dafbe1" stroke="#4ac26b" stroke-width="1.3"/>
+<text x="194.8" y="1293.5" font-size="12" fill="#57606a" font-weight="500" text-anchor="start">成功</text>
+<circle cx="247.2" cy="1289" r="6" fill="#fff8c5" stroke="#d4a72c" stroke-width="1.3"/>
+<text x="259.2" y="1293.5" font-size="12" fill="#57606a" font-weight="500" text-anchor="start">注意</text>
+<circle cx="311.6" cy="1289" r="6" fill="#ffebe9" stroke="#ff8182" stroke-width="1.3"/>
+<text x="323.6" y="1293.5" font-size="12" fill="#57606a" font-weight="500" text-anchor="start">风险</text>
+<text x="48" y="1323" font-size="12" fill="#57606a" font-weight="700" text-anchor="start">说明</text>
+<text x="48" y="1345" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="1345" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">内置 skills 唯一来源是仓库 .agents/skills/，当前 4 个：no-comment-lint、state-machine-evidence、ui-evidence、verify；每个只含 SKILL.md；loadBuiltinSkills 按名称排序；源码运行读取仓库文件，独立二进制读取构建时嵌入的 skills 资产（src/assets.ts）；修改内置 skills 或模板后必须重建二进制。</text>
+<text x="48" y="1363" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="1363" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">init 默认安装全部内置 skills 到 &lt;target&gt;/.agents/skills/；--skill 可只选部分；skills install 不写 AGENTS.md、verify.config.json 与 package.json scripts。</text>
+<text x="48" y="1381" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="1381" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">幂等：已存在且内容逐字节相同记 unchanged；重复 init 时 AGENTS.md 与 verify.config.json 记 exists，package.json scripts 记 unchanged。</text>
+<text x="48" y="1399" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="1399" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">冲突保护：已存在且内容不同且未传 --force 记 conflicts 并保留本地文件；--force 才覆盖；未知 --skill 记 unknown；二者非空时退出 1。</text>
+<text x="48" y="1417" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="1417" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">init 在 AGENTS.md 缺失时写 templates/AGENTS.md，在 verify.config.json 缺失时写空骨架 {schemaVersion:1, features:{}}；已存在则保留；--no-agents / --no-verify-config 跳过对应写入。</text>
+<text x="48" y="1435" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="1435" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">package.json：不存在记 skipped，JSON 非法或非对象记 invalid 且不补 scripts；有效时只补缺失的 verify=pfk verify、lint=pfk lint、state-machine=pfk state-machine。</text>
+<text x="48" y="1475" font-size="11.5" fill="#6e7781" font-weight="500" text-anchor="start">新功能验收 · ui-evidence · skill-delivery</text>
+<text x="3596" y="1475" font-size="11.5" fill="#6e7781" font-weight="500" text-anchor="end" font-family="'DejaVu Sans Mono','Cascadia Mono','Consolas','SFMono-Regular','Menlo','Noto Sans CJK SC',monospace">state-machine-evidence v0.2.0</text>
+</svg>

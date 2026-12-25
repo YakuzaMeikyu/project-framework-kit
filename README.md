@@ -249,6 +249,22 @@ pfk state-machine view --port 4389
 
 ![状态机渲染状态机](state-machine-evidence/acceptance/framework/state-machine-render.png)
 
+0.2.0 新增的 `ui-evidence` 内置 skill 与 AGENTS 模板 GIF 要求由 subagent 直接读取实现提交 `350a520` 的源码、测试与 diff 后绘制，存于 `state-machine-evidence/acceptance/ui-evidence/`（kind=feature，ref=`v0.2.0`）：
+
+- 定义：`state-machine-evidence/acceptance/ui-evidence/acceptance.yaml`（SHA-256 `1209afe1a23a9a3869a2b099345caea6da7cd612ee1e986334450c20b95bd71c`）
+- 验收详情页：`state-machine-evidence/acceptance/ui-evidence/index.html`
+- 证据记录：`state-machine-evidence/acceptance/ui-evidence/evidence.json`
+- 3 张状态机图：
+  - `ui-gif-evidence`（13 状态 / 20 迁移，PNG 4236×5188，SHA-256 `c875e32be733a8f567c112e4467e546c340e9eb2bcf88e924bd8a8d3742fa03d`）：UI 改动 Before/After 真实窗口本地采集、立即回收 Chrome/Xvfb、本地拼装 GIF、自检与证据入库、PR 展示；覆盖逐帧送模型、自动化/headless 替代、回收失败与 README 缺失分支。
+  - `skill-delivery`（11 状态 / 18 迁移，PNG 7288×2994，SHA-256 `7695bc5b991d76c64ace40c094e0ed858ce2dd62c0318160bd5b1df305831a17`）：`pfk init` / `pfk skills install` 默认生成 4 个内置 skills（含 `ui-evidence`）、幂等、冲突与 `--force`、未知 skill 与退出码。
+  - `gif-requirement-checks`（13 状态 / 21 迁移，PNG 12612×3150，SHA-256 `819f959708a8f3b45ec523ea2004153cdcfabd45a1f4aeb77dcc5e94f62a9dd0`）：`tests/skills.test.mjs` 与 `scripts/e2e.mjs` 对 4 个内置 skills 与模板 GIF 要求的断言守卫。
+
+![ui-gif-evidence 状态机](state-machine-evidence/acceptance/ui-evidence/ui-gif-evidence.png)
+
+![skill-delivery 状态机](state-machine-evidence/acceptance/ui-evidence/skill-delivery.png)
+
+![gif-requirement-checks 状态机](state-machine-evidence/acceptance/ui-evidence/gif-requirement-checks.png)
+
 ## 开发本仓库
 
 ```bash
