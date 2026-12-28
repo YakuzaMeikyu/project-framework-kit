@@ -22,9 +22,10 @@
 
 ## PR 附件链接
 
-PR 附件链接：待主 agent 贴 PR 后补充
+- PR：https://github.com/YakuzaMeikyu/project-framework-kit/pull/6
+- 附件评论：https://github.com/YakuzaMeikyu/project-framework-kit/pull/6#issuecomment-8139295201
 
-PNG/SVG 图片不提交进 git，由主 agent 通过 PR 描述/评论附件展示；哈希以 `evidence.json` 为准。
+PNG/SVG 图片不提交进 git，通过上述 PR 评论附件展示（GitHub 托管，合并后仍可查）；哈希以 `evidence.json` 为准。
 
 ## 说明
 
