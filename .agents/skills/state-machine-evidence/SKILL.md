@@ -1,6 +1,6 @@
 ---
 name: state-machine-evidence
-description: "当需要给功能更新或修复生成最终代码的状态机验收图并提交给人类审核时使用。由 subagent 直接读取最终 CodeBase/CodeSpace 的源码、测试与 diff 后绘制状态机，运行 pfk state-machine validate/render，把 PNG/SVG/evidence 提交给人类在 PR、Issue 或回复中审阅。"
+description: "当需要给功能更新或修复（GUI 样式与动画效果更新除外）生成最终代码的状态机验收图并提交给人类审核时使用。由 subagent 直接读取最终 CodeBase/CodeSpace 的源码、测试与 diff 后绘制状态机，运行 pfk state-machine validate/render，把 PNG/SVG/evidence 提交给人类在 PR、Issue 或回复中审阅。"
 ---
 
 # state-machine-evidence：状态机验收证据
@@ -10,7 +10,8 @@ description: "当需要给功能更新或修复生成最终代码的状态机验
 ## 先记住
 
 - 定义写在 `<root>/<acceptance-id>/acceptance.yaml`。`<root>` 默认是当前项目下的 `state-machine-evidence/acceptance`，可用 `--root <dir>` 或环境变量 `PFK_ACCEPTANCE_ROOT` 指定。
-- 本项目的交付约定：每次功能更新或修复后，由 subagent 直接读取最终 CodeBase/CodeSpace（源码、测试与 diff）并绘制、渲染最终代码对应的状态机；主 agent 把 PNG / SVG / 哈希 / 证据路径放到对话、PR、Issue 或回复里交给人类审核。不要让 subagent 审核主 agent 写好的状态机，不要以 subagent 结论代替人类审核。不要加站点菜单、路由或配置。
+- 本项目的交付约定：功能更新或修复（GUI 样式与动画效果更新除外）后，由 subagent 直接读取最终 CodeBase/CodeSpace（源码、测试与 diff）并绘制、渲染最终代码对应的状态机；主 agent 把 PNG / SVG / 哈希 / 证据路径放到对话、PR、Issue 或回复里交给人类审核。不要让 subagent 审核主 agent 写好的状态机，不要以 subagent 结论代替人类审核。不要加站点菜单、路由或配置。
+- GUI 样式与动画效果更新不需要状态机证据；PR 保留原有改动内容，不写改动效果的纯文字描述，改为按 `ui-evidence` skill 提供 Before/After 对比图片，动画/动效更新另附 Before/After GIF 与动画性能指标（如帧率、帧耗时、动画耗时/完成时间）。
 - 不要手改 SVG、PNG、`evidence.json` 或验收页；改定义后重跑 render。
 - 实际提交的 `acceptance.yaml` **不得含 YAML 注释**（`pfk lint` 会报）；字段说明写在 Markdown 里，不进 YAML。
 - 这个工具只渲染和记录证据，不判断验收是否通过，也不自动调用 GitHub API。

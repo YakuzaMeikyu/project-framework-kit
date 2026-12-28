@@ -65,6 +65,7 @@ function e2eSkills() {
   assert.equal(init.skills.conflicts.length, 0);
   assert.equal(init.agents, 'written');
   assert.equal(init.verifyConfig, 'written');
+  assert.equal(init.prTemplate, 'written');
   assert.equal(init.npmScripts.status, 'updated');
   assert.deepEqual(init.npmScripts.added.sort(), ['lint', 'state-machine', 'verify']);
   const pkg = readJson(join(project, 'package.json'));
@@ -79,16 +80,35 @@ function e2eSkills() {
   const generatedUiSkill = readFileSync(join(project, '.agents', 'skills', 'ui-evidence', 'SKILL.md'), 'utf8');
   assert.match(generatedUiSkill, /仅当改动涉及动效或动画反馈.*GIF/);
   assert.match(generatedUiSkill, /纯静态前端改动.*不需要 GIF/);
+  assert.match(generatedUiSkill, /GUI 样式与动画效果更新不需要状态机证据/);
+  assert.match(generatedUiSkill, /PR 保留原有改动内容/);
+  assert.match(generatedUiSkill, /改动效果不需要文字描述/);
+  assert.match(generatedUiSkill, /Before\/After 动画性能指标/);
+  const generatedStateMachineSkill = readFileSync(join(project, '.agents', 'skills', 'state-machine-evidence', 'SKILL.md'), 'utf8');
+  assert.match(generatedStateMachineSkill, /功能更新或修复（GUI 样式与动画效果更新除外）/);
+  assert.match(generatedStateMachineSkill, /GUI 样式与动画效果更新不需要状态机证据/);
   assert.equal(readFileSync(join(project, 'AGENTS.md'), 'utf8'), readFileSync(join(root, 'templates', 'AGENTS.md'), 'utf8'));
   const generatedAgents = readFileSync(join(project, 'AGENTS.md'), 'utf8');
   assert.match(generatedAgents, /仅当改动涉及动效或动画反馈/);
   assert.match(generatedAgents, /纯静态 UI 改动不需要 GIF/);
+  assert.match(generatedAgents, /GUI 样式与动画效果更新不需要状态机证据/);
+  assert.match(generatedAgents, /保留原有改动内容/);
+  assert.match(generatedAgents, /改动效果不需要文字描述/);
+  assert.match(generatedAgents, /PULL_REQUEST_TEMPLATE\.md/);
+  const generatedPrTemplate = readFileSync(join(project, '.github', 'PULL_REQUEST_TEMPLATE.md'), 'utf8');
+  assert.equal(generatedPrTemplate, readFileSync(join(root, 'templates', 'PULL_REQUEST_TEMPLATE.md'), 'utf8'));
+  assert.match(generatedPrTemplate, /## 改动内容/);
+  assert.match(generatedPrTemplate, /保留原有改动内容/);
+  assert.match(generatedPrTemplate, /不要写改动效果的文字描述/);
+  assert.match(generatedPrTemplate, /## Before \/ After 与性能指标/);
+  assert.match(generatedPrTemplate, /动画性能指标/);
   assert.deepEqual(readJson(join(project, 'verify.config.json')), { schemaVersion: 1, features: {} });
   const again = JSON.parse(expectOk(pfk(['init', project, '--json']), 're-init').stdout);
   assert.equal(again.skills.written.length, 0);
   assert.equal(again.skills.unchanged.length, 4);
   assert.equal(again.agents, 'exists');
   assert.equal(again.verifyConfig, 'exists');
+  assert.equal(again.prTemplate, 'exists');
   assert.equal(again.npmScripts.status, 'unchanged');
   const target = join(project, '.agents', 'skills', 'verify', 'SKILL.md');
   writeFileSync(target, 'local edit\n');
@@ -102,11 +122,14 @@ function e2eSkills() {
   assert.deepEqual(list.map((skill) => skill.name), ['no-comment-lint', 'state-machine-evidence', 'ui-evidence', 'verify']);
   const printed = expectOk(pfk(['skills', 'print', 'state-machine-evidence']), 'skills print');
   assert.match(printed.stdout, /^---\nname: state-machine-evidence\n/);
+  assert.match(printed.stdout, /GUI 样式与动画效果更新除外/);
   const printedUi = expectOk(pfk(['skills', 'print', 'ui-evidence']), 'skills print ui-evidence');
   assert.match(printedUi.stdout, /^---\nname: ui-evidence\n/);
   assert.match(printedUi.stdout, /本地采集、本地拼装/);
   assert.match(printedUi.stdout, /仅当改动涉及动效或动画反馈/);
-  console.log('✔ e2e skills passed: init 生成 4 个内置 skills / AGENTS.md / verify.config.json，含 ui-evidence 截图与仅动效 GIF 要求，幂等与冲突保护正确');
+  assert.match(printedUi.stdout, /不需要状态机证据/);
+  assert.match(printedUi.stdout, /动画性能指标/);
+  console.log('✔ e2e skills passed: init 生成 4 个内置 skills / AGENTS.md / verify.config.json / PR 模板，含 UI 证据、动画性能与无状态机要求，幂等与冲突保护正确');
 }
 
 function e2eLint() {

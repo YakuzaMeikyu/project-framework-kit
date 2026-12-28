@@ -19,36 +19,66 @@ test('builtin skills are valid bundles with matching frontmatter names', () => {
   assert.equal(builtinSkill('missing-skill'), undefined);
 });
 
-test('ui-evidence skill and AGENTS template require GIF evidence only for motion changes', () => {
+test('ui-evidence, state-machine skills and AGENTS template encode evidence and PR content rules', () => {
   const skill = builtinSkill('ui-evidence');
   assert.ok(skill);
   assert.match(skill.description, /Before\/After 截图/);
   assert.match(skill.description, /动效/);
   assert.match(skill.description, /GIF/);
+  assert.match(skill.description, /动画性能指标/);
+  assert.match(skill.description, /不需要状态机证据/);
+  assert.match(skill.description, /保留原有改动内容/);
+  assert.match(skill.description, /改动效果/);
   const head = skill.files.find((file) => file.path === 'SKILL.md');
   assert.ok(head);
   assert.match(head.content, /PR 必须附真实应用的 Before 与 After 截图/);
+  assert.match(head.content, /PR 保留原有改动内容/);
+  assert.match(head.content, /改动效果不需要文字描述/);
   assert.match(head.content, /仅当改动涉及动效或动画反馈.*GIF/);
   assert.match(head.content, /纯静态前端改动.*不需要 GIF/);
   assert.match(head.content, /Before 与 After GIF/);
+  assert.match(head.content, /Before\/After 动画性能指标/);
+  assert.match(head.content, /GUI 样式与动画效果更新不需要状态机证据/);
   assert.match(head.content, /本地采集、本地拼装/);
   assert.match(head.content, /逐帧截图/);
   assert.match(head.content, /Chrome\/Xvfb/);
+  const stateMachine = builtinSkill('state-machine-evidence');
+  assert.ok(stateMachine);
+  assert.match(stateMachine.description, /GUI 样式与动画效果更新除外/);
+  const stateMachineHead = stateMachine.files.find((file) => file.path === 'SKILL.md');
+  assert.ok(stateMachineHead);
+  assert.match(stateMachineHead.content, /功能更新或修复（GUI 样式与动画效果更新除外）/);
+  assert.match(stateMachineHead.content, /GUI 样式与动画效果更新不需要状态机证据/);
+  assert.match(stateMachineHead.content, /Before\/After GIF 与动画性能指标/);
   const agents = loadTemplate('AGENTS.md');
   assert.match(agents, /`ui-evidence`/);
   assert.match(agents, /Before 与 After 截图/);
   assert.match(agents, /仅当改动涉及动效或动画反馈/);
   assert.match(agents, /Before 与 After GIF/);
+  assert.match(agents, /Before\/After 动画性能指标/);
   assert.match(agents, /纯静态 UI 改动不需要 GIF/);
+  assert.match(agents, /GUI 样式与动画效果更新不需要状态机证据/);
+  assert.match(agents, /保留原有改动内容/);
+  assert.match(agents, /改动效果不需要文字描述/);
+  assert.match(agents, /PULL_REQUEST_TEMPLATE\.md/);
   assert.match(agents, /不得把逐帧截图送入模型上下文/);
 });
 
-test('templates provide AGENTS.md and an empty verify config', () => {
+test('templates provide AGENTS.md, an empty verify config, and a PR template', () => {
   const agents = loadTemplate('AGENTS.md');
   assert.match(agents, /pfk verify run --feature/);
   assert.match(agents, /pfk lint/);
   const config = JSON.parse(loadTemplate('verify.config.json'));
   assert.deepEqual(config, { schemaVersion: 1, features: {} });
+  const prTemplate = loadTemplate('PULL_REQUEST_TEMPLATE.md');
+  assert.match(prTemplate, /## 改动内容/);
+  assert.match(prTemplate, /保留原有改动内容/);
+  assert.match(prTemplate, /不要写改动效果的文字描述/);
+  assert.match(prTemplate, /## Before \/ After 与性能指标/);
+  assert.match(prTemplate, /动画性能指标/);
+  assert.match(prTemplate, /## 验证/);
+  assert.match(prTemplate, /## 证据/);
+  assert.match(prTemplate, /## 剩余限制/);
 });
 
 test('install writes builtin skills, stays idempotent, and protects conflicts', (t) => {

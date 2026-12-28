@@ -18,6 +18,7 @@ interface InitOutcome {
   skills: InstallSkillsOutcome;
   agents: FileAction;
   verifyConfig: FileAction;
+  prTemplate: FileAction;
   npmScripts: NpmScriptsOutcome;
 }
 
@@ -57,13 +58,14 @@ function usage(): void {
     'pfk init —— 在目标项目中生成内置 skills、AGENTS.md 与 verify.config.json',
     '',
     '用法:',
-    '  pfk init [path] [--skill <name>]... [--force] [--no-agents] [--no-verify-config] [--json]',
+    '  pfk init [path] [--skill <name>]... [--force] [--no-agents] [--no-verify-config] [--no-pr-template] [--json]',
     '',
     '行为:',
     '  1. 把内置 skills 生成到 <path>/.agents/skills/（已存在且内容相同则跳过；内容不同需 --force）',
     '  2. 缺少 AGENTS.md 时写入框架指引模板；已存在则保留不改',
     '  3. 缺少 verify.config.json 时写入空配置骨架；已存在则保留不改',
-    '  4. 目标已有 package.json 时缺省补上 npm scripts（verify、lint、state-machine），已有同名脚本不改',
+    '  4. 缺少 .github/PULL_REQUEST_TEMPLATE.md 时写入 PR 模板；已存在则保留不改',
+    '  5. 目标已有 package.json 时缺省补上 npm scripts（verify、lint、state-machine），已有同名脚本不改',
     '',
     '内置 skills 是框架仓库 .agents/skills/ 中的那一组（verify、no-comment-lint、state-machine-evidence、ui-evidence）。',
   ].join('\n'));
@@ -80,6 +82,7 @@ export async function runInit(rawArgs: string[]): Promise<number> {
     const force = takeFlag(args, '--force');
     const noAgents = takeFlag(args, '--no-agents');
     const noVerifyConfig = takeFlag(args, '--no-verify-config');
+    const noPrTemplate = takeFlag(args, '--no-pr-template');
     const names = takeRepeated(args, '--skill');
     if (args.length > 1) {
       console.error('✘ init 只接受一个目标路径: ' + args.join(' '));
@@ -112,8 +115,21 @@ export async function runInit(rawArgs: string[]): Promise<number> {
       }
     }
 
+    let prTemplate: FileAction = 'skipped';
+    if (!noPrTemplate) {
+      const templateDir = join(target, '.github');
+      const templateFile = join(templateDir, 'PULL_REQUEST_TEMPLATE.md');
+      if (existsSync(templateFile)) {
+        prTemplate = 'exists';
+      } else {
+        mkdirSync(templateDir, { recursive: true });
+        writeFileSync(templateFile, loadTemplate('PULL_REQUEST_TEMPLATE.md'), 'utf8');
+        prTemplate = 'written';
+      }
+    }
+
     const npmScripts = ensureNpmScripts(target);
-    const outcome: InitOutcome = { target, skills, agents, verifyConfig, npmScripts };
+    const outcome: InitOutcome = { target, skills, agents, verifyConfig, prTemplate, npmScripts };
     if (json) {
       console.log(JSON.stringify(outcome, null, 2));
     } else {
@@ -123,6 +139,7 @@ export async function runInit(rawArgs: string[]): Promise<number> {
       for (const name of skills.unknown) console.error('    ! 未知内置 skill: ' + name);
       console.log('  AGENTS.md: ' + agents);
       console.log('  verify.config.json: ' + verifyConfig);
+      console.log('  PR 模板: ' + prTemplate);
       if (npmScripts.status === 'updated') console.log('  package.json: 补上 scripts ' + npmScripts.added.join(', '));
       else if (npmScripts.status === 'unchanged') console.log('  package.json: scripts 已齐备');
       else if (npmScripts.status === 'invalid') console.error('  ! package.json 不是合法 JSON 对象，未补 scripts');
