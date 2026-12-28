@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "开发框架：verify / lint / state-machine / skills 的独立 CLI，配套内置 skills 与 AGENTS.md",
+  "license": "SEE LICENSE IN LICENSE",
   "engines": {
     "node": ">=20.12.0"
   },
