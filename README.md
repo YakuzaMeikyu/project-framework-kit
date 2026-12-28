@@ -299,6 +299,23 @@ pfk state-machine view --port 4389
 
 ![motion-only-guards 状态机](state-machine-evidence/acceptance/ui-evidence-motion-only/motion-only-guards.png)
 
+0.2.2 改了 GUI 样式与动画效果更新的证据与 PR 内容规则（免状态机、Before/After 截图与动画 GIF、动画性能指标、PR 模板与 `pfk init` 模板生成）后，由 subagent 直接读取实现提交 `6df38e1` 的源码、测试与 diff 后绘制，存于 `state-machine-evidence/acceptance/ui-evidence-pr-rules/`（kind=feature，ref=`v0.2.2`）：
+
+- 定义：`state-machine-evidence/acceptance/ui-evidence-pr-rules/acceptance.yaml`（SHA-256 `93de37c1c73be11d88fed05a324a561a5ffa476f7b9237c06e381583b058e9b5`）
+- 验收详情页：`state-machine-evidence/acceptance/ui-evidence-pr-rules/index.html`
+- 证据记录：`state-machine-evidence/acceptance/ui-evidence-pr-rules/evidence.json`（SHA-256 `3abfeee5cb5368b5dc3a9c841184aaecfc34ad5fe9906ee0e30d7849e6ef23be`）
+- 静态画廊：`state-machine-evidence/acceptance/index.html`
+- 3 张状态机图：
+  - `ui-evidence-pr-flow`（15 状态 / 24 迁移，PNG 5274×5194，SHA-256 `8ce105c6ef12de17fd840ba9618bc2bc2b6cf5f9b6a09fbb37f24b6ee30bc3cd`；SVG 50003 bytes，SHA-256 `914d6da9f86d6904056a63d97db50478d8902348662d1a2e8065a14b1fa8da16`）：UI 证据范围判定与 PR 内容流程，覆盖无 UI 跳过、纯静态 UI 仅 Before/After 截图、动效或动画反馈 UI 要求 GIF 与动画性能指标、GUI 样式与动画效果更新免状态机，以及自动化/headless、逐帧截图送模型、回收残留、效果文字描述或不完整证据等拒绝分支。
+  - `init-pr-template`（14 状态 / 19 迁移，PNG 9452×2336，SHA-256 `c74a449ebbd26455bc736c0ed6ed76391af00e1082eb2f653abb96a16d221834`；SVG 35019 bytes，SHA-256 `06926e0925665c7a77290e0c9c386f125c1074e66682d9d5d9d29860ae5d57c1`）：`pfk init` 生成与保留 `.github/PULL_REQUEST_TEMPLATE.md` 的状态流转，覆盖缺失创建与生成 `.github`、已存在保留、`--no-pr-template` 跳过、退出码与冲突分支。
+  - `test-e2e-guards`（13 状态 / 23 迁移，PNG 10500×3632，SHA-256 `c18d9af80bc9b6298d929ff59036818e378714f02d5982d3aa9577baf34afaa7`；SVG 47692 bytes，SHA-256 `0868f03dabb61cc41a35f31f82c374de161cbbb6100af6b24d318d6a16ae2281`）：`tests/skills.test.mjs` 与 `scripts/e2e.mjs` 对 UI 证据/PR 内容规则、PR 模板逐字节一致、幂等与二进制重建的守卫。
+
+![ui-evidence-pr-flow 状态机](state-machine-evidence/acceptance/ui-evidence-pr-rules/ui-evidence-pr-flow.png)
+
+![init-pr-template 状态机](state-machine-evidence/acceptance/ui-evidence-pr-rules/init-pr-template.png)
+
+![test-e2e-guards 状态机](state-machine-evidence/acceptance/ui-evidence-pr-rules/test-e2e-guards.png)
+
 ## 开发本仓库
 
 ```bash

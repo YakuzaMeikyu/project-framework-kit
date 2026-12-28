@@ -1,0 +1,289 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="4726" height="1168" viewBox="0 0 4726 1168" role="img" aria-label="pfk init 生成内置 skills、AGENTS、verify 配置与 PR 模板" font-family="'Noto Sans CJK SC','Noto Sans SC','Microsoft YaHei','WenQuanYi Micro Hei','Segoe UI',sans-serif">
+<title>pfk init 生成内置 skills、AGENTS、verify 配置与 PR 模板</title>
+<desc>新功能验收 · pfk init 生成内置 skills、AGENTS、verify 配置与 PR 模板 · init-pr-template</desc>
+<metadata id="state-machine-evidence">{&quot;schema_version&quot;:1,&quot;generator&quot;:&quot;state-machine-evidence@0.2.2&quot;,&quot;acceptance&quot;:{&quot;kind&quot;:&quot;feature&quot;,&quot;id&quot;:&quot;ui-evidence-pr-rules&quot;,&quot;title&quot;:&quot;GUI 样式与动画更新免状态机、动画性能证据与 PR 模板&quot;,&quot;ref&quot;:&quot;v0.2.2&quot;},&quot;machine&quot;:{&quot;id&quot;:&quot;init-pr-template&quot;,&quot;title&quot;:&quot;pfk init 生成内置 skills、AGENTS、verify 配置与 PR 模板&quot;,&quot;audience&quot;:&quot;AI 提交者 / 验收者&quot;,&quot;initial&quot;:&quot;start&quot;,&quot;direction&quot;:&quot;LR&quot;}}</metadata>
+<defs><marker id="arrow-init-pr-template" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 Z" fill="#6e7781"/></marker></defs>
+<rect x="0" y="0" width="4726" height="1168" fill="#f6f8fa"/>
+<rect x="0" y="0" width="4726" height="6" fill="#8250df"/>
+<rect x="36" y="162" width="4654" height="771" rx="18" fill="#d8dee4" opacity="0.45"/>
+<rect x="36" y="159" width="4654" height="771" rx="18" fill="#ffffff" stroke="#d8dee4" stroke-width="1.2"/>
+<rect x="48" y="30" width="92" height="28" rx="14" fill="#8250df"/>
+<text x="94" y="48.5" font-size="12.5" fill="#ffffff" font-weight="700" text-anchor="middle">新功能验收</text>
+<text x="152" y="49" font-size="13" fill="#57606a" font-weight="500" text-anchor="start">GUI 样式与动画更新免状态机、动画性能证据与 PR 模板 · v0.2.2</text>
+<rect x="4486" y="30" width="192" height="28" rx="14" fill="#eef1f4" stroke="#d0d7de" stroke-width="1"/>
+<text x="4582" y="48.5" font-size="12" fill="#424a53" font-weight="600" text-anchor="middle">使用方 · AI 提交者 / 验收者</text>
+<text x="48" y="101" font-size="28" fill="#1f2328" font-weight="700" text-anchor="start">pfk init 生成内置 skills、AGENTS、verify 配置与 PR 模板</text>
+<text x="48" y="130" font-size="13.5" fill="#57606a" font-weight="400" text-anchor="start">依据 src/commands/init.ts（runInit 与 ensureNpmScripts）与 templates/PULL_REQUEST_TEMPLATE.md（v0.2.2）：init 在缺少 .github/PULL_REQUEST_TEMPLATE.md 时创建 .github 并写入模板，已存在保留，传 --no-pr-template 跳过；同时处理内置 skills、AGENTS.md、verify.config.json 与 package.json npm scripts，并按冲突与未知 skill 决定退出码。</text>
+<g transform="translate(69,177)">
+<path d="M 324 455.88 L 463 413 L 602 413" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-init-pr-template)"/>
+<path d="M 324 533.62 L 463 576.5 L 602 576.5" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-init-pr-template)"/>
+<path d="M 809.1 514.5 L 987 378.5 L 1120 378.5" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-init-pr-template)"/>
+<path d="M 854 576.5 L 987 576.5 L 1246 576.5 L 1505 576.5 L 1704.42 369" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-init-pr-template)"/>
+<path d="M 1372 343.72 L 1505 307 L 1638 307" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-init-pr-template)"/>
+<path d="M 1372 437 L 1505 498.75 L 1764 498.75 L 2029 498.75 L 2175 432.5" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-init-pr-template)"/>
+<path d="M 1890 307 L 2029 307 L 2168 344.5" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-init-pr-template)"/>
+<path d="M 2353.45 324.5 L 2556 140.5 L 2692 140.5" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-init-pr-template)"/>
+<path d="M 2420 342.91 L 2556 304.5 L 2692 304.5" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-init-pr-template)"/>
+<path d="M 2420 414.09 L 2556 452.5 L 2692 452.5" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-init-pr-template)"/>
+<path d="M 2944 140.5 L 3080 140.5 L 3252.62 260.25" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-init-pr-template)"/>
+<path d="M 2944 304.5 L 3080 304.5 L 3216 313.71" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-init-pr-template)"/>
+<path d="M 2944 452.5 L 3080 452.5 L 3217.29 384.25" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-init-pr-template)"/>
+<path d="M 3468 285.89 L 3601 247.5 L 3734 247.5" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-init-pr-template)"/>
+<path d="M 3986 208.75 L 4125 166 L 4264 166" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-init-pr-template)"/>
+<path d="M 3986 286.25 L 4125 329 L 4264 329" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-init-pr-template)"/>
+<path d="M 854 603.5 L 987 632 L 1246 632 L 1505 632 L 1764 632 L 2029 632 L 2294 632 L 2556 632 L 2818 632 L 3080 632 L 3342 632 L 3601 632 L 3734 599.65" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-init-pr-template)"/>
+<path d="M 2372.82 432.5 L 2556 558 L 2818 558 L 3080 558 L 3342 558 L 3601 558 L 3734 563.65" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-init-pr-template)"/>
+<path d="M 3445.43 384.25 L 3601 477.5 L 3734 524.49" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-init-pr-template)"/>
+<g data-state="start">
+<rect x="72" y="425.25" width="252" height="139" rx="15" fill="#ffffff" stroke="#57606a" stroke-width="2.4"/>
+<rect x="86" y="435.25" width="36" height="17" rx="8.5" fill="#1f2328"/>
+<text x="104" y="447.75" font-size="10.2" fill="#ffffff" font-weight="700" text-anchor="middle">初始</text>
+<text x="198" y="472.75" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">解析 init 调用</text>
+<text x="198" y="495.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">读取目标路径与 --skill、--force、</text>
+<text x="198" y="511.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">--no-agents、--no-verify-config、</text>
+<text x="198" y="527.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">--no-pr-template、--json；多于一个目</text>
+<text x="198" y="543.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">标路径则 exit 2</text>
+</g>
+<g data-state="usage-error">
+<rect x="602" y="359.5" width="252" height="107" rx="15" fill="#ffebe9" stroke="#ff8182" stroke-width="1.3"/>
+<rect x="606" y="363.5" width="244" height="99" rx="11" fill="none" stroke="#ff8182" stroke-width="1" opacity="0.8"/>
+<rect x="616" y="369.5" width="36" height="17" rx="8.5" fill="#1a7f37"/>
+<text x="634" y="382" font-size="10.2" fill="#ffffff" font-weight="700" text-anchor="middle">终态</text>
+<text x="728" y="407" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">用法错误</text>
+<text x="728" y="430" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">剩余位置参数大于 1；输出错误；退出 2</text>
+<text x="728" y="446" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">；不写文件</text>
+</g>
+<g data-state="skills">
+<rect x="602" y="514.5" width="252" height="124" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="728" y="547" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">安装内置 skills</text>
+<text x="728" y="570" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">installBuiltinSkills(target,{names,f</text>
+<text x="728" y="586" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">orce}) 写入 .agents/skills/；记录</text>
+<text x="728" y="602" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">written、unchanged、conflicts、</text>
+<text x="728" y="618" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">unknown</text>
+</g>
+<g data-state="agents">
+<rect x="1120" y="316.5" width="252" height="124" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="1246" y="349" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">处理 AGENTS.md</text>
+<text x="1246" y="372" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">未传 --no-agents：缺失写入</text>
+<text x="1246" y="388" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">templates/AGENTS.md（written），已存</text>
+<text x="1246" y="404" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">在保留（exists）；传 --no-agents 跳</text>
+<text x="1246" y="420" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">过（skipped）</text>
+</g>
+<g data-state="verify-config">
+<rect x="1638" y="245" width="252" height="124" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="1764" y="277.5" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">处理 verify.config.json</text>
+<text x="1764" y="300.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">未传 --no-verify-config：缺失写入空</text>
+<text x="1764" y="316.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">配置骨架（written），已存在保留（</text>
+<text x="1764" y="332.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">exists）；传 --no-verify-config 跳过</text>
+<text x="1764" y="348.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">（skipped）</text>
+</g>
+<g data-state="pr-stage">
+<rect x="2168" y="324.5" width="252" height="108" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="2294" y="357" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">判定 PR 模板写入</text>
+<text x="2294" y="380" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">检查</text>
+<text x="2294" y="396" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">.github/PULL_REQUEST_TEMPLATE.md 是</text>
+<text x="2294" y="412" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">否存在，并判断 --no-pr-template</text>
+</g>
+<g data-state="pr-written">
+<rect x="2692" y="78.5" width="252" height="124" rx="15" fill="#dafbe1" stroke="#4ac26b" stroke-width="1.3"/>
+<text x="2818" y="111" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">PR 模板缺失：写入</text>
+<text x="2818" y="134" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">mkdirSync(.github,{recursive:true})</text>
+<text x="2818" y="150" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">后写入</text>
+<text x="2818" y="166" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">templates/PULL_REQUEST_TEMPLATE.md；</text>
+<text x="2818" y="182" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">prTemplate=written</text>
+</g>
+<g data-state="pr-exists">
+<rect x="2692" y="250.5" width="252" height="108" rx="15" fill="#dafbe1" stroke="#4ac26b" stroke-width="1.3"/>
+<text x="2818" y="283" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">PR 模板已存在：保留</text>
+<text x="2818" y="306" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">不覆盖已存在的</text>
+<text x="2818" y="322" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">.github/PULL_REQUEST_TEMPLATE.md；</text>
+<text x="2818" y="338" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">prTemplate=exists</text>
+</g>
+<g data-state="pr-skipped">
+<rect x="2692" y="406.5" width="252" height="92" rx="15" fill="#fff8c5" stroke="#d4a72c" stroke-width="1.3"/>
+<text x="2818" y="439" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">传 --no-pr-template：跳过</text>
+<text x="2818" y="462" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">不检查、不创建 .github 目录与模板；</text>
+<text x="2818" y="478" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">prTemplate=skipped</text>
+</g>
+<g data-state="npm-scripts">
+<rect x="3216" y="260.25" width="252" height="124" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="3342" y="292.75" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">补 package.json npm scripts</text>
+<text x="3342" y="315.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">package.json 存在时缺省补 verify、</text>
+<text x="3342" y="331.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">lint、state-machine；已有同名脚本不</text>
+<text x="3342" y="347.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">改；不存在 skipped；非法 JSON 对象</text>
+<text x="3342" y="363.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">invalid</text>
+</g>
+<g data-state="outcome">
+<rect x="3734" y="193.5" width="252" height="108" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="3860" y="226" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">汇总 init 输出</text>
+<text x="3860" y="249" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">构造 InitOutcome（含 prTemplate）；</text>
+<text x="3860" y="265" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">--json 打印结构化结果，否则打印各文</text>
+<text x="3860" y="281" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">件状态与下一步</text>
+</g>
+<g data-state="done">
+<rect x="4264" y="112.5" width="252" height="107" rx="15" fill="#dafbe1" stroke="#4ac26b" stroke-width="1.3"/>
+<rect x="4268" y="116.5" width="244" height="99" rx="11" fill="none" stroke="#4ac26b" stroke-width="1" opacity="0.8"/>
+<rect x="4278" y="122.5" width="36" height="17" rx="8.5" fill="#1a7f37"/>
+<text x="4296" y="135" font-size="10.2" fill="#ffffff" font-weight="700" text-anchor="middle">终态</text>
+<text x="4390" y="160" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">init 成功退出 0</text>
+<text x="4390" y="183" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">skills.conflicts 与 skills.unknown</text>
+<text x="4390" y="199" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">均为空；输出完成摘要</text>
+</g>
+<g data-state="failed">
+<rect x="4264" y="267.5" width="252" height="123" rx="15" fill="#ffebe9" stroke="#ff8182" stroke-width="1.3"/>
+<rect x="4268" y="271.5" width="244" height="115" rx="11" fill="none" stroke="#ff8182" stroke-width="1" opacity="0.8"/>
+<rect x="4278" y="277.5" width="36" height="17" rx="8.5" fill="#1a7f37"/>
+<text x="4296" y="290" font-size="10.2" fill="#ffffff" font-weight="700" text-anchor="middle">终态</text>
+<text x="4390" y="315" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">init 退出 1</text>
+<text x="4390" y="338" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">存在 skills.conflicts 或</text>
+<text x="4390" y="354" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">skills.unknown；冲突文件保留原样，</text>
+<text x="4390" y="370" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">--force 可覆盖</text>
+</g>
+<g data-state="error">
+<rect x="3734" y="515.5" width="252" height="107" rx="15" fill="#ffebe9" stroke="#ff8182" stroke-width="1.3"/>
+<rect x="3738" y="519.5" width="244" height="99" rx="11" fill="none" stroke="#ff8182" stroke-width="1" opacity="0.8"/>
+<rect x="3748" y="525.5" width="36" height="17" rx="8.5" fill="#1a7f37"/>
+<text x="3766" y="538" font-size="10.2" fill="#ffffff" font-weight="700" text-anchor="middle">终态</text>
+<text x="3860" y="563" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">异常退出 1</text>
+<text x="3860" y="586" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">文件系统读写等操作抛错；catch 输出错</text>
+<text x="3860" y="602" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">误；退出 1</text>
+</g>
+<rect x="379" y="378" width="168" height="70" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="463" y="394" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">目标路径多于一个</text>
+<text x="463" y="409" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[剩余位置参数数量大于 1]</text>
+<text x="463" y="424" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 输出错误；退出 2；不写文</text>
+<text x="463" y="439" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">件</text>
+<rect x="387.5" y="526.5" width="151" height="100" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="463" y="542.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">参数解析成功</text>
+<text x="463" y="557.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[路径与选项合法]</text>
+<text x="463" y="572.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ resolve 目标路径并</text>
+<text x="463" y="587.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">mkdirSync recursive；按</text>
+<text x="463" y="602.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">--skill 或全部内置</text>
+<text x="463" y="617.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">skills 安装</text>
+<rect x="909" y="336" width="156" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="987" y="352" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">未传 --no-agents</text>
+<text x="987" y="367" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[AGENTS.md 缺失则写模板</text>
+<text x="987" y="382" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">；已存在则保留为 exists]</text>
+<text x="987" y="397" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 记录 agents=written 或</text>
+<text x="987" y="412" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">exists</text>
+<rect x="1176.5" y="549" width="139" height="55" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="1246" y="565" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">传 --no-agents</text>
+<text x="1246" y="580" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[跳过 AGENTS.md]</text>
+<text x="1246" y="595" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 记录 agents=skipped</text>
+<rect x="1427" y="249.5" width="156" height="115" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="1505" y="265.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">未传 --no-verify-config</text>
+<text x="1505" y="280.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[verify.config.json 缺失</text>
+<text x="1505" y="295.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">则写模板；已存在保留为</text>
+<text x="1505" y="310.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">exists]</text>
+<text x="1505" y="325.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 记录</text>
+<text x="1505" y="340.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">verifyConfig=written 或</text>
+<text x="1505" y="355.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">exists</text>
+<rect x="1683" y="456.25" width="162" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="1764" y="472.25" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">传 --no-verify-config</text>
+<text x="1764" y="487.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[跳过 verify.config.json]</text>
+<text x="1764" y="502.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 记录</text>
+<text x="1764" y="517.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">verifyConfig=skipped；进</text>
+<text x="1764" y="532.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">入 PR 模板判定</text>
+<rect x="1945" y="257" width="168" height="100" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="2029" y="273" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">verify 配置处理完成</text>
+<text x="2029" y="288" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[进入</text>
+<text x="2029" y="303" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">.github/PULL_REQUEST_TE</text>
+<text x="2029" y="318" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">MPLATE.md 判定]</text>
+<text x="2029" y="333" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 判断 --no-pr-template 与</text>
+<text x="2029" y="348" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">模板文件是否存在</text>
+<rect x="2475" y="68" width="162" height="145" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="2556" y="84" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">PR 模板缺失</text>
+<text x="2556" y="99" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[未传 --no-pr-template</text>
+<text x="2556" y="114" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">且</text>
+<text x="2556" y="129" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">.github/PULL_REQUEST_TE</text>
+<text x="2556" y="144" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">MPLATE.md 不存在]</text>
+<text x="2556" y="159" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 创建 .github 目录并写入</text>
+<text x="2556" y="174" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">templates/PULL_REQUEST_T</text>
+<text x="2556" y="189" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">EMPLATE.md；</text>
+<text x="2556" y="204" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">prTemplate=written</text>
+<rect x="2489.5" y="269.5" width="133" height="70" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="2556" y="285.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">PR 模板已存在</text>
+<text x="2556" y="300.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[文件已存在]</text>
+<text x="2556" y="315.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 保留原有模板不改；</text>
+<text x="2556" y="330.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">prTemplate=exists</text>
+<rect x="2478" y="410" width="156" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="2556" y="426" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">传 --no-pr-template</text>
+<text x="2556" y="441" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[显式跳过 PR 模板]</text>
+<text x="2556" y="456" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 不检查、不创建 .github</text>
+<text x="2556" y="471" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">与模板；</text>
+<text x="2556" y="486" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">prTemplate=skipped</text>
+<rect x="3004.5" y="105.5" width="151" height="70" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="3080" y="121.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">PR 模板已写入</text>
+<text x="3080" y="136.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[模板写入成功]</text>
+<text x="3080" y="151.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 继续补齐 package.json</text>
+<text x="3080" y="166.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">scripts</text>
+<rect x="3004.5" y="269.5" width="151" height="70" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="3080" y="285.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">PR 模板保留</text>
+<text x="3080" y="300.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[已有模板未被覆盖]</text>
+<text x="3080" y="315.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 继续补齐 package.json</text>
+<text x="3080" y="330.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">scripts</text>
+<rect x="3004.5" y="417.5" width="151" height="70" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="3080" y="433.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">PR 模板已跳过</text>
+<text x="3080" y="448.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[未创建或检查模板]</text>
+<text x="3080" y="463.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 继续补齐 package.json</text>
+<text x="3080" y="478.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">scripts</text>
+<rect x="3523" y="205" width="156" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="3601" y="221" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">npm scripts 处理完成</text>
+<text x="3601" y="236" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[记录 updated、unchanged</text>
+<text x="3601" y="251" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">、skipped 或 invalid]</text>
+<text x="3601" y="266" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 构造含 prTemplate 的</text>
+<text x="3601" y="281" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">InitOutcome 并输出</text>
+<rect x="4041" y="123.5" width="168" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="4125" y="139.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">无冲突且无未知 skill</text>
+<text x="4125" y="154.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[skills.conflicts 与</text>
+<text x="4125" y="169.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">skills.unknown 均为空]</text>
+<text x="4125" y="184.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 输出初始化完成与下一步；</text>
+<text x="4125" y="199.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">退出 0</text>
+<rect x="4041" y="286.5" width="168" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="4125" y="302.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">存在冲突或未知 skill</text>
+<text x="4125" y="317.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[skills.conflicts 或</text>
+<text x="4125" y="332.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">skills.unknown 非空]</text>
+<text x="4125" y="347.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 输出冲突与未知 skill；退</text>
+<text x="4125" y="362.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">出 1；冲突文件保留</text>
+<rect x="2216" y="597" width="156" height="70" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="2294" y="613" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">skills 写入或读取异常</text>
+<text x="2294" y="628" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[installBuiltinSkills 或</text>
+<text x="2294" y="643" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">文件操作抛错]</text>
+<text x="2294" y="658" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ catch 打印错误；退出 1</text>
+<rect x="2999" y="515.5" width="162" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="3080" y="531.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">创建 .github 或写入模板异</text>
+<text x="3080" y="546.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">常</text>
+<text x="3080" y="561.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[目录创建或</text>
+<text x="3080" y="576.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">writeFileSync 抛错]</text>
+<text x="3080" y="591.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ catch 打印错误；退出 1</text>
+<rect x="3523" y="450" width="156" height="55" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="3601" y="466" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">写入 package.json 异常</text>
+<text x="3601" y="481" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[writeFileSync 抛错]</text>
+<text x="3601" y="496" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ catch 打印错误；退出 1</text>
+</g>
+<circle cx="54" cy="960" r="6" fill="#ffffff" stroke="#c6cbd1" stroke-width="1.3"/>
+<text x="66" y="964.5" font-size="12" fill="#57606a" font-weight="500" text-anchor="start">普通</text>
+<circle cx="118.4" cy="960" r="6" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="130.4" y="964.5" font-size="12" fill="#57606a" font-weight="500" text-anchor="start">信息</text>
+<circle cx="182.8" cy="960" r="6" fill="#dafbe1" stroke="#4ac26b" stroke-width="1.3"/>
+<text x="194.8" y="964.5" font-size="12" fill="#57606a" font-weight="500" text-anchor="start">成功</text>
+<circle cx="247.2" cy="960" r="6" fill="#fff8c5" stroke="#d4a72c" stroke-width="1.3"/>
+<text x="259.2" y="964.5" font-size="12" fill="#57606a" font-weight="500" text-anchor="start">注意</text>
+<circle cx="311.6" cy="960" r="6" fill="#ffebe9" stroke="#ff8182" stroke-width="1.3"/>
+<text x="323.6" y="964.5" font-size="12" fill="#57606a" font-weight="500" text-anchor="start">风险</text>
+<text x="48" y="994" font-size="12" fill="#57606a" font-weight="700" text-anchor="start">说明</text>
+<text x="48" y="1016" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="1016" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">来自 src/commands/init.ts（runInit 与 ensureNpmScripts）与 templates/PULL_REQUEST_TEMPLATE.md：init 依次处理内置 skills、AGENTS.md、verify.config.json、.github/PULL_REQUEST_TEMPLATE.md 与 package.json npm scripts。</text>
+<text x="48" y="1034" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="1034" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">PR 模板仅在缺少时写入：mkdirSync(.github,{recursive:true}) 后写 templates/PULL_REQUEST_TEMPLATE.md，prTemplate=written；已存在则保留不改 prTemplate=exists；--no-pr-template 则 prTemplate=skipped。</text>
+<text x="48" y="1052" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="1052" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">AGENTS.md 与 verify.config.json 同样缺失写入、已存在保留（exists）；--no-agents 与 --no-verify-config 跳过为 skipped。</text>
+<text x="48" y="1070" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="1070" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">package.json 不存在则 npmScripts.status=skipped；非法 JSON 对象则 invalid；已有同名脚本不改；缺省补 verify、lint、state-machine。</text>
+<text x="48" y="1088" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="1088" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">退出码：存在 skills.conflicts 或 skills.unknown 时 exit 1；否则 exit 0；目标路径多于一个 exit 2；捕获异常 exit 1。</text>
+<text x="48" y="1106" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="1106" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">--json 输出结构化 InitOutcome（含 prTemplate 字段）；文本模式打印 PR 模板状态、各文件状态与下一步。</text>
+<text x="48" y="1146" font-size="11.5" fill="#6e7781" font-weight="500" text-anchor="start">新功能验收 · ui-evidence-pr-rules · init-pr-template</text>
+<text x="4678" y="1146" font-size="11.5" fill="#6e7781" font-weight="500" text-anchor="end" font-family="'DejaVu Sans Mono','Cascadia Mono','Consolas','SFMono-Regular','Menlo','Noto Sans CJK SC',monospace">state-machine-evidence v0.2.2</text>
+</svg>
