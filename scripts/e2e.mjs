@@ -55,17 +55,32 @@ function git(cwd, args) {
   return result.stdout.trim();
 }
 
+const EVIDENCE_IGNORE_PATTERNS = [
+  'state-machine-evidence/acceptance/**/*.png',
+  'state-machine-evidence/acceptance/**/*.svg',
+  'state-machine-evidence/acceptance/**/index.html',
+  'state-machine-evidence/acceptance/index.html',
+  'docs/evidence/**/*.png',
+  'docs/evidence/**/*.jpg',
+  'docs/evidence/**/*.jpeg',
+  'docs/evidence/**/*.webp',
+  'docs/evidence/**/*.gif',
+];
+
 function e2eSkills() {
   const project = join(e2eDir, 'skills-proj');
   rmSync(project, { recursive: true, force: true });
   mkdirSync(project, { recursive: true });
   writeFileSync(join(project, 'package.json'), JSON.stringify({ name: 'e2e-project', scripts: { test: 'echo existing' } }, null, 2) + '\n');
+  writeFileSync(join(project, '.gitignore'), 'node_modules/\n');
   const init = JSON.parse(expectOk(pfk(['init', project, '--json']), 'init').stdout);
   assert.equal(init.skills.written.length, 4);
   assert.equal(init.skills.conflicts.length, 0);
   assert.equal(init.agents, 'written');
   assert.equal(init.verifyConfig, 'written');
   assert.equal(init.prTemplate, 'written');
+  assert.equal(init.evidenceIgnore.status, 'updated');
+  assert.deepEqual(init.evidenceIgnore.added, EVIDENCE_IGNORE_PATTERNS);
   assert.equal(init.npmScripts.status, 'updated');
   assert.deepEqual(init.npmScripts.added.sort(), ['lint', 'state-machine', 'verify']);
   const pkg = readJson(join(project, 'package.json'));
@@ -73,6 +88,8 @@ function e2eSkills() {
   assert.equal(pkg.scripts.verify, 'pfk verify');
   assert.equal(pkg.scripts.lint, 'pfk lint');
   assert.equal(pkg.scripts['state-machine'], 'pfk state-machine');
+  const gitignore = readFileSync(join(project, '.gitignore'), 'utf8');
+  assert.equal(gitignore, 'node_modules/\n' + EVIDENCE_IGNORE_PATTERNS.join('\n') + '\n');
   for (const name of ['verify', 'no-comment-lint', 'state-machine-evidence', 'ui-evidence']) {
     const generated = readFileSync(join(project, '.agents', 'skills', name, 'SKILL.md'), 'utf8');
     assert.equal(generated, readFileSync(join(root, '.agents', 'skills', name, 'SKILL.md'), 'utf8'));
@@ -84,9 +101,17 @@ function e2eSkills() {
   assert.match(generatedUiSkill, /PR 保留原有改动内容/);
   assert.match(generatedUiSkill, /改动效果不需要文字描述/);
   assert.match(generatedUiSkill, /Before\/After 动画性能指标/);
+  assert.match(generatedUiSkill, /证据图片与 GIF 不入 git/);
+  assert.match(generatedUiSkill, /PR 描述\/评论附件/);
+  assert.match(generatedUiSkill, /--attach/);
+  assert.match(generatedUiSkill, /\.gitignore/);
+  assert.match(generatedUiSkill, /PR 附件链接/);
   const generatedStateMachineSkill = readFileSync(join(project, '.agents', 'skills', 'state-machine-evidence', 'SKILL.md'), 'utf8');
   assert.match(generatedStateMachineSkill, /功能更新或修复（GUI 样式与动画效果更新除外）/);
   assert.match(generatedStateMachineSkill, /GUI 样式与动画效果更新不需要状态机证据/);
+  assert.match(generatedStateMachineSkill, /证据图片不入 git/);
+  assert.match(generatedStateMachineSkill, /--attach/);
+  assert.match(generatedStateMachineSkill, /README\.md/);
   assert.equal(readFileSync(join(project, 'AGENTS.md'), 'utf8'), readFileSync(join(root, 'templates', 'AGENTS.md'), 'utf8'));
   const generatedAgents = readFileSync(join(project, 'AGENTS.md'), 'utf8');
   assert.match(generatedAgents, /仅当改动涉及动效或动画反馈/);
@@ -95,13 +120,20 @@ function e2eSkills() {
   assert.match(generatedAgents, /保留原有改动内容/);
   assert.match(generatedAgents, /改动效果不需要文字描述/);
   assert.match(generatedAgents, /PULL_REQUEST_TEMPLATE\.md/);
+  assert.match(generatedAgents, /PNG\/SVG\/HTML 不提交进 git/);
+  assert.match(generatedAgents, /截图与 GIF 不提交进 git/);
+  assert.match(generatedAgents, /README\.md/);
   const generatedPrTemplate = readFileSync(join(project, '.github', 'PULL_REQUEST_TEMPLATE.md'), 'utf8');
   assert.equal(generatedPrTemplate, readFileSync(join(root, 'templates', 'PULL_REQUEST_TEMPLATE.md'), 'utf8'));
+  assert.equal(generatedPrTemplate, readFileSync(join(root, '.github', 'PULL_REQUEST_TEMPLATE.md'), 'utf8'));
   assert.match(generatedPrTemplate, /## 改动内容/);
   assert.match(generatedPrTemplate, /保留原有改动内容/);
   assert.match(generatedPrTemplate, /不要写改动效果的文字描述/);
   assert.match(generatedPrTemplate, /## Before \/ After 与性能指标/);
   assert.match(generatedPrTemplate, /动画性能指标/);
+  assert.match(generatedPrTemplate, /PR 附件/);
+  assert.match(generatedPrTemplate, /不提交进 git/);
+  assert.match(generatedPrTemplate, /README\.md/);
   assert.deepEqual(readJson(join(project, 'verify.config.json')), { schemaVersion: 1, features: {} });
   const again = JSON.parse(expectOk(pfk(['init', project, '--json']), 're-init').stdout);
   assert.equal(again.skills.written.length, 0);
@@ -109,7 +141,20 @@ function e2eSkills() {
   assert.equal(again.agents, 'exists');
   assert.equal(again.verifyConfig, 'exists');
   assert.equal(again.prTemplate, 'exists');
+  assert.equal(again.evidenceIgnore.status, 'unchanged');
+  assert.deepEqual(again.evidenceIgnore.added, []);
   assert.equal(again.npmScripts.status, 'unchanged');
+  const ignoreProj = join(e2eDir, 'skills-ignore-proj');
+  rmSync(ignoreProj, { recursive: true, force: true });
+  mkdirSync(ignoreProj, { recursive: true });
+  const freshInit = JSON.parse(expectOk(pfk(['init', ignoreProj, '--json']), 'init fresh ignore').stdout);
+  assert.equal(freshInit.evidenceIgnore.status, 'written');
+  assert.deepEqual(freshInit.evidenceIgnore.added, EVIDENCE_IGNORE_PATTERNS);
+  assert.equal(readFileSync(join(ignoreProj, '.gitignore'), 'utf8'), EVIDENCE_IGNORE_PATTERNS.join('\n') + '\n');
+  const skippedInit = JSON.parse(expectOk(pfk(['init', ignoreProj, '--no-evidence-ignore', '--json']), 'init no evidence ignore').stdout);
+  assert.equal(skippedInit.evidenceIgnore.status, 'skipped');
+  assert.deepEqual(skippedInit.evidenceIgnore.added, []);
+  assert.equal(readFileSync(join(ignoreProj, '.gitignore'), 'utf8'), EVIDENCE_IGNORE_PATTERNS.join('\n') + '\n');
   const target = join(project, '.agents', 'skills', 'verify', 'SKILL.md');
   writeFileSync(target, 'local edit\n');
   const conflict = JSON.parse(expectCode(pfk(['skills', 'install', project, '--json']), 1, 'conflict install').stdout);
@@ -129,7 +174,13 @@ function e2eSkills() {
   assert.match(printedUi.stdout, /仅当改动涉及动效或动画反馈/);
   assert.match(printedUi.stdout, /不需要状态机证据/);
   assert.match(printedUi.stdout, /动画性能指标/);
-  console.log('✔ e2e skills passed: init 生成 4 个内置 skills / AGENTS.md / verify.config.json / PR 模板，含 UI 证据、动画性能与无状态机要求，幂等与冲突保护正确');
+  assert.match(printedUi.stdout, /证据图片与 GIF 不入 git/);
+  assert.match(printedUi.stdout, /--attach/);
+  const printedStateMachine = expectOk(pfk(['skills', 'print', 'state-machine-evidence']), 'skills print state-machine-evidence');
+  assert.match(printedStateMachine.stdout, /证据图片不入 git/);
+  assert.match(printedStateMachine.stdout, /PR 描述\/评论/);
+  assert.match(printedStateMachine.stdout, /--attach/);
+  console.log('✔ e2e skills passed: init 生成 4 个内置 skills / AGENTS.md / verify.config.json / PR 模板 / .gitignore 证据忽略规则，含 UI 证据、动画性能、无状态机与证据不入 git 要求，幂等与冲突保护正确');
 }
 
 function e2eLint() {

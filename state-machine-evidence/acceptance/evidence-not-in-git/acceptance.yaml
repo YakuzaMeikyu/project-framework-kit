@@ -1,0 +1,291 @@
+schema_version: 1
+acceptance:
+  kind: feature
+  id: evidence-not-in-git
+  title: "证据图片不入 git 与 PR 附件展示（v0.2.3）"
+  ref: "v0.2.3"
+machines:
+  - id: evidence-storage-flow
+    title: "状态机/UI 证据生成、入库存档与 PR 附件流程"
+    audience: "AI 提交者 / 验收者"
+    summary: "从绘制定义、validate/render 生成证据，到主 agent 贴 PR 附件、写 README 并只提交文本文件；覆盖校验失败、render 拒绝与不合规附件分支。"
+    direction: LR
+    initial: define
+    states:
+      - id: define
+        label: "绘制 acceptance.yaml"
+        note: "subagent 读最终源码、测试与 diff；YAML 不含注释"
+        tone: neutral
+      - id: validate-ok
+        label: "validate 通过"
+        note: "只校验不写文件；exit 0；打印状态与迁移统计"
+        tone: info
+      - id: validate-fail
+        label: "定义校验失败"
+        note: "缺字段、未知字段、坏枚举、重复状态或迁移、不可达；列 issue；exit 1；不写文件"
+        tone: danger
+      - id: render-fail
+        label: "render 拒绝"
+        note: "文件不存在、越出 acceptance root、非文件或读写抛错；exit 1；不产出证据"
+        tone: danger
+      - id: rendered
+        label: "生成证据"
+        note: "写 SVG、2× PNG、evidence.json、验收页 index.html 并重建画廊；删除当前定义已移除的旧图"
+        tone: info
+      - id: attached
+        label: "贴 PR 附件"
+        note: "主 agent 用 gh --attach 或网页粘贴 PNG/SVG；注明提交 SHA、SHA-256 与文本证据路径"
+        tone: info
+      - id: bad-attachment
+        label: "附件不合规"
+        note: "只给本地链接或引用仓库内新图路径；按 skill 规则需改用 GitHub 托管 PR 附件"
+        tone: danger
+      - id: readme
+        label: "写 README.md"
+        note: "记录验收 id、基线/改动提交、每图 SHA-256/bytes/尺寸与 PR 附件链接"
+        tone: info
+      - id: committed
+        label: "仅提交文本三件套"
+        note: "acceptance.yaml、evidence.json、README.md；PNG/SVG/HTML 被 .gitignore 忽略"
+        tone: info
+      - id: merged
+        label: "PR 合并后附件仍可查"
+        note: "GitHub 托管附件随 PR 历史保留；worktree 干净"
+        tone: success
+    transitions:
+      - from: define
+        to: validate-ok
+        event: "运行 pfk state-machine validate"
+        guard: "定义符合 schema 与图结构约束"
+        action: "只校验不写文件；exit 0"
+      - from: define
+        to: validate-fail
+        event: "运行 validate 或 render 校验"
+        guard: "定义不合法：字段、枚举、重复或不可达"
+        action: "逐条列 issue；exit 1；不写文件"
+      - from: validate-fail
+        to: define
+        event: "修正 YAML"
+        action: "改定义后重新 validate"
+      - from: validate-ok
+        to: rendered
+        event: "运行 pfk state-machine render"
+        guard: "输入位于 acceptance root 内且定义合法"
+        action: "写 SVG、2×PNG、evidence.json、验收页与画廊；删除过期图；exit 0"
+      - from: validate-ok
+        to: render-fail
+        event: "运行 render 失败"
+        guard: "路径越界、文件不存在、参数不唯一或读写失败"
+        action: "输出错误；exit 1；不写证据"
+      - from: render-fail
+        to: define
+        event: "修正路径或定义"
+        action: "重新 validate 与 render"
+      - from: rendered
+        to: define
+        event: "修改 acceptance.yaml 后重跑"
+        guard: "定义变更或增删状态机"
+        action: "下次 render 自动删除当前定义已移除的旧 SVG/PNG 并重写 evidence.json"
+      - from: rendered
+        to: attached
+        event: "主 agent 在 PR 描述或评论附 PNG/SVG"
+        guard: "用 gh --attach 或网页粘贴，不引用仓库内图片路径"
+        action: "附件由 GitHub 托管，不提交进 git"
+      - from: attached
+        to: bad-attachment
+        event: "附件检查不通过"
+        guard: "只给本地链接或引用仓库内新证据图片路径"
+        action: "按 skill 与 AGENTS 规则不合规；需重贴 PR 附件"
+      - from: bad-attachment
+        to: attached
+        event: "改为 PR 附件"
+        action: "重贴 GitHub 托管附件并更新 README 链接"
+      - from: attached
+        to: readme
+        event: "在 acceptance/<id>/README.md 记录"
+        guard: "记录验收 id、提交 SHA、每图 SHA-256/bytes/尺寸与链接"
+        action: "README 只写说明与链接，不手改哈希"
+      - from: readme
+        to: committed
+        event: "主 agent 提交文本证据"
+        guard: "只提交 acceptance.yaml、evidence.json、README.md"
+        action: "PNG/SVG/HTML 由 .gitignore 忽略；贴完附件 worktree 干净"
+      - from: committed
+        to: merged
+        event: "PR 合并"
+        action: "附件随 PR 历史保留；后续改动重跑 render 并重贴附件"
+    notes:
+      - "acceptance.yaml 不得含 YAML 注释；pfk lint 扫描 .ts/.js/.yaml 等 tracked 与未忽略文件中的注释并 exit 1。"
+      - "evidence.json 无时间戳，记录定义与每张图的 SHA-256、bytes 与尺寸；同一份定义重复 render 字节一致。"
+      - "PNG/SVG、验收页 index.html 与 acceptance/index.html 已被 .gitignore 忽略，不提交进 git；历史入库证据暂留、迁移另行处理。"
+      - "仓库只保留 acceptance.yaml、evidence.json 与简短 README.md；需要长期独立存档时用 orphan 分支或独立 evidence 仓库。"
+      - "GUI 样式与动画效果更新不需要状态机证据；UI 证据图片/GIF 同样不入 git，通过 PR 附件上传并在 README 记录链接。"
+      - "工具只渲染和记录证据，不判断验收通过；人工审核入口是 PR 附件与当前对话。"
+  - id: init-gitignore-outcomes
+    title: "pfk init 补全 .gitignore 证据忽略规则"
+    audience: "AI 提交者 / 验收者"
+    summary: "按 --no-evidence-ignore、.gitignore 是否存在与缺失规则集合，流转到 skipped、written、unchanged、updated；保留已有内容且不重复追加。"
+    direction: LR
+    initial: parse
+    states:
+      - id: parse
+        label: "解析 init 参数"
+        note: "读取 --no-evidence-ignore；默认启用规则补全"
+        tone: neutral
+      - id: read
+        label: "读取目标 .gitignore"
+        note: "existsSync 判定存在；存在时读取文本并按行 trim"
+        tone: info
+      - id: skipped
+        label: "status=skipped"
+        note: "传入 --no-evidence-ignore；不读不写 .gitignore；added=[]"
+        tone: warning
+      - id: written
+        label: "status=written"
+        note: "目标无 .gitignore：写入 9 条规则逐行加末尾换行；added=全部规则"
+        tone: success
+      - id: compare
+        label: "比对 9 条规则"
+        note: "present 集合去重；added 为缺失规则；不修改已有行"
+        tone: info
+      - id: unchanged
+        label: "status=unchanged"
+        note: "9 条规则全部已存在；不写文件；added=[]"
+        tone: success
+      - id: updated
+        label: "status=updated"
+        note: "保留已有内容；缺末尾换行先补；追加缺失规则与换行；added=缺失规则"
+        tone: success
+      - id: failed
+        label: "init 抛错"
+        note: "读写 .gitignore 抛错被 init 顶层 catch 捕获；输出错误；exit 1"
+        tone: danger
+    transitions:
+      - from: parse
+        to: skipped
+        event: "传入 --no-evidence-ignore"
+        action: "evidenceIgnore.status=skipped、added=[]；不读写 .gitignore"
+      - from: parse
+        to: read
+        event: "未传 --no-evidence-ignore"
+        action: "调用 ensureEvidenceIgnore(target, true)"
+      - from: read
+        to: written
+        event: "目标无 .gitignore"
+        guard: "existing === null"
+        action: "写入 9 条规则与末尾换行；status=written；added=全部规则"
+      - from: read
+        to: compare
+        event: "目标已有 .gitignore"
+        guard: "existsSync 为 true"
+        action: "读取文本；按换行切分并 trim 建 present 集合"
+      - from: compare
+        to: unchanged
+        event: "9 条规则已全部存在"
+        guard: "added.length === 0"
+        action: "不写文件；status=unchanged；added=[]"
+      - from: compare
+        to: updated
+        event: "存在缺失规则"
+        guard: "added.length > 0"
+        action: "保留已有内容；缺末尾换行先补；追加缺失规则；status=updated"
+      - from: read
+        to: failed
+        event: "读取 .gitignore 抛错"
+        action: "init 顶层 catch 输出错误；exit 1"
+      - from: compare
+        to: failed
+        event: "写入 .gitignore 抛错"
+        action: "init 顶层 catch 输出错误；exit 1"
+    notes:
+      - "9 条规则顺序固定：state-machine-evidence/acceptance 下 **/*.png、**/*.svg、**/index.html、index.html；docs/evidence 下 **/*.png、**/*.jpg、**/*.jpeg、**/*.webp、**/*.gif。"
+      - "只追加缺失规则；已有内容逐行保留，已有规则不重复追加。"
+      - "--no-evidence-ignore 跳过 .gitignore 读写并返回 skipped；--json 输出 evidenceIgnore 字段。"
+      - "证据忽略状态不影响 init 退出码；exit 1 来自 skills 冲突、未知 skill 或抛错，参数多于一个 exit 2。"
+      - "e2e 断言：已有 .gitignore 与 package.json 得到 updated；重复 init 得到 unchanged；全新目录得到 written；--no-evidence-ignore 得到 skipped 且文件不变。"
+      - "本仓库 .gitignore 在 84beb88 中加入同样 9 条规则；历史已入库证据文件保留。"
+  - id: rules-and-guards
+    title: "证据规则文本与测试/e2e 守卫"
+    audience: "AI 提交者 / 验收者"
+    summary: "skills、AGENTS 与 PR 模板固化图片不入 git、PR 附件、README 与 SHA-256 要求；tests/skills.test.mjs 与 e2e skills 校验并给出失败分支。"
+    direction: LR
+    initial: sources
+    states:
+      - id: sources
+        label: "规则源文件"
+        note: ".agents/skills/*、templates/AGENTS.md、templates/PULL_REQUEST_TEMPLATE.md、.github/PULL_REQUEST_TEMPLATE.md、src/commands/init.ts、.gitignore"
+        tone: neutral
+      - id: unit
+        label: "运行单元测试"
+        note: "tests/skills.test.mjs：加载内置 skills 与模板文本断言"
+        tone: info
+      - id: e2e
+        label: "运行 e2e skills"
+        note: "先 build:binary；用 dist/bin/pfk init 全新与已有项目断言"
+        tone: info
+      - id: passed
+        label: "守卫通过"
+        note: "npm test 与 e2e skills 均 exit 0"
+        tone: success
+      - id: text-reject
+        label: "规则文本断言失败"
+        note: "skill、AGENTS 或 PR 模板缺关键词（图片不入 git、PR 附件、--attach、README、SHA-256）；测试 exit 1"
+        tone: danger
+      - id: template-reject
+        label: "模板字节不一致"
+        note: "仓库 .github/PULL_REQUEST_TEMPLATE.md 与内置模板不逐字节一致；测试 exit 1"
+        tone: danger
+      - id: e2e-reject
+        label: "e2e 断言失败"
+        note: ".gitignore 四态或 9 条规则、生成 skills/AGENTS/PR 模板与源不一致、嵌入关键词缺失；e2e 非 0 退出"
+        tone: danger
+    transitions:
+      - from: sources
+        to: unit
+        event: "运行 npm test"
+        guard: "改动内置 skill、模板或 init 规则后"
+        action: "加载内置 skills 与模板文本并断言关键词"
+      - from: unit
+        to: text-reject
+        event: "文本断言不命中"
+        guard: "skill、AGENTS 或 PR 模板缺约定关键词"
+        action: "测试失败；exit 1；回到规则源补齐"
+      - from: unit
+        to: template-reject
+        event: "仓库 PR 模板字节对比"
+        guard: "仓库模板与内置模板不逐字节一致"
+        action: "byte-identical 测试失败；exit 1"
+      - from: unit
+        to: e2e
+        event: "单元测试通过"
+        guard: "规则文本与模板断言全部通过"
+        action: "先 build:binary，再运行 node scripts/e2e.mjs skills"
+      - from: text-reject
+        to: sources
+        event: "补齐规则文本"
+        action: "更新 SKILL.md 与 templates 后重跑"
+      - from: template-reject
+        to: sources
+        event: "同步 PR 模板"
+        action: "使仓库模板与 templates 内置模板逐字节一致后重跑"
+      - from: e2e
+        to: e2e-reject
+        event: "e2e 断言不通过"
+        guard: "init 生成结果、.gitignore 状态或生成文件一致性与断言不符"
+        action: "assert 失败；e2e 非 0 退出；修正规则源或 init 实现"
+      - from: e2e
+        to: passed
+        event: "e2e 断言通过"
+        guard: "skills 生成、幂等、冲突保护与 .gitignore 四态均通过"
+        action: "输出通过汇总；exit 0"
+      - from: e2e-reject
+        to: sources
+        event: "修正规则源或 init 实现"
+        action: "同步 init 规则与 e2e 断言后重跑"
+    notes:
+      - "守卫读取最终源码：.agents/skills 内置技能、templates 与 .github PR 模板、src/commands/init.ts 的 9 条规则；仓库 .github 模板须与内置模板逐字节一致。"
+      - "断言覆盖「证据图片与 GIF 不入 git」「PR 描述/评论附件」「--attach」「README 链接」「SHA-256」「.gitignore」与「PR 附件链接」。"
+      - "e2e 验证 init 在已有、全新、重复与 --no-evidence-ignore 四种场景的 .gitignore 结果，并对比生成 skills/AGENTS/PR 模板与源文件。"
+      - "失败分支都以非 0 退出（npm test 或 e2e assert）；修正规则源、模板或 init 后重跑。"
+      - "测试/e2e 只校验规则文本与生成物，不检查 PR 附件是否真的上传；附件与人类验收由主 agent 与审核者执行。"
+      - "带注释的 YAML/TS 由 pfk lint 单独拒绝并 exit 1；内置 skill 生成物与源码一致性由 e2e 保证。"

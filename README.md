@@ -93,7 +93,8 @@ pfk init
 2. 缺少 `AGENTS.md` 时写入框架指引模板；已存在则保留不改。
 3. 缺少 `verify.config.json` 时写入空配置骨架；已存在则保留不改。
 4. 缺少 `.github/PULL_REQUEST_TEMPLATE.md` 时写入 PR 内容模板；已存在则保留不改。
-5. 已有 `package.json` 时，缺省补上 `verify`、`lint`、`state-machine` 三个 npm scripts（`pfk verify`、`pfk lint`、`pfk state-machine`）；已有同名脚本不覆盖。
+5. 把状态机与 UI 证据图片/HTML 的忽略规则补进 `.gitignore`（已有内容保留、已有规则不重复；`--no-evidence-ignore` 跳过）。
+6. 已有 `package.json` 时，缺省补上 `verify`、`lint`、`state-machine` 三个 npm scripts（`pfk verify`、`pfk lint`、`pfk state-machine`）；已有同名脚本不覆盖。
 
 `pfk init` 幂等：重复运行只报告未变化；已存在的 skill 文件内容不同时默认报冲突并 exit 1，用 `--force` 覆盖。只可选装部分内置 skill：`pfk init --skill verify --skill no-comment-lint`。
 
@@ -108,7 +109,7 @@ pfk verify run --feature <name>
 
 | 命令 | 作用 |
 |---|---|
-| `pfk init [path]` | 生成内置 skills + `AGENTS.md` + `verify.config.json` 骨架 + PR 模板，并补 npm scripts |
+| `pfk init [path]` | 生成内置 skills + `AGENTS.md` + `verify.config.json` 骨架 + PR 模板 + `.gitignore` 证据忽略规则，并补 npm scripts |
 | `pfk skills list [--json]` | 列出内置 skills 及其描述 |
 | `pfk skills print <name>` | 输出某个内置 skill 的 `SKILL.md` |
 | `pfk skills install [path] [--skill <name>]... [--force]` | 只生成内置 skills 到 `<path>/.agents/skills/` |
@@ -136,9 +137,9 @@ pfk verify run --feature <name>
 `pfk init` 在目标项目缺少 `.github/PULL_REQUEST_TEMPLATE.md` 时写入 PR 模板（已存在则保留），本仓库自身也使用同一模板 `.github/PULL_REQUEST_TEMPLATE.md`：
 
 - **改动内容**：保留原有改动内容（改了什么、影响范围与关键实现）；不要写改动效果的文字描述。
-- **Before / After 与性能指标**：UI 改动直接给出真实应用的 Before/After 对比图片；动画/动效更新另附 Before/After GIF 并列出动画性能指标（如帧率、帧耗时、动画耗时/完成时间）；无 UI 改动可删除该节。
+- **Before / After 与性能指标**：UI 改动直接给出真实应用的 Before/After 对比图片（通过 PR 附件上传，不提交进 git；`docs/evidence/<evidence-id>/README.md` 记录元数据、SHA-256 与附件链接）；动画/动效更新另附 Before/After GIF 并列出动画性能指标（如帧率、帧耗时、动画耗时/完成时间）；无 UI 改动可删除该节。
 - **验证**：实际运行的命令与结果、verify manifest 路径与 verdict、CI 状态。
-- **证据**：状态机证据（GUI 样式与动画效果更新不需要）与其他验收证据路径/链接；**剩余限制**记录未覆盖场景或缺失证据。
+- **证据**：状态机证据（GUI 样式与动画效果更新不需要）的 PNG/SVG 贴 PR 附件（不提交进 git），写明 `acceptance.yaml`、`evidence.json`、`README.md` 路径与 SHA-256；其他验收证据路径/链接；**剩余限制**记录未覆盖场景或缺失证据。
 
 不修改 superagent 的全局提示词或配置；PR 内容规范随框架的 PR 模板、内置 skills 与 `AGENTS.md` 模板一起下发到目标项目。
 
@@ -149,6 +150,7 @@ pfk verify run --feature <name>
 - **硬性要求**：涉及 UI 的改动在 PR 中必须附真实应用的 Before 与 After 截图（同一场景、视口、主题，标明基线提交与改动提交）。仅当改动涉及动效或动画反馈（动画、过渡、加载态/骨架屏动画、悬停/点击/聚焦等交互反馈动效、滚动驱动效果等）时，才必须附 Before 与 After GIF 及 Before/After 动画性能指标（如帧率、帧耗时、动画耗时/完成时间、掉帧或长帧，注明采集与测量方式）；纯静态 UI 改动（布局、样式、文案、图标、静态图表等）不需要 GIF，只需截图。用真实浏览器/应用窗口与真实输入操作，不使用 Playwright / Puppeteer / Selenium / CDP 或 headless 截图替代；采集结束立即回收本次启动的 Chrome/Chromium 与 Xvfb。GUI 样式与动画效果更新不需要状态机证据。
 - **为什么 GIF 不需要很多 token**：成本取决于帧是否进入模型上下文。逐帧截图送模型时，每一帧都是一次图片输入和一次工具往返，一段 6–11 秒、20–25fps 的 GIF 有约 86–131 帧，会快速累积到数万甚至数十万 token。而本地采集、本地拼装时，帧只写入本地磁盘：在一次实际验证中，8 个 4–11.5 秒、480–600px 宽的 GIF（86–131 帧/个）由 Python 直接读取 X11 窗口像素并用 Pillow 本地量化拼装，模型只查看少量汇总联系表与元数据，逐帧图片从未进入模型上下文。
 - **要求做法**：需要 GIF 时，真实窗口像素 → 本地帧序列 → 本地编码 GIF；采集命令只输出一行摘要（路径、尺寸、帧数、时长、字节数）；模型自检最多查看一张本地拼好的联系表或最终 GIF 元数据；交付时直接附最终 GIF 文件/链接，而不是帧序列。
+- **证据不入 git、贴 PR 附件**：Before/After 截图与 GIF 不提交进 git，改为通过 PR 描述/评论附件上传（`gh pr create/comment --attach` 或网页粘贴；GitHub 托管，合并后 PR 记录仍可查）；仓库只保留 `docs/evidence/<evidence-id>/README.md`（场景、基线/改动提交、视口、主题、操作步骤、采集命令、动画性能指标与测量方式、GIF 尺寸/fps/时长/字节、每张图 SHA-256、PR 附件链接与限制）。`docs/evidence` 下的图片/GIF 由 `pfk init` 补进 `.gitignore`；历史已入库证据暂留、迁移另行处理。
 - **证据入库与自检清单**：详见 `.agents/skills/ui-evidence/SKILL.md`；`templates/AGENTS.md` 同步写入该要求，`pfk init` 生成到目标项目。
 
 ## verify：验证与证据 manifest
@@ -246,11 +248,14 @@ pfk state-machine view --port 4389
 - 验收证据根目录默认是当前目录的 `state-machine-evidence/acceptance`，可用 `--root <dir>` 或 `PFK_ACCEPTANCE_ROOT` 覆盖。`render` 要求输入位于根目录内。
 - 一份定义 1–8 个状态机；每个 2–16 个状态、1–40 条迁移；`initial` 必须存在、所有状态从 `initial` 可达；支持环与自环；未知字段、重复状态/迁移、坏枚举会被拒绝。
 - 输出：`<machine-id>.svg`、`<machine-id>.png`、`evidence.json`（验收类型、定义 SHA-256、每张图 SHA-256 / bytes / 尺寸、无时间戳可复现）、`index.html`（验收详情页）、`acceptance/index.html`（静态画廊）。
+- **证据图片不入 git**：`<machine-id>.png`、`<machine-id>.svg`、验收页 `index.html` 与画廊 `acceptance/index.html` 由 render 本地生成用于预览，不提交进 git；仓库只保留 `acceptance.yaml`、`evidence.json` 与简短 `README.md`（记录基线/改动提交、每张图的 SHA-256/bytes/尺寸与 PR 附件链接）。PNG/SVG 通过 PR 描述/评论附件贴给人类审核（`gh pr create/comment --attach` 或网页粘贴），GitHub 托管，合并后记录仍可查。`pfk init` 把图片/HTML 忽略规则补进 `.gitignore`；历史已入库证据暂留、迁移另行处理。
 - 渲染 PNG 用 `@resvg/resvg-wasm` 与内嵌字体（Noto Sans CJK SC Regular/Bold 子集 + DejaVu Sans Mono，OFL/DejaVu 许可随 `assets/fonts/` 附带），单字体族覆盖中英文，不依赖系统字体，重复渲染字节一致。
 - `view` 只允许绑定 `127.0.0.1` / `localhost`，只接受 GET/HEAD，拒绝越出根目录的路径。
 - 完整字段契约与给 subagent 的绘制流程见内置 skill：`.agents/skills/state-machine-evidence/SKILL.md`。
 
 ## 本仓库的状态机验收证据
+
+0.2.2 及以前的历史证据按旧规则把 PNG/SVG/HTML 一并入库，仍保留在原目录；0.2.3 起新证据的图片与 HTML 不入 git，改为贴 PR 附件，仓库只保留 `acceptance.yaml`、`evidence.json` 与 `README.md`（含 SHA-256 与附件链接）。历史证据迁移是后续独立工作。
 
 本仓库自己的功能证据由 subagent 读取最终源码、测试与 diff 后使用内置工具绘制并渲染，存于 `state-machine-evidence/acceptance/framework/`（kind=feature，ref=`v0.1.0`）：
 
@@ -316,18 +321,29 @@ pfk state-machine view --port 4389
 
 ![test-e2e-guards 状态机](state-machine-evidence/acceptance/ui-evidence-pr-rules/test-e2e-guards.png)
 
+0.2.3 改了 evidence 存储规则（图片/GIF/HTML 不入 git、改为贴 PR 附件；`pfk init` 补全 `.gitignore` 证据忽略规则；状态机/UI/PR 模板与测试守卫同步）后，由 subagent 直接读取实现提交 `84beb88` 的源码、测试与 diff 后绘制，存于 `state-machine-evidence/acceptance/evidence-not-in-git/`（kind=feature，ref=`v0.2.3`；按新规则 PNG/SVG/HTML 不入库，通过 PR 附件展示）：
+
+- 定义：`state-machine-evidence/acceptance/evidence-not-in-git/acceptance.yaml`（SHA-256 `1337caeea3a9a217b5a1d7576baea92ac7bd6f410c85c0a9c040de73ec87f266`）
+- 证据记录：`state-machine-evidence/acceptance/evidence-not-in-git/evidence.json`（SHA-256 `2947c54528a915b4075114402299228904c0a8c744d7619ec6f6d651636c34d2`）
+- 说明与附件链接：`state-machine-evidence/acceptance/evidence-not-in-git/README.md`
+- PR 附件（PNG/SVG，GitHub 托管，不提交进 git）：[PR #6 证据评论](https://github.com/YakuzaMeikyu/project-framework-kit/pull/6#issuecomment-8139295201)
+- 3 张状态机图（PNG/SVG 贴 PR 附件，不提交进 git）：
+  - `evidence-storage-flow`（10 状态 / 13 迁移，PNG 6322×2894，SHA-256 `aad274fdf4337bdd8244339ff4f675f0e87df448525a99e200bce827f8d302c3`；SVG SHA-256 `9eba0aceb6cd3dc864130dd7c2f056f5af4108ee84239785d4b2e8af46c19945`）：状态机/UI 证据定义、validate/render、贴 PR 附件、README/哈希记录、只提交文本三件套与合并保留；覆盖校验失败、render 拒绝与不合规附件分支。
+  - `init-gitignore-outcomes`（8 状态 / 8 迁移，PNG 4236×1976，SHA-256 `d30b65a4cf7fb55b6c2a93db8374cab4b57f15b258b8a9bf99df72f4ce83acf8`；SVG SHA-256 `ed50dfb864f3609f7137e41931402898c51c7c997b4630f42773dae186abe477`）：`pfk init` 按 `--no-evidence-ignore`、`.gitignore` 是否存在与缺失规则流转到 skipped/written/unchanged/updated，保留已有内容且不重复追加。
+  - `rules-and-guards`（7 状态 / 9 迁移，PNG 4224×2476，SHA-256 `e5848965508d25b07cfa70cdd27fb6a60c54fd31ff5e1baa244048c6c38c4a42`；SVG SHA-256 `1e0548e023a9a250e0f5c5874aa2b1fbd325bb26ae9d263970b842bf057e8a4c`）：skills、AGENTS 与 PR 模板固化规则，`tests/skills.test.mjs` 与 `scripts/e2e.mjs` 对规则文本、模板逐字节一致与二进制重建的守卫。
+
 ## 开发本仓库
 
 ```bash
 npm ci
 npm run lint          # 禁止注释检查（= pfk lint）
 npm run typecheck     # tsc --noEmit
-npm test              # 22 项 node:test 测试（lint / skills / state-machine / verify）
+npm test              # 23 项 node:test 测试（lint / skills / state-machine / verify）
 npm run build:binary  # Node SEA 独立二进制
 npm run verify -- run --feature framework
 ```
 
-- 单元/集成测试覆盖：5 类注释扫描与 git ignore、内置 skills 校验/安装/冲突保护（含 `ui-evidence`、`state-machine-evidence` 与模板的 UI 证据/PR 内容规则：静态改动只需截图，仅动效/动画反馈改动要求 GIF 与动画性能指标，GUI 样式与动画效果更新不需要状态机证据）、`templates/PULL_REQUEST_TEMPLATE.md`、状态机 schema/图结构/渲染/画廊/只读预览、verify 的 doctor/pass/fail/inconclusive/缺 artifact/超时/脱敏/配置校验。
+- 单元/集成测试覆盖：5 类注释扫描与 git ignore、内置 skills 校验/安装/冲突保护（含 `ui-evidence`、`state-machine-evidence` 与模板的 UI 证据/PR 内容规则：静态改动只需截图，仅动效/动画反馈改动要求 GIF 与动画性能指标，GUI 样式与动画效果更新不需要状态机证据，证据图片/GIF/HTML 不入 git、改为贴 PR 附件、README 记录链接与 SHA-256）、`templates/PULL_REQUEST_TEMPLATE.md` 与仓库 `.github/PULL_REQUEST_TEMPLATE.md` 逐字节一致、`pfk init` 补全 `.gitignore` 证据忽略规则（written/updated/unchanged/skipped）、状态机 schema/图结构/渲染/画廊/只读预览、verify 的 doctor/pass/fail/inconclusive/缺 artifact/超时/脱敏/配置校验。
 - 独立二进制用户流程由 `verify.config.json` 的 `framework` feature 驱动：`scripts/e2e.mjs` 分别在子进程驱动 `dist/bin/pfk` 的 `init`/`skills`、`lint`、`state-machine`（validate/render/重新渲染一致性/坏定义/越界/`view`）与 `verify`（独立 git 仓库里的 pass/fail/inconclusive）。
 - 完成门槛：提交后运行 `npm run verify -- run --feature framework`，取得 `.task/evidence/<run-id>/manifest.json` 的 `verdict=pass`（`git_sha` 为当前提交、工作区干净）；`manifest.artifacts` 登记构建出的 `dist/bin/pfk`、e2e 渲染产物、生成到目标项目的 skill 与摘要文件。
 
@@ -346,7 +362,7 @@ npm run verify -- run --feature framework
 - 状态机 PNG 使用内嵌的 Noto Sans CJK SC 子集（Latin、常用标点、全角符号与 U+4E00–U+9FFF 汉字）与 DejaVu Sans Mono；超出子集范围的字符（如日文假名、CJK 扩展 A 区、emoji）不会渲染；需要时替换 `assets/fonts/` 后重建二进制。
 - 检查命令通过系统 shell 执行，跨平台脚本需自行兼容（CI 的 `check` 只在 ubuntu 运行 `verify`）。
 - 状态机预览只绑定回环地址，不做鉴权；画廊是静态快照，不代替人类验收结论。
-- `pfk init` 只在目标已有 `package.json` 时补 npm scripts，不创建 `package.json`；不覆盖已存在的 `AGENTS.md`、`verify.config.json`、`.github/PULL_REQUEST_TEMPLATE.md` 与同名脚本。
+- `pfk init` 只在目标已有 `package.json` 时补 npm scripts，不创建 `package.json`；不覆盖已存在的 `AGENTS.md`、`verify.config.json`、`.github/PULL_REQUEST_TEMPLATE.md` 与同名脚本；`.gitignore` 只追加缺失的证据忽略规则，保留已有内容（`--no-evidence-ignore` 跳过）。
 - 本仓库源码公开，采用 MITNA-1.0（MIT + NO ANTHROPIC）许可；不发布 npm 包，分发自 GitHub Releases 的二进制。
 - 需要 GIF 时，`ui-evidence` 不内置采集脚本：按运行平台使用本地工具（Linux 的 X11/Pillow 或 `ffmpeg -f x11grab`、macOS 的 `screencapture -V`、Windows 的 `ffmpeg -f gdigrab` 等）采集并拼装 GIF；运行环境缺少这些工具时需先安装或使用等价的本地采集方式。
 - 本次只新建并交付本框架仓库；`git-relay` 仓库本身未改动，它迁移到本框架（用 `pfk` / 内置 skills 替换自带的 `scripts/verify-git-relay.ts`、`scripts/lint-no-comments.mjs`、`state-machine-evidence/`）是后续独立工作。
@@ -363,7 +379,7 @@ npm run verify -- run --feature framework
 - `scripts/lint-no-comments.mjs` → 通用的 `pfk lint` 与 `no-comment-lint` skill；
 - `state-machine-evidence/`（CLI + schema/render/evidence/gallery/view）与 `.agents/skills/state-machine-evidence/SKILL.md` → `pfk state-machine` 与同名内置 skill；
 - `AGENTS.md` 中的验证、禁止注释与状态机证据规则 → 本仓库 `AGENTS.md` 与 `templates/AGENTS.md`；
-- `AGENTS.md` 中的 UI Before/After 证据规则与真实浏览器/应用窗口采集、Chrome/Xvfb 回收规范 → `ui-evidence` skill 与 `templates/AGENTS.md`，并补充仅动效/动画反馈改动要求本地采集/拼装 GIF 的低 token 要求、动画性能指标、GUI 样式与动画效果更新免状态机与 PR 内容模板。
+- `AGENTS.md` 中的 UI Before/After 证据规则与真实浏览器/应用窗口采集、Chrome/Xvfb 回收规范 → `ui-evidence` skill 与 `templates/AGENTS.md`，并补充仅动效/动画反馈改动要求本地采集/拼装 GIF 的低 token 要求、动画性能指标、GUI 样式与动画效果更新免状态机、PR 内容模板与「证据图片/GIF 不入 git、改贴 PR 附件、README 记录链接」规则。
 
 ## 许可证
 

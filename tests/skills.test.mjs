@@ -29,6 +29,9 @@ test('ui-evidence, state-machine skills and AGENTS template encode evidence and 
   assert.match(skill.description, /不需要状态机证据/);
   assert.match(skill.description, /保留原有改动内容/);
   assert.match(skill.description, /改动效果/);
+  assert.match(skill.description, /不入 git/);
+  assert.match(skill.description, /贴 PR 附件/);
+  assert.match(skill.description, /README/);
   const head = skill.files.find((file) => file.path === 'SKILL.md');
   assert.ok(head);
   assert.match(head.content, /PR 必须附真实应用的 Before 与 After 截图/);
@@ -42,14 +45,30 @@ test('ui-evidence, state-machine skills and AGENTS template encode evidence and 
   assert.match(head.content, /本地采集、本地拼装/);
   assert.match(head.content, /逐帧截图/);
   assert.match(head.content, /Chrome\/Xvfb/);
+  assert.match(head.content, /证据图片与 GIF 不入 git/);
+  assert.match(head.content, /PR 描述\/评论附件/);
+  assert.match(head.content, /--attach/);
+  assert.match(head.content, /docs\/evidence\/<evidence-id>\/README\.md/);
+  assert.match(head.content, /\.gitignore/);
+  assert.match(head.content, /SHA-256/);
+  assert.match(head.content, /PR 附件链接/);
   const stateMachine = builtinSkill('state-machine-evidence');
   assert.ok(stateMachine);
   assert.match(stateMachine.description, /GUI 样式与动画效果更新除外/);
+  assert.match(stateMachine.description, /不入 git/);
   const stateMachineHead = stateMachine.files.find((file) => file.path === 'SKILL.md');
   assert.ok(stateMachineHead);
   assert.match(stateMachineHead.content, /功能更新或修复（GUI 样式与动画效果更新除外）/);
   assert.match(stateMachineHead.content, /GUI 样式与动画效果更新不需要状态机证据/);
   assert.match(stateMachineHead.content, /Before\/After GIF 与动画性能指标/);
+  assert.match(stateMachineHead.content, /证据图片不入 git/);
+  assert.match(stateMachineHead.content, /PR 描述\/评论/);
+  assert.match(stateMachineHead.content, /--attach/);
+  assert.match(stateMachineHead.content, /acceptance\.yaml/);
+  assert.match(stateMachineHead.content, /evidence\.json/);
+  assert.match(stateMachineHead.content, /README\.md/);
+  assert.match(stateMachineHead.content, /\.gitignore/);
+  assert.match(stateMachineHead.content, /SHA-256/);
   const agents = loadTemplate('AGENTS.md');
   assert.match(agents, /`ui-evidence`/);
   assert.match(agents, /Before 与 After 截图/);
@@ -62,6 +81,10 @@ test('ui-evidence, state-machine skills and AGENTS template encode evidence and 
   assert.match(agents, /改动效果不需要文字描述/);
   assert.match(agents, /PULL_REQUEST_TEMPLATE\.md/);
   assert.match(agents, /不得把逐帧截图送入模型上下文/);
+  assert.match(agents, /PNG\/SVG\/HTML 不提交进 git/);
+  assert.match(agents, /PR 描述\/评论附件/);
+  assert.match(agents, /README\.md/);
+  assert.match(agents, /截图与 GIF 不提交进 git/);
 });
 
 test('templates provide AGENTS.md, an empty verify config, and a PR template', () => {
@@ -79,6 +102,15 @@ test('templates provide AGENTS.md, an empty verify config, and a PR template', (
   assert.match(prTemplate, /## 验证/);
   assert.match(prTemplate, /## 证据/);
   assert.match(prTemplate, /## 剩余限制/);
+  assert.match(prTemplate, /PR 附件/);
+  assert.match(prTemplate, /不提交进 git/);
+  assert.match(prTemplate, /README\.md/);
+  assert.match(prTemplate, /SHA-256/);
+});
+
+test('repository PR template stays byte-identical to the builtin template', () => {
+  const repoFile = readFileSync(new URL('../.github/PULL_REQUEST_TEMPLATE.md', import.meta.url), 'utf8');
+  assert.equal(repoFile, loadTemplate('PULL_REQUEST_TEMPLATE.md'));
 });
 
 test('install writes builtin skills, stays idempotent, and protects conflicts', (t) => {

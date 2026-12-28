@@ -1,6 +1,6 @@
 ---
 name: ui-evidence
-description: "当 UI 改动需要采集真实应用的 Before/After 证据时使用：所有 UI 改动都要求 Before/After 截图；仅当改动涉及动效或动画反馈时才要求本地采集、本地拼装的 Before/After GIF 与动画性能指标，纯静态前端改动不需要 GIF。GUI 样式与动画效果更新不需要状态机证据；PR 保留原有改动内容，不写改动效果的文字描述，直接给出 Before/After 对比与性能指标。并覆盖真实窗口操作、证据入库与 Chrome/Xvfb 回收。"
+description: "当 UI 改动需要采集真实应用的 Before/After 证据时使用：所有 UI 改动都要求 Before/After 截图；仅当改动涉及动效或动画反馈时才要求本地采集、本地拼装的 Before/After GIF 与动画性能指标，纯静态前端改动不需要 GIF。GUI 样式与动画效果更新不需要状态机证据；PR 保留原有改动内容，不写改动效果的文字描述，直接给出 Before/After 对比与性能指标。证据图片与 GIF 不入 git，改为贴 PR 附件，仓库只保留 README 记录与链接，并覆盖真实窗口操作与 Chrome/Xvfb 回收。"
 ---
 
 # ui-evidence：UI 改动的 Before/After 截图、动效 GIF 与动画性能证据
@@ -25,13 +25,14 @@ description: "当 UI 改动需要采集真实应用的 Before/After 证据时使
 6. 用真实浏览器/应用窗口接收真实输入（鼠标、键盘、滚动），不用 Playwright / Puppeteer / Selenium / CDP，也不用 headless 截图替代真实窗口。
 7. 采集结束立即回收本次启动的 Chrome/Chromium 与 Xvfb。启动 Chrome 必须带任务专属 `--user-data-dir`（放在任务临时目录），回收时只匹配本任务传入的 profile 与 display，不结束其他任务的进程。
 8. GUI 样式与动画效果更新不需要状态机证据。
-9. 证据里不出现 token、密钥、私有账号或真实用户数据；只用明显的假数据或种子数据。
+9. 证据图片与 GIF 不入 git：Before/After 截图与 GIF 通过 PR 描述/评论附件上传（`gh pr create/comment --attach` 或网页粘贴；GitHub 托管，合并后 PR 记录仍可查），仓库只保留 `docs/evidence/<evidence-id>/README.md`（场景、提交、SHA-256 与 PR 附件链接）；`docs/evidence` 下的图片与 GIF 已由 `.gitignore` 忽略，已有历史入库证据暂留、迁移另行处理。
+10. 证据里不出现 token、密钥、私有账号或真实用户数据；只用明显的假数据或种子数据。
 
 ## PR 内容与模板
 
 - 使用仓库根的 `.github/PULL_REQUEST_TEMPLATE.md`（由 `pfk init` 生成）：改动内容、Before/After 与性能指标、验证、证据、剩余限制。
 - 「改动内容」保留原有改动说明（改了什么、影响范围与关键实现）；不要写改动效果的文字描述。
-- Before/After 对比图片与性能指标直接放在对应小节；动画/动效更新另附 GIF 与动画性能指标。
+- Before/After 对比图片与性能指标直接放在对应小节（图片与 GIF 通过 PR 附件上传，不提交进 git）；动画/动效更新另附 GIF 与动画性能指标。
 - 非 UI 改动沿用同一模板，删除不适用的小节并保留改动内容、验证与剩余限制。
 
 ## Token 成本规则
@@ -56,7 +57,7 @@ description: "当 UI 改动需要采集真实应用的 Before/After 证据时使
    - 动画性能指标：对同一场景与操作步骤记录 Before 与 After 可比的帧率、帧耗时、动画耗时/完成时间、掉帧或长帧等结果（例如由本地录屏帧序列计算帧差与长帧，或真实窗口采样），并记录测量方式；不要编造或只给文字形容。
    - 建议参数：裁剪窗口内容区域、12–25fps、3–8 秒、约 128 色、循环播放；单个 GIF 尽量控制在数 MB 内。录制前把鼠标移到固定位置或移出内容区，避免 hover 闪烁。
 5. 立即回收：采集完成后结束本次启动的 Chrome 与 Xvfb，并确认本任务的 profile 与 display 无残留进程。
-6. 入库证据：在 `docs/evidence/<evidence-id>/` 保存 Before 与 After 静态截图、`README.md`（场景、基线/改动提交、视口、主题、操作步骤、采集命令、动画性能指标与测量方式、GIF 尺寸/fps/时长/字节、限制）；仅当改动涉及动效或动画反馈时保存 `before.gif` 与 `after.gif`，纯静态 UI 改动在 README 中说明不涉及动效、不需要 GIF。在 PR 中用与该提交对应的链接展示。证据文件过大时可附 PR 附件或链接，但 PR 描述必须可访问。
+6. 记录并贴 PR：在 `docs/evidence/<evidence-id>/README.md` 记录场景、基线/改动提交、视口、主题、操作步骤、采集命令、动画性能指标与测量方式、GIF 尺寸/fps/时长/字节、每张截图/GIF 的 SHA-256 与限制；仅当改动涉及动效或动画反馈时在 README 记录 `before.gif` 与 `after.gif`，纯静态 UI 改动在 README 中说明不涉及动效、不需要 GIF。截图与 GIF 不再写入仓库，改用 PR 描述/评论附件（`gh pr create/comment --attach` 或网页粘贴）展示，并在 README 中记录 PR 附件链接；PR 描述必须直接展示可访问的 GitHub 附件图片。仓库只提交 README 文本，PR 贴完附件后 worktree 必须保持干净。
 
 ## 自检清单
 
@@ -70,4 +71,5 @@ description: "当 UI 改动需要采集真实应用的 Before/After 证据时使
 - [ ] 模型上下文没有逐帧截图，最多一张联系表
 - [ ] 未使用 Playwright / Puppeteer / CDP 或 headless 替代真实窗口
 - [ ] 采集启动的 Chrome/Xvfb 已回收
-- [ ] 证据 README 完整，无 token、密钥或私有内容
+- [ ] 截图与 GIF 未提交进 git，均通过 PR 附件展示并在 README 记录链接
+- [ ] 证据 README 完整（含基线/改动提交、SHA-256、GIF 与性能指标元数据），无 token、密钥或私有内容
