@@ -1,8 +1,12 @@
 # project-framework-kit
 
+[![License: MITNA-1.0](https://img.shields.io/badge/license-MITNA--1.0-E11D48)](LICENSE)
+
 把 `git-relay` 内部自用的开发框架——verification、no-comment lint、状态机图示渲染 CLI、配套 `AGENTS.md` 与 skills——整理成一个独立的开发框架，以 **源代码 + 内置 skills + AGENTS.md** 的形态维护，并用一个类似 OpenSpec 的独立可执行 CLI `pfk` 交付。
 
 `pfk` 是单一自包含可执行文件（Node.js Single Executable Application，SEA）：内置 skills、模板、字体与 `resvg` wasm 全部嵌入二进制，目标机器不需要安装 Node.js 或任何 npm 依赖。一个文件里集合了 `init`、`skills`、`verify`、`lint`、`state-machine` 全部子命令。
+
+本仓库源码公开，采用 [MITNA-1.0](#许可证) 许可。
 
 ## 仓库结构
 
@@ -10,6 +14,7 @@
 project-framework-kit/
 ├── AGENTS.md                       本仓库的 Agent 规则（含开发、验证与证据要求）
 ├── README.md
+├── LICENSE                         MITNA-1.0（MIT + NO ANTHROPIC）许可全文
 ├── package.json / tsconfig.json
 ├── src/                            CLI 源代码（TypeScript ESM）
 │   ├── cli.ts                      入口：pfk 子命令分发
@@ -35,7 +40,7 @@ project-framework-kit/
 ├── tests/                          单元与集成测试（node:test + tsx）
 ├── verify.config.json              本仓库自己的验证清单（feature: framework）
 ├── state-machine-evidence/         本仓库自己的状态机验收证据
-└── .github/workflows/ci.yml        check + 四平台二进制构建 + tag 发布 Release
+└── .github/workflows/ci.yml        check + linux-x64 / win-x64 二进制构建 + tag 发布 Release
 ```
 
 ## 安装
@@ -57,7 +62,7 @@ mv pfk-linux-x64 ~/.local/bin/pfk
 pfk --version
 ```
 
-> 该私有仓库当前没有可用的 macOS GitHub Actions 运行器（macOS job 会被取消/排队），所以 Release 只产出自托管 runner 可用的 linux-x64 与 win-x64 二进制；`scripts/build-binary.mjs` 本身支持在对应平台本机构建，macOS 用户可在 Mac 上克隆后执行 `npm ci && npm run build:binary`。
+> 当前 Release 自动构建 linux-x64 与 win-x64 二进制；macOS 可在 Mac 上克隆后执行 `npm ci && npm run build:binary` 本机构建。
 
 ### 从源码构建
 
@@ -299,7 +304,7 @@ npm run verify -- run --feature framework
 `.github/workflows/ci.yml`：
 
 - `check`（ubuntu）：`npm ci` → `lint` → `typecheck` → `test` → `build:binary` → `npm run verify -- run --feature framework`；上传验证证据与状态机证据 artifact。
-- `binaries`（ubuntu-latest → linux-x64、windows-latest → win-x64）：分别在各自平台构建 `pfk-<target>`，执行 `--version` 与 `skills list` 冒烟测试并上传 artifact。macOS 运行器在该私有仓库当前不可用，因此不在矩阵中。
+- `binaries`（ubuntu-latest → linux-x64、windows-latest → win-x64）：分别在各自平台构建 `pfk-<target>`，执行 `--version` 与 `skills list` 冒烟测试并上传 artifact。当前 CI 矩阵包含 linux-x64 与 win-x64；macOS 可在本机运行 `npm run build:binary` 构建。
 - `release`（仅 `v*` tag）：汇总矩阵构建出的二进制（linux-x64、win-x64），`gh release create` 发布 GitHub Release（如 `v0.2.1`）。
 
 ## 边界与限制
@@ -310,9 +315,13 @@ npm run verify -- run --feature framework
 - 检查命令通过系统 shell 执行，跨平台脚本需自行兼容（CI 的 `check` 只在 ubuntu 运行 `verify`）。
 - 状态机预览只绑定回环地址，不做鉴权；画廊是静态快照，不代替人类验收结论。
 - `pfk init` 只在目标已有 `package.json` 时补 npm scripts，不创建 `package.json`；不覆盖已存在的 `AGENTS.md`、`verify.config.json` 与同名脚本。
-- 本仓库是私有仓库，不发布 npm 包；分发自 GitHub Releases 的二进制。
+- 本仓库源码公开，采用 MITNA-1.0（MIT + NO ANTHROPIC）许可；不发布 npm 包，分发自 GitHub Releases 的二进制。
 - 需要 GIF 时，`ui-evidence` 不内置采集脚本：按运行平台使用本地工具（Linux 的 X11/Pillow 或 `ffmpeg -f x11grab`、macOS 的 `screencapture -V`、Windows 的 `ffmpeg -f gdigrab` 等）采集并拼装 GIF；运行环境缺少这些工具时需先安装或使用等价的本地采集方式。
 - 本次只新建并交付本框架仓库；`git-relay` 仓库本身未改动，它迁移到本框架（用 `pfk` / 内置 skills 替换自带的 `scripts/verify-git-relay.ts`、`scripts/lint-no-comments.mjs`、`state-machine-evidence/`）是后续独立工作。
+
+## 参与贡献
+
+欢迎通过 [GitHub Issues](https://github.com/YakuzaMeikyu/project-framework-kit/issues) 反馈问题或提交 Pull Request。提交前请阅读 [`AGENTS.md`](AGENTS.md)，并按仓库要求运行 `npm run lint`、`npm run typecheck`、`npm test` 与 `npm run verify -- run --feature framework`。
 
 ## 来源
 
@@ -323,3 +332,7 @@ npm run verify -- run --feature framework
 - `state-machine-evidence/`（CLI + schema/render/evidence/gallery/view）与 `.agents/skills/state-machine-evidence/SKILL.md` → `pfk state-machine` 与同名内置 skill；
 - `AGENTS.md` 中的验证、禁止注释与状态机证据规则 → 本仓库 `AGENTS.md` 与 `templates/AGENTS.md`；
 - `AGENTS.md` 中的 UI Before/After 证据规则与真实浏览器/应用窗口采集、Chrome/Xvfb 回收规范 → `ui-evidence` skill 与 `templates/AGENTS.md`，并补充仅动效/动画反馈改动要求本地采集/拼装 GIF 的低 token 要求。
+
+## 许可证
+
+本项目采用 [MIT + NO ANTHROPIC License (MITNA-1.0)](LICENSE)（SPDX：`LicenseRef-MITNA-1.0`）许可：在 MIT 条款基础上排除 Anthropic, PBC 及其关联方，以及通过 Anthropic 模型、服务或工具处理本项目的场景；使用非 Anthropic 工具的个人与组织享有完整的 MIT 式使用、修改、分发与商用权利。该许可不是 OSI 认可的开源许可证，完整条款以 [LICENSE](LICENSE) 为准。`assets/fonts/` 下的字体保留各自附带的许可（OFL / DejaVu）。
