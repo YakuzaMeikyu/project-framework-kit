@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "generator": {
+    "name": "state-machine-evidence",
+    "version": "0.2.3",
+    "png_scale": 2
+  },
+  "acceptance": {
+    "kind": "feature",
+    "id": "evidence-not-in-git",
+    "title": "证据图片不入 git 与 PR 附件展示（v0.2.3）",
+    "ref": "v0.2.3"
+  },
+  "source": {
+    "file": "acceptance.yaml",
+    "bytes": 14211,
+    "sha256": "1337caeea3a9a217b5a1d7576baea92ac7bd6f410c85c0a9c040de73ec87f266"
+  },
+  "machines": [
+    {
+      "id": "evidence-storage-flow",
+      "title": "状态机/UI 证据生成、入库存档与 PR 附件流程",
+      "initial": "define",
+      "direction": "LR",
+      "terminal_states": [
+        "merged"
+      ],
+      "state_count": 10,
+      "transition_count": 13,
+      "svg": {
+        "file": "evidence-storage-flow.svg",
+        "bytes": 24883,
+        "sha256": "9eba0aceb6cd3dc864130dd7c2f056f5af4108ee84239785d4b2e8af46c19945",
+        "width": 3161,
+        "height": 1447
+      },
+      "png": {
+        "file": "evidence-storage-flow.png",
+        "bytes": 827431,
+        "sha256": "aad274fdf4337bdd8244339ff4f675f0e87df448525a99e200bce827f8d302c3",
+        "width": 6322,
+        "height": 2894
+      },
+      "audience": "AI 提交者 / 验收者",
+      "summary": "从绘制定义、validate/render 生成证据，到主 agent 贴 PR 附件、写 README 并只提交文本文件；覆盖校验失败、render 拒绝与不合规附件分支。"
+    },
+    {
+      "id": "init-gitignore-outcomes",
+      "title": "pfk init 补全 .gitignore 证据忽略规则",
+      "initial": "parse",
+      "direction": "LR",
+      "terminal_states": [
+        "skipped",
+        "written",
+        "unchanged",
+        "updated",
+        "failed"
+      ],
+      "state_count": 8,
+      "transition_count": 8,
+      "svg": {
+        "file": "init-gitignore-outcomes.svg",
+        "bytes": 18591,
+        "sha256": "ed50dfb864f3609f7137e41931402898c51c7c997b4630f42773dae186abe477",
+        "width": 2118,
+        "height": 988
+      },
+      "png": {
+        "file": "init-gitignore-outcomes.png",
+        "bytes": 552413,
+        "sha256": "d30b65a4cf7fb55b6c2a93db8374cab4b57f15b258b8a9bf99df72f4ce83acf8",
+        "width": 4236,
+        "height": 1976
+      },
+      "audience": "AI 提交者 / 验收者",
+      "summary": "按 --no-evidence-ignore、.gitignore 是否存在与缺失规则集合，流转到 skipped、written、unchanged、updated；保留已有内容且不重复追加。"
+    },
+    {
+      "id": "rules-and-guards",
+      "title": "证据规则文本与测试/e2e 守卫",
+      "initial": "sources",
+      "direction": "LR",
+      "terminal_states": [
+        "passed"
+      ],
+      "state_count": 7,
+      "transition_count": 9,
+      "svg": {
+        "file": "rules-and-guards.svg",
+        "bytes": 19061,
+        "sha256": "1e0548e023a9a250e0f5c5874aa2b1fbd325bb26ae9d263970b842bf057e8a4c",
+        "width": 2112,
+        "height": 1238
+      },
+      "png": {
+        "file": "rules-and-guards.png",
+        "bytes": 632576,
+        "sha256": "e5848965508d25b07cfa70cdd27fb6a60c54fd31ff5e1baa244048c6c38c4a42",
+        "width": 4224,
+        "height": 2476
+      },
+      "audience": "AI 提交者 / 验收者",
+      "summary": "skills、AGENTS 与 PR 模板固化图片不入 git、PR 附件、README 与 SHA-256 要求；tests/skills.test.mjs 与 e2e skills 校验并给出失败分支。"
+    }
+  ]
+}
