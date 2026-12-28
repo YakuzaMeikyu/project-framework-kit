@@ -1,0 +1,370 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="5250" height="1816" viewBox="0 0 5250 1816" role="img" aria-label="新规则、PR 模板与二进制重建的测试与 e2e 守卫" font-family="'Noto Sans CJK SC','Noto Sans SC','Microsoft YaHei','WenQuanYi Micro Hei','Segoe UI',sans-serif">
+<title>新规则、PR 模板与二进制重建的测试与 e2e 守卫</title>
+<desc>新功能验收 · 新规则、PR 模板与二进制重建的测试与 e2e 守卫 · test-e2e-guards</desc>
+<metadata id="state-machine-evidence">{&quot;schema_version&quot;:1,&quot;generator&quot;:&quot;state-machine-evidence@0.2.2&quot;,&quot;acceptance&quot;:{&quot;kind&quot;:&quot;feature&quot;,&quot;id&quot;:&quot;ui-evidence-pr-rules&quot;,&quot;title&quot;:&quot;GUI 样式与动画更新免状态机、动画性能证据与 PR 模板&quot;,&quot;ref&quot;:&quot;v0.2.2&quot;},&quot;machine&quot;:{&quot;id&quot;:&quot;test-e2e-guards&quot;,&quot;title&quot;:&quot;新规则、PR 模板与二进制重建的测试与 e2e 守卫&quot;,&quot;audience&quot;:&quot;AI 提交者 / 验收者&quot;,&quot;initial&quot;:&quot;start&quot;,&quot;direction&quot;:&quot;LR&quot;}}</metadata>
+<defs><marker id="arrow-test-e2e-guards" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 Z" fill="#6e7781"/></marker></defs>
+<rect x="0" y="0" width="5250" height="1816" fill="#f6f8fa"/>
+<rect x="0" y="0" width="5250" height="6" fill="#8250df"/>
+<rect x="36" y="162" width="5178" height="1419" rx="18" fill="#d8dee4" opacity="0.45"/>
+<rect x="36" y="159" width="5178" height="1419" rx="18" fill="#ffffff" stroke="#d8dee4" stroke-width="1.2"/>
+<rect x="48" y="30" width="92" height="28" rx="14" fill="#8250df"/>
+<text x="94" y="48.5" font-size="12.5" fill="#ffffff" font-weight="700" text-anchor="middle">新功能验收</text>
+<text x="152" y="49" font-size="13" fill="#57606a" font-weight="500" text-anchor="start">GUI 样式与动画更新免状态机、动画性能证据与 PR 模板 · v0.2.2</text>
+<rect x="5010" y="30" width="192" height="28" rx="14" fill="#eef1f4" stroke="#d0d7de" stroke-width="1"/>
+<text x="5106" y="48.5" font-size="12" fill="#424a53" font-weight="600" text-anchor="middle">使用方 · AI 提交者 / 验收者</text>
+<text x="48" y="101" font-size="28" fill="#1f2328" font-weight="700" text-anchor="start">新规则、PR 模板与二进制重建的测试与 e2e 守卫</text>
+<text x="48" y="130" font-size="13.5" fill="#57606a" font-weight="400" text-anchor="start">依据 tests/skills.test.mjs、scripts/e2e.mjs（e2eSkills）、templates、verify.config.json（v0.2.2）：单元测试断言 ui-evidence、state-machine-evidence、AGENTS 与 PR 模板的新规则；e2e 用 dist/bin/pfk 在全新项目 init 并断言 prTemplate=written、生成模板与仓库模板逐字节一致、重复 init 幂等（exists）、冲突保护与 --force；dist/bin/pfk 未重建嵌入旧内容时断言失败，需 node scripts/build-binary.mjs 后重跑。</text>
+<g transform="translate(69,177)">
+<path d="M 324 306.75 L 457 306.75 L 590 306.75" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-test-e2e-guards)"/>
+<path d="M 842 349.19 L 981 396 L 1120 396" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-test-e2e-guards)"/>
+<path d="M 1322.22 488 L 1508 712.25 L 1699.7 889.5" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-test-e2e-guards)"/>
+<path d="M 1644 1012.45 L 1508 1075 L 1281.5 488" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-test-e2e-guards)"/>
+<path d="M 1372 364.62 L 1508 330.75 L 1644 330.75" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-test-e2e-guards)"/>
+<path d="M 1896 360.47 L 2035 393.25 L 2174 452.39" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-test-e2e-guards)"/>
+<path d="M 2426 524.88 L 2562 545.25 L 2698 598.85" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-test-e2e-guards)"/>
+<path d="M 2698 684.21 L 2562 722.75 L 2300 722.75 L 2035 722.75 L 1896 750.94" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-test-e2e-guards)"/>
+<path d="M 1865.17 711.5 L 2035 595.5 L 2174 548.55" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-test-e2e-guards)"/>
+<path d="M 2950 667.38 L 3086 687.75 L 3222 687.75" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-test-e2e-guards)"/>
+<path d="M 3474 713.78 L 3607 741.25 L 3740 741.25" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-test-e2e-guards)"/>
+<path d="M 3934.54 811.25 L 4125 1005.75 L 4258 1005.75" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-test-e2e-guards)"/>
+<path d="M 4468.71 1083.75 L 4649 1249.75 L 4788 1249.75" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-test-e2e-guards)"/>
+<path d="M 817.45 228.75 L 981 103 L 1246 103 L 1508 103 L 1770 103 L 2035 103 L 2300 103 L 2562 103 L 2824 103 L 3086 103 L 3348 103 L 3607 103 L 3866 103 L 4125 103 L 4384 103 L 4649 103 L 4879.82 464.25" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-test-e2e-guards)"/>
+<path d="M 1354.33 304 L 1508 173.5 L 1770 173.5 L 2035 173.5 L 2300 173.5 L 2562 173.5 L 2824 173.5 L 3086 173.5 L 3348 173.5 L 3607 173.5 L 3866 173.5 L 4125 173.5 L 4384 173.5 L 4649 173.5 L 4872.82 464.25" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-test-e2e-guards)"/>
+<path d="M 1896 298.42 L 2035 262.75 L 2300 262.75 L 2562 262.75 L 2824 262.75 L 3086 262.75 L 3348 262.75 L 3607 262.75 L 3866 262.75 L 4125 262.75 L 4384 262.75 L 4649 262.75 L 4858.4 464.25" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-test-e2e-guards)"/>
+<path d="M 2426 437.35 L 2562 363.25 L 2824 363.25 L 3086 363.25 L 3348 363.25 L 3607 363.25 L 3866 363.25 L 4125 363.25 L 4384 363.25 L 4649 363.25 L 4822.24 464.25" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-test-e2e-guards)"/>
+<path d="M 2930.44 570.5 L 3086 456.5 L 3348 456.5 L 3607 456.5 L 3866 456.5 L 4125 456.5 L 4384 456.5 L 4649 456.5 L 4788 488.63" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-test-e2e-guards)"/>
+<path d="M 3455.23 625.75 L 3607 538 L 3866 538 L 4125 538 L 4384 538 L 4649 538 L 4788 527.38" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-test-e2e-guards)"/>
+<path d="M 3992 741.25 L 4125 741.25 L 4384 741.25 L 4649 741.25 L 4850.57 571.25" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-test-e2e-guards)"/>
+<path d="M 4490.55 927.75 L 4649 811.75 L 4865.78 571.25" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-test-e2e-guards)"/>
+<path d="M 1896 923.71 L 2035 889.75 L 2300 889.75 L 2562 889.75 L 2824 889.75 L 3086 889.75 L 3348 889.75 L 3607 889.75 L 3866 889.75 L 4125 889.75 L 4384 889.75 L 4649 889.75 L 4875.89 571.25" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-test-e2e-guards)"/>
+<path d="M 1819.89 841.5 L 2035 1121.75 L 2300 1121.75 L 2562 1121.75 L 2824 1121.75 L 3086 1121.75 L 3348 1121.75 L 3607 1121.75 L 3866 1121.75 L 4125 1121.75 L 4384 1121.75 L 4649 1121.75 L 4890.53 571.25" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-test-e2e-guards)"/>
+<g data-state="start">
+<rect x="72" y="245.25" width="252" height="123" rx="15" fill="#ffffff" stroke="#57606a" stroke-width="2.4"/>
+<rect x="86" y="255.25" width="36" height="17" rx="8.5" fill="#1f2328"/>
+<text x="104" y="267.75" font-size="10.2" fill="#ffffff" font-weight="700" text-anchor="middle">初始</text>
+<text x="198" y="292.75" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">运行测试与 e2e</text>
+<text x="198" y="315.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">npm test（tests/skills.test.mjs）与</text>
+<text x="198" y="331.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">node scripts/e2e.mjs skills；e2e 使</text>
+<text x="198" y="347.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">用 dist/bin/pfk</text>
+</g>
+<g data-state="bundle-check">
+<rect x="590" y="228.75" width="252" height="156" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="716" y="261.25" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">单元测试：内置 skills 包</text>
+<text x="716" y="284.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">loadBuiltinSkills 名称排序为 4 个（</text>
+<text x="716" y="300.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">no-comment-lint、</text>
+<text x="716" y="316.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">state-machine-evidence、ui-evidence</text>
+<text x="716" y="332.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">、verify）；每个含 SKILL.md 且</text>
+<text x="716" y="348.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">frontmatter name 匹配；description</text>
+<text x="716" y="364.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">长度大于 10</text>
+</g>
+<g data-state="rule-check">
+<rect x="1120" y="304" width="252" height="184" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="1246" y="336.5" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">断言 ui-evidence /</text>
+<text x="1246" y="358.5" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">state-machine / AGENTS 新规</text>
+<text x="1246" y="380.5" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">则</text>
+<text x="1246" y="403.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">description 与 SKILL.md、AGENTS 模板</text>
+<text x="1246" y="419.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">命中 GUI 样式与动画效果更新免状态机</text>
+<text x="1246" y="435.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">、PR 保留原有改动内容、改动效果不需</text>
+<text x="1246" y="451.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">要文字描述、Before/After 动画性能指</text>
+<text x="1246" y="467.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">标、PULL_REQUEST_TEMPLATE.md 等正则</text>
+</g>
+<g data-state="pr-template-check">
+<rect x="1644" y="268.75" width="252" height="124" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="1770" y="301.25" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">断言 PR 模板小节</text>
+<text x="1770" y="324.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">模板含 ## 改动内容、保留原有改动内容</text>
+<text x="1770" y="340.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">、不要写改动效果的文字描述、##</text>
+<text x="1770" y="356.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">Before / After 与性能指标、动画性能</text>
+<text x="1770" y="372.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">指标、## 验证、## 证据、## 剩余限制</text>
+</g>
+<g data-state="e2e-init">
+<rect x="2174" y="425" width="252" height="162" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="2300" y="457.5" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">e2e：dist/bin/pfk 在全新项</text>
+<text x="2300" y="479.5" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">目 init</text>
+<text x="2300" y="502.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">skills.written=4、conflicts=0、</text>
+<text x="2300" y="518.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">agents=written、verifyConfig=written</text>
+<text x="2300" y="534.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">、prTemplate=written；npmScripts 补</text>
+<text x="2300" y="550.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">verify/lint/state-machine 并保留</text>
+<text x="2300" y="566.5" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">test</text>
+</g>
+<g data-state="e2e-generated">
+<rect x="2698" y="570.5" width="252" height="156" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="2824" y="603" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">e2e：断言生成内容</text>
+<text x="2824" y="626" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">4 个 SKILL.md 与仓库源逐字节相同；</text>
+<text x="2824" y="642" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">.github/PULL_REQUEST_TEMPLATE.md 与</text>
+<text x="2824" y="658" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">templates/PULL_REQUEST_TEMPLATE.md</text>
+<text x="2824" y="674" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">逐字节相同；生成 ui-evidence 与</text>
+<text x="2824" y="690" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">state-machine skill、AGENTS 含新规则</text>
+<text x="2824" y="706" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">；verify.config.json 为空配置</text>
+</g>
+<g data-state="e2e-idempotent">
+<rect x="3222" y="625.75" width="252" height="124" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="3348" y="658.25" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">e2e：重复 init 幂等</text>
+<text x="3348" y="681.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">written=0、unchanged=4、</text>
+<text x="3348" y="697.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">agents=exists、verifyConfig=exists、</text>
+<text x="3348" y="713.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">prTemplate=exists、</text>
+<text x="3348" y="729.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">npmScripts.status=unchanged</text>
+</g>
+<g data-state="e2e-conflict-force">
+<rect x="3740" y="671.25" width="252" height="140" rx="15" fill="#fff8c5" stroke="#d4a72c" stroke-width="1.3"/>
+<text x="3866" y="703.75" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">e2e：冲突保护与 --force</text>
+<text x="3866" y="726.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">verify/SKILL.md 改 local edit 后</text>
+<text x="3866" y="742.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">skills install：exit 1、conflicts=1</text>
+<text x="3866" y="758.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">、本地内容保留；--force：exit 0、</text>
+<text x="3866" y="774.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">written=1、frontmatter 恢复；list 4</text>
+<text x="3866" y="790.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">个名称；print 含新规则</text>
+</g>
+<g data-state="verify-config">
+<rect x="4258" y="927.75" width="252" height="156" rx="15" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="4384" y="960.25" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">verify 配置守卫</text>
+<text x="4384" y="983.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">framework feature 先运行 node</text>
+<text x="4384" y="999.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">scripts/build-binary.mjs，再运行</text>
+<text x="4384" y="1015.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">node scripts/e2e.mjs skills；</text>
+<text x="4384" y="1031.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">artifacts 含</text>
+<text x="4384" y="1047.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">.task/e2e/skills-proj/.github/PULL_R</text>
+<text x="4384" y="1063.25" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">EQUEST_TEMPLATE.md</text>
+</g>
+<g data-state="passed">
+<rect x="4788" y="1188.25" width="252" height="123" rx="15" fill="#dafbe1" stroke="#4ac26b" stroke-width="1.3"/>
+<rect x="4792" y="1192.25" width="244" height="115" rx="11" fill="none" stroke="#4ac26b" stroke-width="1" opacity="0.8"/>
+<rect x="4802" y="1198.25" width="36" height="17" rx="8.5" fill="#1a7f37"/>
+<text x="4820" y="1210.75" font-size="10.2" fill="#ffffff" font-weight="700" text-anchor="middle">终态</text>
+<text x="4914" y="1235.75" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">检查通过 exit 0</text>
+<text x="4914" y="1258.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">tests/skills.test.mjs 与 node</text>
+<text x="4914" y="1274.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">scripts/e2e.mjs skills 均通过；e2e</text>
+<text x="4914" y="1290.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">打印通过摘要</text>
+</g>
+<g data-state="failed">
+<rect x="4788" y="464.25" width="252" height="107" rx="15" fill="#ffebe9" stroke="#ff8182" stroke-width="1.3"/>
+<rect x="4792" y="468.25" width="244" height="99" rx="11" fill="none" stroke="#ff8182" stroke-width="1" opacity="0.8"/>
+<rect x="4802" y="474.25" width="36" height="17" rx="8.5" fill="#1a7f37"/>
+<text x="4820" y="486.75" font-size="10.2" fill="#ffffff" font-weight="700" text-anchor="middle">终态</text>
+<text x="4914" y="511.75" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">检查失败 exit 1</text>
+<text x="4914" y="534.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">任一断言、退出码或生成内容不满足；修</text>
+<text x="4914" y="550.75" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">复实现或重建二进制后重跑，不放宽断言</text>
+</g>
+<g data-state="stale-binary">
+<rect x="1644" y="711.5" width="252" height="130" rx="15" fill="#ffebe9" stroke="#ff8182" stroke-width="1.3"/>
+<text x="1770" y="744" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">二进制内置旧 skill/模板：断</text>
+<text x="1770" y="766" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">言失败</text>
+<text x="1770" y="789" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">dist/bin/pfk 构建早于 skill/模板修改</text>
+<text x="1770" y="805" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">，生成到项目的内容仍是旧文案；e2e 断</text>
+<text x="1770" y="821" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">言失败</text>
+</g>
+<g data-state="legacy-rules">
+<rect x="1644" y="889.5" width="252" height="130" rx="15" fill="#ffebe9" stroke="#ff8182" stroke-width="1.3"/>
+<text x="1770" y="922" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">旧版规则文案缺新要求：断言</text>
+<text x="1770" y="944" font-size="16" fill="#1f2328" font-weight="700" text-anchor="middle">失败</text>
+<text x="1770" y="967" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">旧 skill 或 AGENTS 模板缺 GUI 样式与</text>
+<text x="1770" y="983" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">动画效果更新免状态机、PR 保留原有改</text>
+<text x="1770" y="999" font-size="11.8" fill="#57606a" font-weight="400" text-anchor="middle">动内容或动画性能指标表述；新断言失败</text>
+</g>
+<rect x="379" y="234.25" width="156" height="145" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="457" y="250.25" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">单元测试：内置 skills 包</text>
+<text x="457" y="265.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[loadBuiltinSkills 排序</text>
+<text x="457" y="280.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">名称为 4 个；SKILL.md</text>
+<text x="457" y="295.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">frontmatter name 匹配；</text>
+<text x="457" y="310.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">description 长于 10]</text>
+<text x="457" y="325.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ builtinSkill(&apos;verify&apos;)</text>
+<text x="457" y="340.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">存在；</text>
+<text x="457" y="355.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">builtinSkill(&apos;missing-sk</text>
+<text x="457" y="370.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">ill&apos;) 为 undefined</text>
+<rect x="897" y="301" width="168" height="190" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="981" y="317" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">断言 ui-evidence、</text>
+<text x="981" y="332" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">state-machine 与 AGENTS 模</text>
+<text x="981" y="347" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">板</text>
+<text x="981" y="362" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[description 与 SKILL.md</text>
+<text x="981" y="377" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">、AGENTS 模板命中 GUI</text>
+<text x="981" y="392" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">样式与动画更新免状态机</text>
+<text x="981" y="407" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">、PR 保留原有改动内容、</text>
+<text x="981" y="422" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">改动效果不需要文字描述</text>
+<text x="981" y="437" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">、Before/After 动画性能</text>
+<text x="981" y="452" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">指标等正则]</text>
+<text x="981" y="467" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 任一正则不命中即测试</text>
+<text x="981" y="482" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">exit 1；不放宽断言</text>
+<rect x="1432.5" y="662.25" width="151" height="100" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="1508" y="678.25" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">旧规则文案缺新要求</text>
+<text x="1508" y="693.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[skill 或 AGENTS 模板缺</text>
+<text x="1508" y="708.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">GUI 样式与动画更新免状</text>
+<text x="1508" y="723.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">态机或 PR 内容格式表述]</text>
+<text x="1508" y="738.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 断言失败 exit 1；更新</text>
+<text x="1508" y="753.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">skill 与模板后重跑</text>
+<rect x="1427" y="1032.5" width="162" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="1508" y="1048.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">更新 skill 与 AGENTS 模板</text>
+<text x="1508" y="1063.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[文案包含 GUI 样式与动画</text>
+<text x="1508" y="1078.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">效果更新免状态机与 PR</text>
+<text x="1508" y="1093.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">内容格式、动画性能指标]</text>
+<text x="1508" y="1108.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 重跑单元测试与 e2e 断言</text>
+<rect x="1427" y="250.75" width="162" height="160" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="1508" y="266.75" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">断言 PR 模板小节</text>
+<text x="1508" y="281.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[模板含 ## 改动内容、保</text>
+<text x="1508" y="296.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">留原有改动内容、不要写</text>
+<text x="1508" y="311.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">改动效果的文字描述、##</text>
+<text x="1508" y="326.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">Before / After 与性能指</text>
+<text x="1508" y="341.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">标、动画性能指标、## 验</text>
+<text x="1508" y="356.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">证、## 证据、## 剩余限</text>
+<text x="1508" y="371.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">制]</text>
+<text x="1508" y="386.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 缺失任一正则即测试 exit</text>
+<text x="1508" y="401.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">1</text>
+<rect x="1954" y="290.75" width="162" height="205" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="2035" y="306.75" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">e2e：在全新项目 init</text>
+<text x="2035" y="321.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[dist/bin/pfk init</text>
+<text x="2035" y="336.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">&lt;project&gt; --json：</text>
+<text x="2035" y="351.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">skills.written=4、</text>
+<text x="2035" y="366.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">conflicts=0、</text>
+<text x="2035" y="381.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">agents=written、</text>
+<text x="2035" y="396.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">verifyConfig=written]</text>
+<text x="2035" y="411.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 断言 prTemplate=written</text>
+<text x="2035" y="426.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">、</text>
+<text x="2035" y="441.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">npmScripts.status=update</text>
+<text x="2035" y="456.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">d 且补</text>
+<text x="2035" y="471.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">verify/lint/state-machin</text>
+<text x="2035" y="486.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">e、保留已有 test</text>
+<rect x="2481" y="465.25" width="162" height="160" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="2562" y="481.25" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">e2e：断言生成内容</text>
+<text x="2562" y="496.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[4 个 SKILL.md 与仓库源</text>
+<text x="2562" y="511.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">逐字节相同；生成模板与</text>
+<text x="2562" y="526.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">templates/PULL_REQUEST_</text>
+<text x="2562" y="541.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">TEMPLATE.md 逐字节相同]</text>
+<text x="2562" y="556.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 断言生成 ui-evidence 与</text>
+<text x="2562" y="571.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">state-machine skill、</text>
+<text x="2562" y="586.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">AGENTS 含新规则；</text>
+<text x="2562" y="601.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">verify.config.json 为空</text>
+<text x="2562" y="616.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">配置</text>
+<rect x="2219" y="672.75" width="162" height="100" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="2300" y="688.75" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">生成内容仍是旧版</text>
+<text x="2300" y="703.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[dist/bin/pfk 构建早于</text>
+<text x="2300" y="718.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">skill/模板修改，仍嵌入</text>
+<text x="2300" y="733.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">旧文案]</text>
+<text x="2300" y="748.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ e2e 断言 exit 1；不得放</text>
+<text x="2300" y="763.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">宽断言</text>
+<rect x="1951" y="538" width="168" height="115" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="2035" y="554" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">重建二进制后重跑</text>
+<text x="2035" y="569" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[node</text>
+<text x="2035" y="584" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">scripts/build-binary.mj</text>
+<text x="2035" y="599" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">s 成功嵌入新 skills 与</text>
+<text x="2035" y="614" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">模板]</text>
+<text x="2035" y="629" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 重新 init 全新项目并重跑</text>
+<text x="2035" y="644" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">e2e 断言</text>
+<rect x="3010.5" y="622.75" width="151" height="130" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="3086" y="638.75" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">e2e：重复 init 幂等</text>
+<text x="3086" y="653.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[written=0、unchanged=4</text>
+<text x="3086" y="668.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">、agents=exists、</text>
+<text x="3086" y="683.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">verifyConfig=exists、</text>
+<text x="3086" y="698.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">prTemplate=exists、</text>
+<text x="3086" y="713.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">npmScripts.status=uncha</text>
+<text x="3086" y="728.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">nged]</text>
+<text x="3086" y="743.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 断言幂等</text>
+<rect x="3531.5" y="646.25" width="151" height="190" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="3607" y="662.25" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">e2e：冲突保护与 --force</text>
+<text x="3607" y="677.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[verify/SKILL.md 改</text>
+<text x="3607" y="692.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">local edit 后 skills</text>
+<text x="3607" y="707.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">install exit 1、</text>
+<text x="3607" y="722.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">conflicts=1、本地内容保</text>
+<text x="3607" y="737.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">留；--force exit 0、</text>
+<text x="3607" y="752.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">written=1、frontmatter</text>
+<text x="3607" y="767.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">恢复]</text>
+<text x="3607" y="782.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 断言 list 4 个名称；</text>
+<text x="3607" y="797.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">print ui-evidence 与</text>
+<text x="3607" y="812.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">state-machine-evidence</text>
+<text x="3607" y="827.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">含新规则</text>
+<rect x="4047" y="925.75" width="156" height="160" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="4125" y="941.75" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">verify 配置守卫</text>
+<text x="4125" y="956.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[framework feature 先运</text>
+<text x="4125" y="971.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">行 node</text>
+<text x="4125" y="986.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">scripts/build-binary.mj</text>
+<text x="4125" y="1001.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">s，再运行 node</text>
+<text x="4125" y="1016.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">scripts/e2e.mjs skills]</text>
+<text x="4125" y="1031.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 断言</text>
+<text x="4125" y="1046.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">.task/e2e/skills-proj/.g</text>
+<text x="4125" y="1061.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">ithub/PULL_REQUEST_TEMPL</text>
+<text x="4125" y="1076.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">ATE.md 等 artifacts 存在</text>
+<rect x="4573.5" y="1184.75" width="151" height="130" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="4649" y="1200.75" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">检查全部通过</text>
+<text x="4649" y="1215.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[tests/skills.test.mjs</text>
+<text x="4649" y="1230.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">与 e2e skills exit 0；</text>
+<text x="4649" y="1245.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">build 成功；artifact 存</text>
+<text x="4649" y="1260.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">在]</text>
+<text x="4649" y="1275.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ verify run 产出 pass</text>
+<text x="4649" y="1290.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">manifest；检查进程 exit</text>
+<text x="4649" y="1305.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">0</text>
+<rect x="2743" y="68" width="162" height="70" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="2824" y="84" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">断言失败</text>
+<text x="2824" y="99" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[内置 skills 包或</text>
+<text x="2824" y="114" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">frontmatter 与预期不符]</text>
+<text x="2824" y="129" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 测试 exit 1；不放宽断言</text>
+<rect x="3005" y="131" width="162" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="3086" y="147" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">断言失败</text>
+<text x="3086" y="162" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[ui-evidence、</text>
+<text x="3086" y="177" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">state-machine 或 AGENTS</text>
+<text x="3086" y="192" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">缺新规则]</text>
+<text x="3086" y="207" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 测试 exit 1；不放宽断言</text>
+<rect x="3267" y="235.25" width="162" height="55" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="3348" y="251.25" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">断言失败</text>
+<text x="3348" y="266.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[PR 模板缺小节或内容]</text>
+<text x="3348" y="281.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 测试 exit 1；不放宽断言</text>
+<rect x="3529" y="320.75" width="156" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="3607" y="336.75" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">断言失败</text>
+<text x="3607" y="351.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[prTemplate、skills、</text>
+<text x="3607" y="366.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">AGENTS、verifyConfig 或</text>
+<text x="3607" y="381.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">npmScripts 与预期不符]</text>
+<text x="3607" y="396.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ e2e exit 1；不放宽断言</text>
+<rect x="3788" y="421.5" width="156" height="70" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="3866" y="437.5" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">断言失败</text>
+<text x="3866" y="452.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[生成文件与仓库模板/源不</text>
+<text x="3866" y="467.5" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">一致或缺少新规则断言]</text>
+<text x="3866" y="482.5" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ e2e exit 1；不放宽断言</text>
+<rect x="4047" y="503" width="156" height="70" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="4125" y="519" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">断言失败</text>
+<text x="4125" y="534" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[重复 init 出现写入、冲</text>
+<text x="4125" y="549" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">突或状态变化]</text>
+<text x="4125" y="564" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ e2e exit 1；不放宽断言</text>
+<rect x="4306" y="698.75" width="156" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="4384" y="714.75" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">断言失败</text>
+<text x="4384" y="729.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[冲突退出码、--force 写</text>
+<text x="4384" y="744.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">入数或 list/print 输出</text>
+<text x="4384" y="759.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">不符]</text>
+<text x="4384" y="774.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ e2e exit 1；不放宽断言</text>
+<rect x="4565" y="769.25" width="168" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="4649" y="785.25" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">断言失败</text>
+<text x="4649" y="800.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[build 失败、artifact 缺</text>
+<text x="4649" y="815.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">失或检查非 0]</text>
+<text x="4649" y="830.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ verify 记 fail；不放宽断</text>
+<text x="4649" y="845.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">言</text>
+<rect x="3264" y="854.75" width="168" height="70" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="3348" y="870.75" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">不更新旧规则</text>
+<text x="3348" y="885.75" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[仍保留旧版文案]</text>
+<text x="3348" y="900.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ 断言持续失败；不得进入通</text>
+<text x="3348" y="915.75" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">过态</text>
+<rect x="3264" y="1079.25" width="168" height="85" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>
+<text x="3348" y="1095.25" font-size="11.5" fill="#1f2328" font-weight="650" text-anchor="middle">不重建二进制</text>
+<text x="3348" y="1110.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">[仍使用内置旧 skill/模板</text>
+<text x="3348" y="1125.25" font-size="11.5" fill="#8250df" font-weight="500" text-anchor="middle">的 dist/bin/pfk]</text>
+<text x="3348" y="1140.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">/ e2e 持续失败；不得进入通</text>
+<text x="3348" y="1155.25" font-size="11.5" fill="#0969da" font-weight="500" text-anchor="middle">过态</text>
+</g>
+<circle cx="54" cy="1608" r="6" fill="#ffffff" stroke="#c6cbd1" stroke-width="1.3"/>
+<text x="66" y="1612.5" font-size="12" fill="#57606a" font-weight="500" text-anchor="start">普通</text>
+<circle cx="118.4" cy="1608" r="6" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.3"/>
+<text x="130.4" y="1612.5" font-size="12" fill="#57606a" font-weight="500" text-anchor="start">信息</text>
+<circle cx="182.8" cy="1608" r="6" fill="#dafbe1" stroke="#4ac26b" stroke-width="1.3"/>
+<text x="194.8" y="1612.5" font-size="12" fill="#57606a" font-weight="500" text-anchor="start">成功</text>
+<circle cx="247.2" cy="1608" r="6" fill="#fff8c5" stroke="#d4a72c" stroke-width="1.3"/>
+<text x="259.2" y="1612.5" font-size="12" fill="#57606a" font-weight="500" text-anchor="start">注意</text>
+<circle cx="311.6" cy="1608" r="6" fill="#ffebe9" stroke="#ff8182" stroke-width="1.3"/>
+<text x="323.6" y="1612.5" font-size="12" fill="#57606a" font-weight="500" text-anchor="start">风险</text>
+<text x="48" y="1642" font-size="12" fill="#57606a" font-weight="700" text-anchor="start">说明</text>
+<text x="48" y="1664" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="1664" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">来自 tests/skills.test.mjs、scripts/e2e.mjs（e2eSkills）、templates 与 verify.config.json：断言 ui-evidence、state-machine-evidence、AGENTS 与 PR 模板的新规则与生成行为。</text>
+<text x="48" y="1682" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="1682" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">单元测试断言 PR 模板含 ## 改动内容、保留原有改动内容、不要写改动效果的文字描述、## Before / After 与性能指标、动画性能指标、## 验证、## 证据、## 剩余限制。</text>
+<text x="48" y="1700" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="1700" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">e2e 使用 dist/bin/pfk 在全新项目 init：prTemplate=written；重复 init prTemplate=exists、skills unchanged=4、npmScripts unchanged。</text>
+<text x="48" y="1718" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="1718" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">e2e 断言生成的 .github/PULL_REQUEST_TEMPLATE.md 与 templates/PULL_REQUEST_TEMPLATE.md 逐字节相等，并断言生成 skill 与 AGENTS 含新规则。</text>
+<text x="48" y="1736" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="1736" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">二进制在构建时嵌入 skills 与 templates；改 skill/模板后未重建 dist/bin/pfk 会使 e2e 生成旧内容断言失败，需 node scripts/build-binary.mjs 后重跑。</text>
+<text x="48" y="1754" font-size="11" fill="#6e7781" font-weight="700" text-anchor="start">•</text>
+<text x="64" y="1754" font-size="12" fill="#424a53" font-weight="400" text-anchor="start">verify.config.json 的 framework feature 先执行 node scripts/build-binary.mjs，再执行 node scripts/e2e.mjs skills，并把 .task/e2e/skills-proj/.github/PULL_REQUEST_TEMPLATE.md 声明为 artifact。</text>
+<text x="48" y="1794" font-size="11.5" fill="#6e7781" font-weight="500" text-anchor="start">新功能验收 · ui-evidence-pr-rules · test-e2e-guards</text>
+<text x="5202" y="1794" font-size="11.5" fill="#6e7781" font-weight="500" text-anchor="end" font-family="'DejaVu Sans Mono','Cascadia Mono','Consolas','SFMono-Regular','Menlo','Noto Sans CJK SC',monospace">state-machine-evidence v0.2.2</text>
+</svg>

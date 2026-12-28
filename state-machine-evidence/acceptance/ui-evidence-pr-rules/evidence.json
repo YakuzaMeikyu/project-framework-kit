@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "generator": {
+    "name": "state-machine-evidence",
+    "version": "0.2.2",
+    "png_scale": 2
+  },
+  "acceptance": {
+    "kind": "feature",
+    "id": "ui-evidence-pr-rules",
+    "title": "GUI 样式与动画更新免状态机、动画性能证据与 PR 模板",
+    "ref": "v0.2.2"
+  },
+  "source": {
+    "file": "acceptance.yaml",
+    "bytes": 32592,
+    "sha256": "93de37c1c73be11d88fed05a324a561a5ffa476f7b9237c06e381583b058e9b5"
+  },
+  "machines": [
+    {
+      "id": "ui-evidence-pr-flow",
+      "title": "UI 证据、状态机豁免与 PR 内容判定流程",
+      "initial": "assess",
+      "direction": "LR",
+      "terminal_states": [
+        "done"
+      ],
+      "state_count": 15,
+      "transition_count": 24,
+      "svg": {
+        "file": "ui-evidence-pr-flow.svg",
+        "bytes": 50003,
+        "sha256": "914d6da9f86d6904056a63d97db50478d8902348662d1a2e8065a14b1fa8da16",
+        "width": 2637,
+        "height": 2597
+      },
+      "png": {
+        "file": "ui-evidence-pr-flow.png",
+        "bytes": 1942116,
+        "sha256": "8ce105c6ef12de17fd840ba9618bc2bc2b6cf5f9b6a09fbb37f24b6ee30bc3cd",
+        "width": 5274,
+        "height": 5194
+      },
+      "audience": "AI 提交者 / 验收者",
+      "summary": "依据 .agents/skills/ui-evidence/SKILL.md、.agents/skills/state-machine-evidence/SKILL.md 与 templates/AGENTS.md（v0.2.2）：所有 UI 改动要求真实应用 Before/After 截图；仅动效或动画反馈改动要求 Before/After GIF 与动画性能指标；GUI 样式与动画效果更新不需要状态机证据；PR 保留原有改动内容、不写改动效果文字描述，直接给出 Before/After 与性能指标。"
+    },
+    {
+      "id": "init-pr-template",
+      "title": "pfk init 生成内置 skills、AGENTS、verify 配置与 PR 模板",
+      "initial": "start",
+      "direction": "LR",
+      "terminal_states": [
+        "usage-error",
+        "done",
+        "failed",
+        "error"
+      ],
+      "state_count": 14,
+      "transition_count": 19,
+      "svg": {
+        "file": "init-pr-template.svg",
+        "bytes": 35019,
+        "sha256": "06926e0925665c7a77290e0c9c386f125c1074e66682d9d5d9d29860ae5d57c1",
+        "width": 4726,
+        "height": 1168
+      },
+      "png": {
+        "file": "init-pr-template.png",
+        "bytes": 1404743,
+        "sha256": "c74a449ebbd26455bc736c0ed6ed76391af00e1082eb2f653abb96a16d221834",
+        "width": 9452,
+        "height": 2336
+      },
+      "audience": "AI 提交者 / 验收者",
+      "summary": "依据 src/commands/init.ts（runInit 与 ensureNpmScripts）与 templates/PULL_REQUEST_TEMPLATE.md（v0.2.2）：init 在缺少 .github/PULL_REQUEST_TEMPLATE.md 时创建 .github 并写入模板，已存在保留，传 --no-pr-template 跳过；同时处理内置 skills、AGENTS.md、verify.config.json 与 package.json npm scripts，并按冲突与未知 skill 决定退出码。"
+    },
+    {
+      "id": "test-e2e-guards",
+      "title": "新规则、PR 模板与二进制重建的测试与 e2e 守卫",
+      "initial": "start",
+      "direction": "LR",
+      "terminal_states": [
+        "passed",
+        "failed"
+      ],
+      "state_count": 13,
+      "transition_count": 23,
+      "svg": {
+        "file": "test-e2e-guards.svg",
+        "bytes": 47692,
+        "sha256": "0868f03dabb61cc41a35f31f82c374de161cbbb6100af6b24d318d6a16ae2281",
+        "width": 5250,
+        "height": 1816
+      },
+      "png": {
+        "file": "test-e2e-guards.png",
+        "bytes": 2173068,
+        "sha256": "c18d9af80bc9b6298d929ff59036818e378714f02d5982d3aa9577baf34afaa7",
+        "width": 10500,
+        "height": 3632
+      },
+      "audience": "AI 提交者 / 验收者",
+      "summary": "依据 tests/skills.test.mjs、scripts/e2e.mjs（e2eSkills）、templates、verify.config.json（v0.2.2）：单元测试断言 ui-evidence、state-machine-evidence、AGENTS 与 PR 模板的新规则；e2e 用 dist/bin/pfk 在全新项目 init 并断言 prTemplate=written、生成模板与仓库模板逐字节一致、重复 init 幂等（exists）、冲突保护与 --force；dist/bin/pfk 未重建嵌入旧内容时断言失败，需 node scripts/build-binary.mjs 后重跑。"
+    }
+  ]
+}

@@ -53,7 +53,7 @@ h1{font-size:34px;line-height:1.2;margin:20px 0 12px;letter-spacing:-.02em}
 <div class="topline"><span class="brandmark">project-framework-kit · state-machine</span><span>验收证据静态画廊</span></div>
 <h1>把状态机定义变成验收证据</h1>
 <p class="lede">AI 提交一份状态机定义，工具自动排版并渲染 SVG / PNG，同时生成可追溯的哈希记录。按 Issue 验收、新功能验收、PR 合并前验收归档。</p>
-<section class="group"><div class="group-head"><h2>新功能验收</h2><span>3 条</span></div><div class="grid"><a class="record-card" href="framework/index.html">
+<section class="group"><div class="group-head"><h2>新功能验收</h2><span>4 条</span></div><div class="grid"><a class="record-card" href="framework/index.html">
 <div class="thumb"><img src="framework/verify-run.png" alt="pfk verify run 验证执行与证据落盘 状态机图" loading="lazy"></div>
 <div class="record-body">
 <div class="record-meta"><span class="badge kind-feature">新功能验收</span><span class="mono">framework</span></div>
@@ -73,6 +73,13 @@ h1{font-size:34px;line-height:1.2;margin:20px 0 12px;letter-spacing:-.02em}
 <div class="record-meta"><span class="badge kind-feature">新功能验收</span><span class="mono">ui-evidence-motion-only</span></div>
 <h3>ui-evidence：仅动效/动画反馈类 UI 改动要求 GIF 证据</h3><p>依据 .agents/skills/ui-evidence/SKILL.md 与 templates/AGENTS.md：所有 UI 改动提供真实应用 Before/After 截图；仅动效或动画反馈类改动额外要求本地采集、本地拼装的 Before/After GIF，纯静态 UI 改动只需截图、不需要 GIF；需要 GIF 时逐帧送模型、自动化/headless 替代、回收残留与 README 缺失均不能进入 PR。</p>
 <div class="record-foot">2 张图 · ui-evidence-gif-scope.svg · ui-evidence-gif-scope.png</div>
+</div></a>
+<a class="record-card" href="ui-evidence-pr-rules/index.html">
+<div class="thumb"><img src="ui-evidence-pr-rules/ui-evidence-pr-flow.png" alt="UI 证据、状态机豁免与 PR 内容判定流程 状态机图" loading="lazy"></div>
+<div class="record-body">
+<div class="record-meta"><span class="badge kind-feature">新功能验收</span><span class="mono">ui-evidence-pr-rules</span></div>
+<h3>GUI 样式与动画更新免状态机、动画性能证据与 PR 模板</h3><p>依据 .agents/skills/ui-evidence/SKILL.md、.agents/skills/state-machine-evidence/SKILL.md 与 templates/AGENTS.md（v0.2.2）：所有 UI 改动要求真实应用 Before/After 截图；仅动效或动画反馈改动要求 Before/After GIF 与动画性能指标；GUI 样式与动画效果更新不需要状态机证据；PR 保留原有改动内容、不写改动效果文字描述，直接给出 Before/After 与性能指标。</p>
+<div class="record-foot">3 张图 · ui-evidence-pr-flow.svg · ui-evidence-pr-flow.png</div>
 </div></a></div></section>
 <p class="foot">静态快照，无外部资源、无运行时脚本。验收结论由对应评审者给出，本页只呈现证据。</p>
 </main>

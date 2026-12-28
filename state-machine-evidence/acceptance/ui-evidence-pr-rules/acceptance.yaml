@@ -1,0 +1,550 @@
+schema_version: 1
+acceptance:
+  kind: feature
+  id: ui-evidence-pr-rules
+  title: "GUI 样式与动画更新免状态机、动画性能证据与 PR 模板"
+  ref: "v0.2.2"
+machines:
+  - id: ui-evidence-pr-flow
+    title: "UI 证据、状态机豁免与 PR 内容判定流程"
+    audience: "AI 提交者 / 验收者"
+    summary: "依据 .agents/skills/ui-evidence/SKILL.md、.agents/skills/state-machine-evidence/SKILL.md 与 templates/AGENTS.md（v0.2.2）：所有 UI 改动要求真实应用 Before/After 截图；仅动效或动画反馈改动要求 Before/After GIF 与动画性能指标；GUI 样式与动画效果更新不需要状态机证据；PR 保留原有改动内容、不写改动效果文字描述，直接给出 Before/After 与性能指标。"
+    direction: LR
+    initial: assess
+    states:
+      - id: assess
+        label: "判定改动范围"
+        note: "加载 ui-evidence skill；判断是否影响用户可见界面，以及是否涉及动效或动画反馈"
+        tone: neutral
+      - id: no-ui
+        label: "无 UI 改动"
+        note: "只改后端、脚本或文档且不影响界面；跳过 Before/After 截图与 GIF；PR 仍沿用同一模板保留改动内容、验证与剩余限制"
+        tone: success
+      - id: static-ui
+        label: "纯静态 UI 改动"
+        note: "只改布局、样式、文案、图标、静态图表、静态状态等，不涉及任何动效或动画反馈；只需 Before/After 截图，不采集 GIF"
+        tone: info
+      - id: motion-ui
+        label: "动效/动画反馈类 UI 改动"
+        note: "动画、过渡、加载态/骨架屏动画、悬停/点击/聚焦等交互反馈动效、滚动驱动效果；必须附 Before/After 截图、Before/After GIF 与动画性能指标"
+        tone: info
+      - id: capture
+        label: "真实窗口采集 Before/After"
+        note: "同一场景、视口、主题、操作步骤；真实浏览器/应用窗口与真实输入；标明基线提交与改动提交；动效改动同步采集本地 GIF 帧"
+        tone: info
+      - id: automation-rejected
+        label: "自动化/headless 替代：拒绝"
+        note: "禁止用 Playwright、Puppeteer、Selenium、CDP 或 headless 截图替代真实应用窗口；改用真实窗口与真实输入"
+        tone: danger
+      - id: frames-rejected
+        label: "逐帧截图送模型：拒绝"
+        note: "需要 GIF 时帧只写本地磁盘并在本地拼装，不进入模型上下文；模型最多查看一张本地联系表或 GIF 元数据"
+        tone: danger
+      - id: recycle
+        label: "采集完成，立即回收"
+        note: "结束本次启动的 Chrome/Chromium 与 Xvfb；启动 Chrome 带任务专属 --user-data-dir（任务临时目录）"
+        tone: info
+      - id: residual
+        label: "回收失败/仍有残留"
+        note: "本次启动的 Chrome/Xvfb 进程仍存活；不得拼装、入库或 PR；只结束本任务 profile 与 display 对应进程"
+        tone: danger
+      - id: gif-metrics
+        label: "本地拼装 GIF 与动画性能指标"
+        note: "真实窗口像素到本地帧序列到本地编码 GIF；同一场景与操作步骤下记录 Before/After 可比帧率、帧耗时、动画耗时/完成时间、掉帧或长帧，并注明采集与测量方式"
+        tone: info
+      - id: sm-required
+        label: "功能更新或修复：要求状态机证据"
+        note: "由 subagent 直接读取最终源码、测试与 diff 绘制状态机，运行 pfk state-machine validate 与 render；PR 附 PNG/SVG、evidence.json 的 SHA-256、验收页与画廊路径交人类审阅"
+        tone: warning
+      - id: sm-exempt
+        label: "GUI 样式与动画效果更新：免状态机证据"
+        note: "state-machine-evidence skill 明确功能更新或修复（GUI 样式与动画效果更新除外）才要求状态机证据；Before/After 截图（动效改动另含 GIF 与性能指标）直接入 PR"
+        tone: success
+      - id: pr-content
+        label: "按 PR 模板准备内容"
+        note: "改动内容、Before/After 与性能指标、验证、证据、剩余限制；保留原有改动内容（改了什么、影响范围与关键实现）；改动效果不写文字描述，直接给 Before/After 对比与指标"
+        tone: info
+      - id: pr-rejected
+        label: "PR 证据/内容不合规：拒绝"
+        note: "缺 Before/After 截图、动效改动缺 GIF 或动画性能指标、缺必需的状态机证据、用文字描述改动效果代替对比图片与指标；补齐后再提交"
+        tone: danger
+      - id: done
+        label: "PR 提交给人类审阅"
+        note: "真实应用 Before/After 截图；动效/动画反馈改动另附 Before/After GIF 与动画性能指标；证据、验证与剩余限制齐全"
+        tone: success
+    transitions:
+      - from: assess
+        to: no-ui
+        event: "改动不影响用户可见界面"
+        guard: "只改后端、脚本或文档"
+        action: "跳过 Before/After 截图与 GIF；PR 沿用同一模板保留改动内容、验证与剩余限制"
+      - from: assess
+        to: static-ui
+        event: "纯静态 UI 改动"
+        guard: "影响界面但不涉及任何动效或动画反馈（布局、样式、文案、图标、静态图表、静态状态）"
+        action: "采集 Before/After 真实窗口截图；不额外采集 GIF"
+      - from: assess
+        to: motion-ui
+        event: "动效/动画反馈类 UI 改动"
+        guard: "涉及动画、过渡、加载态/骨架屏动画、悬停/点击/聚焦等交互反馈动效或滚动驱动效果"
+        action: "必须 Before/After 截图、Before/After GIF 与动画性能指标"
+      - from: no-ui
+        to: sm-required
+        event: "属于功能更新或修复"
+        guard: "不是 GUI 样式与动画效果更新；按 state-machine-evidence skill 需要状态机证据"
+        action: "由 subagent 读取最终源码、测试与 diff 绘制状态机并 validate/render"
+      - from: no-ui
+        to: pr-content
+        event: "不涉及功能更新或修复"
+        guard: "仅文档或脚本等改动且不影响界面"
+        action: "删除 PR 模板不适用的小节；保留改动内容、验证与剩余限制"
+      - from: static-ui
+        to: capture
+        event: "采集纯静态 Before/After 截图"
+        guard: "同一场景、视口、主题、操作步骤；标明基线提交与改动提交"
+        action: "用真实浏览器/应用窗口与真实输入操作后截图；帧不送入模型"
+      - from: motion-ui
+        to: capture
+        event: "采集动效 Before/After 截图与本地 GIF 帧"
+        guard: "真实窗口与真实输入；同一场景、视口、主题、操作步骤；标明基线提交与改动提交"
+        action: "Before/After 截图与 GIF 帧仅写本地磁盘；不在模型上下文逐帧读取"
+      - from: capture
+        to: automation-rejected
+        event: "使用自动化/headless 替代"
+        guard: "用 Playwright、Puppeteer、Selenium、CDP 或 headless 截图"
+        action: "拒绝该方式；改用真实浏览器/应用窗口与真实输入"
+      - from: capture
+        to: frames-rejected
+        event: "逐帧截图送入模型"
+        guard: "用面向模型的截图工具逐帧抓帧并送入模型上下文"
+        action: "拒绝；帧只写本地磁盘，模型最多查看一张联系表或 GIF 元数据"
+      - from: automation-rejected
+        to: capture
+        event: "改用真实窗口与真实输入"
+        guard: "放弃 Playwright/Puppeteer/Selenium/CDP 与 headless"
+        action: "按同一场景、视口、主题与操作步骤重新采集"
+      - from: frames-rejected
+        to: capture
+        event: "改用本地采集与本地拼装"
+        guard: "帧只写入本地磁盘，不进入模型上下文"
+        action: "从真实窗口重新采集 Before/After 与 GIF 帧"
+      - from: capture
+        to: recycle
+        event: "采集完成"
+        guard: "已取得真实窗口 Before/After 截图；动效改动含本地 GIF 帧"
+        action: "立即回收本次启动的 Chrome/Chromium 与 Xvfb"
+      - from: recycle
+        to: residual
+        event: "回收失败或发现残留"
+        guard: "本任务 profile 或 display 仍有进程"
+        action: "不得拼装、入库或 PR；只结束本任务传入 profile 与 display 对应进程"
+      - from: residual
+        to: recycle
+        event: "清理残留后重试"
+        guard: "只匹配本任务 Chrome profile 与 Xvfb display"
+        action: "重新回收并确认本任务无残留"
+      - from: recycle
+        to: gif-metrics
+        event: "动效/动画反馈改动且进程已回收"
+        guard: "涉及动效或动画反馈；本次启动的 Chrome/Xvfb 已结束且本任务无残留"
+        action: "本地拼装 Before/After GIF；采集真实窗口动画性能指标并注明测量方式"
+      - from: recycle
+        to: sm-exempt
+        event: "纯静态 UI 完成且属 GUI 样式更新"
+        guard: "不涉及动效或动画反馈；本次启动的 Chrome/Xvfb 已回收"
+        action: "不需要状态机证据；整理 Before/After 截图"
+      - from: gif-metrics
+        to: sm-exempt
+        event: "动效/动画反馈完成且属 GUI 动画效果更新"
+        guard: "涉及动效或动画反馈；GIF 与性能指标来自真实应用窗口并注明测量方式"
+        action: "不需要状态机证据；整理 Before/After 截图、GIF 与动画性能指标"
+      - from: recycle
+        to: sm-required
+        event: "静态 UI 改动同时属功能更新或修复"
+        guard: "不是纯 GUI 样式更新；按 state-machine-evidence skill 需要状态机证据"
+        action: "补状态机证据；subagent 读取最终代码绘制并 render"
+      - from: gif-metrics
+        to: sm-required
+        event: "动效改动同时属功能更新或修复"
+        guard: "不是纯 GUI 动画效果更新；需要状态机证据"
+        action: "状态机证据、Before/After GIF 与动画性能指标都要附入 PR"
+      - from: sm-exempt
+        to: pr-content
+        event: "UI 证据就绪，按 PR 模板填写"
+        guard: "Before/After 截图、动效改动必需的 GIF 与动画性能指标已就绪"
+        action: "保留原有改动内容（改了什么、影响范围与关键实现）；改动效果不写文字描述，直接给 Before/After 对比与性能指标"
+      - from: sm-required
+        to: pr-content
+        event: "状态机证据已渲染并附 PR"
+        guard: "subagent 读取最终源码/测试/diff；pfk state-machine validate 与 render exit 0"
+        action: "PR 附 PNG/SVG、evidence.json 的 SHA-256、验收页与画廊路径交人类审阅"
+      - from: pr-content
+        to: pr-rejected
+        event: "PR 缺少必需证据或写改动效果文字描述"
+        guard: "缺 Before/After 截图；动效改动缺 GIF 或动画性能指标；缺必需的状态机证据（GUI 样式与动画更新除外）；用文字描述代替对比与指标"
+        action: "拒绝提交；补齐证据与指标后重写 PR"
+      - from: pr-rejected
+        to: pr-content
+        event: "补齐证据与指标后重写"
+        guard: "按 .github/PULL_REQUEST_TEMPLATE.md 组织改动内容、Before/After 与性能指标、验证、证据、剩余限制"
+        action: "重新自检 PR 内容与证据链接"
+      - from: pr-content
+        to: done
+        event: "PR 内容与证据完整"
+        guard: "保留原有改动内容；改动效果无文字描述，直接 Before/After 与性能指标；验证、证据与剩余限制齐全"
+        action: "提交 PR 交人类审阅"
+    notes:
+      - "范围来自 .agents/skills/ui-evidence/SKILL.md 与 .agents/skills/state-machine-evidence/SKILL.md（v0.2.2）：所有 UI 改动要求真实应用 Before/After 截图；仅动效或动画反馈改动要求 Before/After GIF 与动画性能指标；GUI 样式与动画效果更新不需要状态机证据。"
+      - "纯静态 UI 指布局、样式、文案、图标、静态图表、静态状态等，不涉及任何动效或动画反馈；不采集 GIF，也没有动画性能指标。"
+      - "动效/动画反馈包括动画、过渡、加载态/骨架屏动画、悬停/点击/聚焦等交互反馈动效、滚动驱动效果。"
+      - "需要 GIF 时必须真实窗口本地采集、本地拼装；禁止逐帧截图送入模型上下文，禁止 Playwright/Puppeteer/Selenium/CDP 或 headless 替代；采集结束立即回收本次启动的 Chrome/Xvfb。"
+      - "动画性能指标来自真实应用窗口，Before/After 可比（帧率、帧耗时、动画耗时/完成时间、掉帧或长帧）并注明采集与测量方式；不得编造。"
+      - "PR 使用 .github/PULL_REQUEST_TEMPLATE.md（由 pfk init 生成）：改动内容、Before/After 与性能指标、验证、证据、剩余限制；保留原有改动内容，改动效果不写文字描述，直接给 Before/After 与性能指标。"
+  - id: init-pr-template
+    title: "pfk init 生成内置 skills、AGENTS、verify 配置与 PR 模板"
+    audience: "AI 提交者 / 验收者"
+    summary: "依据 src/commands/init.ts（runInit 与 ensureNpmScripts）与 templates/PULL_REQUEST_TEMPLATE.md（v0.2.2）：init 在缺少 .github/PULL_REQUEST_TEMPLATE.md 时创建 .github 并写入模板，已存在保留，传 --no-pr-template 跳过；同时处理内置 skills、AGENTS.md、verify.config.json 与 package.json npm scripts，并按冲突与未知 skill 决定退出码。"
+    direction: LR
+    initial: start
+    states:
+      - id: start
+        label: "解析 init 调用"
+        note: "读取目标路径与 --skill、--force、--no-agents、--no-verify-config、--no-pr-template、--json；多于一个目标路径则 exit 2"
+        tone: neutral
+      - id: usage-error
+        label: "用法错误"
+        note: "剩余位置参数大于 1；输出错误；退出 2；不写文件"
+        tone: danger
+      - id: skills
+        label: "安装内置 skills"
+        note: "installBuiltinSkills(target,{names,force}) 写入 .agents/skills/；记录 written、unchanged、conflicts、unknown"
+        tone: info
+      - id: agents
+        label: "处理 AGENTS.md"
+        note: "未传 --no-agents：缺失写入 templates/AGENTS.md（written），已存在保留（exists）；传 --no-agents 跳过（skipped）"
+        tone: info
+      - id: verify-config
+        label: "处理 verify.config.json"
+        note: "未传 --no-verify-config：缺失写入空配置骨架（written），已存在保留（exists）；传 --no-verify-config 跳过（skipped）"
+        tone: info
+      - id: pr-stage
+        label: "判定 PR 模板写入"
+        note: "检查 .github/PULL_REQUEST_TEMPLATE.md 是否存在，并判断 --no-pr-template"
+        tone: info
+      - id: pr-written
+        label: "PR 模板缺失：写入"
+        note: "mkdirSync(.github,{recursive:true}) 后写入 templates/PULL_REQUEST_TEMPLATE.md；prTemplate=written"
+        tone: success
+      - id: pr-exists
+        label: "PR 模板已存在：保留"
+        note: "不覆盖已存在的 .github/PULL_REQUEST_TEMPLATE.md；prTemplate=exists"
+        tone: success
+      - id: pr-skipped
+        label: "传 --no-pr-template：跳过"
+        note: "不检查、不创建 .github 目录与模板；prTemplate=skipped"
+        tone: warning
+      - id: npm-scripts
+        label: "补 package.json npm scripts"
+        note: "package.json 存在时缺省补 verify、lint、state-machine；已有同名脚本不改；不存在 skipped；非法 JSON 对象 invalid"
+        tone: info
+      - id: outcome
+        label: "汇总 init 输出"
+        note: "构造 InitOutcome（含 prTemplate）；--json 打印结构化结果，否则打印各文件状态与下一步"
+        tone: info
+      - id: done
+        label: "init 成功退出 0"
+        note: "skills.conflicts 与 skills.unknown 均为空；输出完成摘要"
+        tone: success
+      - id: failed
+        label: "init 退出 1"
+        note: "存在 skills.conflicts 或 skills.unknown；冲突文件保留原样，--force 可覆盖"
+        tone: danger
+      - id: error
+        label: "异常退出 1"
+        note: "文件系统读写等操作抛错；catch 输出错误；退出 1"
+        tone: danger
+    transitions:
+      - from: start
+        to: usage-error
+        event: "目标路径多于一个"
+        guard: "剩余位置参数数量大于 1"
+        action: "输出错误；退出 2；不写文件"
+      - from: start
+        to: skills
+        event: "参数解析成功"
+        guard: "路径与选项合法"
+        action: "resolve 目标路径并 mkdirSync recursive；按 --skill 或全部内置 skills 安装"
+      - from: skills
+        to: agents
+        event: "未传 --no-agents"
+        guard: "AGENTS.md 缺失则写模板；已存在则保留为 exists"
+        action: "记录 agents=written 或 exists"
+      - from: skills
+        to: verify-config
+        event: "传 --no-agents"
+        guard: "跳过 AGENTS.md"
+        action: "记录 agents=skipped"
+      - from: agents
+        to: verify-config
+        event: "未传 --no-verify-config"
+        guard: "verify.config.json 缺失则写模板；已存在保留为 exists"
+        action: "记录 verifyConfig=written 或 exists"
+      - from: agents
+        to: pr-stage
+        event: "传 --no-verify-config"
+        guard: "跳过 verify.config.json"
+        action: "记录 verifyConfig=skipped；进入 PR 模板判定"
+      - from: verify-config
+        to: pr-stage
+        event: "verify 配置处理完成"
+        guard: "进入 .github/PULL_REQUEST_TEMPLATE.md 判定"
+        action: "判断 --no-pr-template 与模板文件是否存在"
+      - from: pr-stage
+        to: pr-written
+        event: "PR 模板缺失"
+        guard: "未传 --no-pr-template 且 .github/PULL_REQUEST_TEMPLATE.md 不存在"
+        action: "创建 .github 目录并写入 templates/PULL_REQUEST_TEMPLATE.md；prTemplate=written"
+      - from: pr-stage
+        to: pr-exists
+        event: "PR 模板已存在"
+        guard: "文件已存在"
+        action: "保留原有模板不改；prTemplate=exists"
+      - from: pr-stage
+        to: pr-skipped
+        event: "传 --no-pr-template"
+        guard: "显式跳过 PR 模板"
+        action: "不检查、不创建 .github 与模板；prTemplate=skipped"
+      - from: pr-written
+        to: npm-scripts
+        event: "PR 模板已写入"
+        guard: "模板写入成功"
+        action: "继续补齐 package.json scripts"
+      - from: pr-exists
+        to: npm-scripts
+        event: "PR 模板保留"
+        guard: "已有模板未被覆盖"
+        action: "继续补齐 package.json scripts"
+      - from: pr-skipped
+        to: npm-scripts
+        event: "PR 模板已跳过"
+        guard: "未创建或检查模板"
+        action: "继续补齐 package.json scripts"
+      - from: npm-scripts
+        to: outcome
+        event: "npm scripts 处理完成"
+        guard: "记录 updated、unchanged、skipped 或 invalid"
+        action: "构造含 prTemplate 的 InitOutcome 并输出"
+      - from: outcome
+        to: done
+        event: "无冲突且无未知 skill"
+        guard: "skills.conflicts 与 skills.unknown 均为空"
+        action: "输出初始化完成与下一步；退出 0"
+      - from: outcome
+        to: failed
+        event: "存在冲突或未知 skill"
+        guard: "skills.conflicts 或 skills.unknown 非空"
+        action: "输出冲突与未知 skill；退出 1；冲突文件保留"
+      - from: skills
+        to: error
+        event: "skills 写入或读取异常"
+        guard: "installBuiltinSkills 或文件操作抛错"
+        action: "catch 打印错误；退出 1"
+      - from: pr-stage
+        to: error
+        event: "创建 .github 或写入模板异常"
+        guard: "目录创建或 writeFileSync 抛错"
+        action: "catch 打印错误；退出 1"
+      - from: npm-scripts
+        to: error
+        event: "写入 package.json 异常"
+        guard: "writeFileSync 抛错"
+        action: "catch 打印错误；退出 1"
+    notes:
+      - "来自 src/commands/init.ts（runInit 与 ensureNpmScripts）与 templates/PULL_REQUEST_TEMPLATE.md：init 依次处理内置 skills、AGENTS.md、verify.config.json、.github/PULL_REQUEST_TEMPLATE.md 与 package.json npm scripts。"
+      - "PR 模板仅在缺少时写入：mkdirSync(.github,{recursive:true}) 后写 templates/PULL_REQUEST_TEMPLATE.md，prTemplate=written；已存在则保留不改 prTemplate=exists；--no-pr-template 则 prTemplate=skipped。"
+      - "AGENTS.md 与 verify.config.json 同样缺失写入、已存在保留（exists）；--no-agents 与 --no-verify-config 跳过为 skipped。"
+      - "package.json 不存在则 npmScripts.status=skipped；非法 JSON 对象则 invalid；已有同名脚本不改；缺省补 verify、lint、state-machine。"
+      - "退出码：存在 skills.conflicts 或 skills.unknown 时 exit 1；否则 exit 0；目标路径多于一个 exit 2；捕获异常 exit 1。"
+      - "--json 输出结构化 InitOutcome（含 prTemplate 字段）；文本模式打印 PR 模板状态、各文件状态与下一步。"
+  - id: test-e2e-guards
+    title: "新规则、PR 模板与二进制重建的测试与 e2e 守卫"
+    audience: "AI 提交者 / 验收者"
+    summary: "依据 tests/skills.test.mjs、scripts/e2e.mjs（e2eSkills）、templates、verify.config.json（v0.2.2）：单元测试断言 ui-evidence、state-machine-evidence、AGENTS 与 PR 模板的新规则；e2e 用 dist/bin/pfk 在全新项目 init 并断言 prTemplate=written、生成模板与仓库模板逐字节一致、重复 init 幂等（exists）、冲突保护与 --force；dist/bin/pfk 未重建嵌入旧内容时断言失败，需 node scripts/build-binary.mjs 后重跑。"
+    direction: LR
+    initial: start
+    states:
+      - id: start
+        label: "运行测试与 e2e"
+        note: "npm test（tests/skills.test.mjs）与 node scripts/e2e.mjs skills；e2e 使用 dist/bin/pfk"
+        tone: neutral
+      - id: bundle-check
+        label: "单元测试：内置 skills 包"
+        note: "loadBuiltinSkills 名称排序为 4 个（no-comment-lint、state-machine-evidence、ui-evidence、verify）；每个含 SKILL.md 且 frontmatter name 匹配；description 长度大于 10"
+        tone: info
+      - id: rule-check
+        label: "断言 ui-evidence / state-machine / AGENTS 新规则"
+        note: "description 与 SKILL.md、AGENTS 模板命中 GUI 样式与动画效果更新免状态机、PR 保留原有改动内容、改动效果不需要文字描述、Before/After 动画性能指标、PULL_REQUEST_TEMPLATE.md 等正则"
+        tone: info
+      - id: pr-template-check
+        label: "断言 PR 模板小节"
+        note: "模板含 ## 改动内容、保留原有改动内容、不要写改动效果的文字描述、## Before / After 与性能指标、动画性能指标、## 验证、## 证据、## 剩余限制"
+        tone: info
+      - id: e2e-init
+        label: "e2e：dist/bin/pfk 在全新项目 init"
+        note: "skills.written=4、conflicts=0、agents=written、verifyConfig=written、prTemplate=written；npmScripts 补 verify/lint/state-machine 并保留 test"
+        tone: info
+      - id: e2e-generated
+        label: "e2e：断言生成内容"
+        note: "4 个 SKILL.md 与仓库源逐字节相同；.github/PULL_REQUEST_TEMPLATE.md 与 templates/PULL_REQUEST_TEMPLATE.md 逐字节相同；生成 ui-evidence 与 state-machine skill、AGENTS 含新规则；verify.config.json 为空配置"
+        tone: info
+      - id: e2e-idempotent
+        label: "e2e：重复 init 幂等"
+        note: "written=0、unchanged=4、agents=exists、verifyConfig=exists、prTemplate=exists、npmScripts.status=unchanged"
+        tone: info
+      - id: e2e-conflict-force
+        label: "e2e：冲突保护与 --force"
+        note: "verify/SKILL.md 改 local edit 后 skills install：exit 1、conflicts=1、本地内容保留；--force：exit 0、written=1、frontmatter 恢复；list 4 个名称；print 含新规则"
+        tone: warning
+      - id: verify-config
+        label: "verify 配置守卫"
+        note: "framework feature 先运行 node scripts/build-binary.mjs，再运行 node scripts/e2e.mjs skills；artifacts 含 .task/e2e/skills-proj/.github/PULL_REQUEST_TEMPLATE.md"
+        tone: info
+      - id: passed
+        label: "检查通过 exit 0"
+        note: "tests/skills.test.mjs 与 node scripts/e2e.mjs skills 均通过；e2e 打印通过摘要"
+        tone: success
+      - id: failed
+        label: "检查失败 exit 1"
+        note: "任一断言、退出码或生成内容不满足；修复实现或重建二进制后重跑，不放宽断言"
+        tone: danger
+      - id: stale-binary
+        label: "二进制内置旧 skill/模板：断言失败"
+        note: "dist/bin/pfk 构建早于 skill/模板修改，生成到项目的内容仍是旧文案；e2e 断言失败"
+        tone: danger
+      - id: legacy-rules
+        label: "旧版规则文案缺新要求：断言失败"
+        note: "旧 skill 或 AGENTS 模板缺 GUI 样式与动画效果更新免状态机、PR 保留原有改动内容或动画性能指标表述；新断言失败"
+        tone: danger
+    transitions:
+      - from: start
+        to: bundle-check
+        event: "单元测试：内置 skills 包"
+        guard: "loadBuiltinSkills 排序名称为 4 个；SKILL.md frontmatter name 匹配；description 长于 10"
+        action: "builtinSkill('verify') 存在；builtinSkill('missing-skill') 为 undefined"
+      - from: bundle-check
+        to: rule-check
+        event: "断言 ui-evidence、state-machine 与 AGENTS 模板"
+        guard: "description 与 SKILL.md、AGENTS 模板命中 GUI 样式与动画更新免状态机、PR 保留原有改动内容、改动效果不需要文字描述、Before/After 动画性能指标等正则"
+        action: "任一正则不命中即测试 exit 1；不放宽断言"
+      - from: rule-check
+        to: legacy-rules
+        event: "旧规则文案缺新要求"
+        guard: "skill 或 AGENTS 模板缺 GUI 样式与动画更新免状态机或 PR 内容格式表述"
+        action: "断言失败 exit 1；更新 skill 与模板后重跑"
+      - from: legacy-rules
+        to: rule-check
+        event: "更新 skill 与 AGENTS 模板"
+        guard: "文案包含 GUI 样式与动画效果更新免状态机与 PR 内容格式、动画性能指标"
+        action: "重跑单元测试与 e2e 断言"
+      - from: rule-check
+        to: pr-template-check
+        event: "断言 PR 模板小节"
+        guard: "模板含 ## 改动内容、保留原有改动内容、不要写改动效果的文字描述、## Before / After 与性能指标、动画性能指标、## 验证、## 证据、## 剩余限制"
+        action: "缺失任一正则即测试 exit 1"
+      - from: pr-template-check
+        to: e2e-init
+        event: "e2e：在全新项目 init"
+        guard: "dist/bin/pfk init <project> --json：skills.written=4、conflicts=0、agents=written、verifyConfig=written"
+        action: "断言 prTemplate=written、npmScripts.status=updated 且补 verify/lint/state-machine、保留已有 test"
+      - from: e2e-init
+        to: e2e-generated
+        event: "e2e：断言生成内容"
+        guard: "4 个 SKILL.md 与仓库源逐字节相同；生成模板与 templates/PULL_REQUEST_TEMPLATE.md 逐字节相同"
+        action: "断言生成 ui-evidence 与 state-machine skill、AGENTS 含新规则；verify.config.json 为空配置"
+      - from: e2e-generated
+        to: stale-binary
+        event: "生成内容仍是旧版"
+        guard: "dist/bin/pfk 构建早于 skill/模板修改，仍嵌入旧文案"
+        action: "e2e 断言 exit 1；不得放宽断言"
+      - from: stale-binary
+        to: e2e-init
+        event: "重建二进制后重跑"
+        guard: "node scripts/build-binary.mjs 成功嵌入新 skills 与模板"
+        action: "重新 init 全新项目并重跑 e2e 断言"
+      - from: e2e-generated
+        to: e2e-idempotent
+        event: "e2e：重复 init 幂等"
+        guard: "written=0、unchanged=4、agents=exists、verifyConfig=exists、prTemplate=exists、npmScripts.status=unchanged"
+        action: "断言幂等"
+      - from: e2e-idempotent
+        to: e2e-conflict-force
+        event: "e2e：冲突保护与 --force"
+        guard: "verify/SKILL.md 改 local edit 后 skills install exit 1、conflicts=1、本地内容保留；--force exit 0、written=1、frontmatter 恢复"
+        action: "断言 list 4 个名称；print ui-evidence 与 state-machine-evidence 含新规则"
+      - from: e2e-conflict-force
+        to: verify-config
+        event: "verify 配置守卫"
+        guard: "framework feature 先运行 node scripts/build-binary.mjs，再运行 node scripts/e2e.mjs skills"
+        action: "断言 .task/e2e/skills-proj/.github/PULL_REQUEST_TEMPLATE.md 等 artifacts 存在"
+      - from: verify-config
+        to: passed
+        event: "检查全部通过"
+        guard: "tests/skills.test.mjs 与 e2e skills exit 0；build 成功；artifact 存在"
+        action: "verify run 产出 pass manifest；检查进程 exit 0"
+      - from: bundle-check
+        to: failed
+        event: "断言失败"
+        guard: "内置 skills 包或 frontmatter 与预期不符"
+        action: "测试 exit 1；不放宽断言"
+      - from: rule-check
+        to: failed
+        event: "断言失败"
+        guard: "ui-evidence、state-machine 或 AGENTS 缺新规则"
+        action: "测试 exit 1；不放宽断言"
+      - from: pr-template-check
+        to: failed
+        event: "断言失败"
+        guard: "PR 模板缺小节或内容"
+        action: "测试 exit 1；不放宽断言"
+      - from: e2e-init
+        to: failed
+        event: "断言失败"
+        guard: "prTemplate、skills、AGENTS、verifyConfig 或 npmScripts 与预期不符"
+        action: "e2e exit 1；不放宽断言"
+      - from: e2e-generated
+        to: failed
+        event: "断言失败"
+        guard: "生成文件与仓库模板/源不一致或缺少新规则断言"
+        action: "e2e exit 1；不放宽断言"
+      - from: e2e-idempotent
+        to: failed
+        event: "断言失败"
+        guard: "重复 init 出现写入、冲突或状态变化"
+        action: "e2e exit 1；不放宽断言"
+      - from: e2e-conflict-force
+        to: failed
+        event: "断言失败"
+        guard: "冲突退出码、--force 写入数或 list/print 输出不符"
+        action: "e2e exit 1；不放宽断言"
+      - from: verify-config
+        to: failed
+        event: "断言失败"
+        guard: "build 失败、artifact 缺失或检查非 0"
+        action: "verify 记 fail；不放宽断言"
+      - from: legacy-rules
+        to: failed
+        event: "不更新旧规则"
+        guard: "仍保留旧版文案"
+        action: "断言持续失败；不得进入通过态"
+      - from: stale-binary
+        to: failed
+        event: "不重建二进制"
+        guard: "仍使用内置旧 skill/模板的 dist/bin/pfk"
+        action: "e2e 持续失败；不得进入通过态"
+    notes:
+      - "来自 tests/skills.test.mjs、scripts/e2e.mjs（e2eSkills）、templates 与 verify.config.json：断言 ui-evidence、state-machine-evidence、AGENTS 与 PR 模板的新规则与生成行为。"
+      - "单元测试断言 PR 模板含 ## 改动内容、保留原有改动内容、不要写改动效果的文字描述、## Before / After 与性能指标、动画性能指标、## 验证、## 证据、## 剩余限制。"
+      - "e2e 使用 dist/bin/pfk 在全新项目 init：prTemplate=written；重复 init prTemplate=exists、skills unchanged=4、npmScripts unchanged。"
+      - "e2e 断言生成的 .github/PULL_REQUEST_TEMPLATE.md 与 templates/PULL_REQUEST_TEMPLATE.md 逐字节相等，并断言生成 skill 与 AGENTS 含新规则。"
+      - "二进制在构建时嵌入 skills 与 templates；改 skill/模板后未重建 dist/bin/pfk 会使 e2e 生成旧内容断言失败，需 node scripts/build-binary.mjs 后重跑。"
+      - "verify.config.json 的 framework feature 先执行 node scripts/build-binary.mjs，再执行 node scripts/e2e.mjs skills，并把 .task/e2e/skills-proj/.github/PULL_REQUEST_TEMPLATE.md 声明为 artifact。"
