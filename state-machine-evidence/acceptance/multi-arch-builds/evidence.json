@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "generator": {
+    "name": "state-machine-evidence",
+    "version": "0.3.0",
+    "png_scale": 2
+  },
+  "acceptance": {
+    "kind": "feature",
+    "id": "multi-arch-builds",
+    "title": "多架构二进制构建与发布（Linux/macOS/Windows x64 与 arm64）"
+  },
+  "source": {
+    "file": "acceptance.yaml",
+    "bytes": 14158,
+    "sha256": "b483e3e37dbf81c1bc85ee3416f568e249c2fdf30171fd82c3fdae51ddb083ff"
+  },
+  "machines": [
+    {
+      "id": "target-matrix-guard",
+      "title": "目标清单、命名与构建入口守卫",
+      "initial": "targets-defined",
+      "direction": "LR",
+      "terminal_states": [
+        "guard-pass",
+        "unsupported-target",
+        "cross-platform-reject",
+        "native-build"
+      ],
+      "state_count": 8,
+      "transition_count": 8,
+      "svg": {
+        "file": "target-matrix-guard.svg",
+        "bytes": 19848,
+        "sha256": "a3071c53bd844f8df056093e1f9c61f8b02b53607db88f12e3e7022679876b7a",
+        "width": 1588,
+        "height": 1243
+      },
+      "png": {
+        "file": "target-matrix-guard.png",
+        "bytes": 580929,
+        "sha256": "8172e61159fd6c660c3e23dea6a16eb743d9e290fe63c1324cf5a81c9ab940e2",
+        "width": 3176,
+        "height": 2486
+      },
+      "audience": "AI 提交者 / 验收者",
+      "summary": "scripts/binary-targets.mjs 单点定义 6 个目标与原生 runner；build-binary.mjs 拒绝不支持目标与非本机构建；tests/binary-targets.test.mjs 守卫目标、runner、命名、工作流矩阵与 README。"
+    },
+    {
+      "id": "ci-binaries-matrix",
+      "title": "CI 二进制矩阵：构建、冒烟与 artifact 上传",
+      "initial": "ci-trigger",
+      "direction": "LR",
+      "terminal_states": [
+        "guard-fail",
+        "binaries-incomplete",
+        "upload-artifact"
+      ],
+      "state_count": 10,
+      "transition_count": 10,
+      "svg": {
+        "file": "ci-binaries-matrix.svg",
+        "bytes": 22814,
+        "sha256": "243a36c27763e49eb514b8cc078e97be4c1ae877f3dff778276f2f7e01b32399",
+        "width": 3649,
+        "height": 990
+      },
+      "png": {
+        "file": "ci-binaries-matrix.png",
+        "bytes": 689169,
+        "sha256": "9b461176f54533cf22951ff52e4f1030c55c6225625a71f460e54f301c2cec23",
+        "width": 7298,
+        "height": 1980
+      },
+      "audience": "AI 提交者 / 验收者",
+      "summary": "check 通过后 binaries 在 6 个原生 runner 并行构建；每个目标冒烟通过后上传 pfk-<target> artifact；任一矩阵失败使 binaries 失败；矩阵/文档守卫失败会在 check 阶段终止。"
+    },
+    {
+      "id": "release-assets",
+      "title": "v* tag 发布资产校验与 gh release",
+      "initial": "tag-push",
+      "direction": "LR",
+      "terminal_states": [
+        "release-skip",
+        "upstream-failed",
+        "missing-assets",
+        "unexpected-assets",
+        "both-mismatch",
+        "publish-release"
+      ],
+      "state_count": 10,
+      "transition_count": 9,
+      "svg": {
+        "file": "release-assets.svg",
+        "bytes": 22756,
+        "sha256": "8936230e0c4980044d1df12c5c2a0c92a1b2186deb14eafa8f1640d91f9a3188",
+        "width": 2612,
+        "height": 1237
+      },
+      "png": {
+        "file": "release-assets.png",
+        "bytes": 690925,
+        "sha256": "39c40cbdfbf13fa2346dca8db547658fc92102149625000acd4680f9c3ca62ef",
+        "width": 5224,
+        "height": 2474
+      },
+      "audience": "AI 提交者 / 验收者",
+      "summary": "release 仅在 v* tag 运行且依赖 binaries 成功；下载 pfk-* artifact 到 dist/release，用 check-release-assets.mjs 要求 6 个资产齐全且无意外，通过后才 gh release create。"
+    }
+  ]
+}
