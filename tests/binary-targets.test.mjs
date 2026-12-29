@@ -1,0 +1,87 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import YAML from 'yaml';
+import { binaryFileName, binaryTargets } from '../scripts/binary-targets.mjs';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const workflow = YAML.parse(readFileSync(join(root, '.github', 'workflows', 'ci.yml'), 'utf8'));
+const readme = readFileSync(join(root, 'README.md'), 'utf8');
+
+test('binary targets cover Linux, macOS and Windows on x64 and arm64', () => {
+  assert.deepEqual(binaryTargets.map((entry) => entry.target), ['linux-x64', 'linux-arm64', 'darwin-x64', 'darwin-arm64', 'win-x64', 'win-arm64']);
+  assert.equal(new Set(binaryTargets.map((entry) => entry.os)).size, binaryTargets.length);
+  const runnerPrefix = { linux: 'ubuntu-', darwin: 'macos-', win: 'windows-' };
+  for (const entry of binaryTargets) {
+    assert.ok(entry.os.startsWith(runnerPrefix[entry.target.split('-')[0]]), entry.target + ' 需要对应平台运行器: ' + entry.os);
+    if (entry.target.endsWith('-arm64')) {
+      assert.equal(/intel|x64|amd64/.test(entry.os), false, entry.target + ' 需要 arm64 运行器: ' + entry.os);
+    }
+  }
+  assert.equal(binaryFileName('linux-x64'), 'pfk-linux-x64');
+  assert.equal(binaryFileName('linux-arm64'), 'pfk-linux-arm64');
+  assert.equal(binaryFileName('darwin-x64'), 'pfk-darwin-x64');
+  assert.equal(binaryFileName('darwin-arm64'), 'pfk-darwin-arm64');
+  assert.equal(binaryFileName('win-x64'), 'pfk-win-x64.exe');
+  assert.equal(binaryFileName('win-arm64'), 'pfk-win-arm64.exe');
+});
+
+test('CI builds, smoke tests and uploads every target binary on its own runner', () => {
+  const binaries = workflow.jobs.binaries;
+  assert.equal(binaries['runs-on'], '${{ matrix.os }}');
+  assert.deepEqual(binaries.strategy.matrix.include, binaryTargets);
+  const runs = binaries.steps.map((step) => step.run ?? '').join('\n');
+  assert.match(runs, /node scripts\/build-binary\.mjs --target \$\{\{ matrix\.target \}\}/);
+  assert.match(runs, /node scripts\/smoke-binary\.mjs --target \$\{\{ matrix\.target \}\}/);
+  const upload = binaries.steps.find((step) => String(step.uses ?? '').startsWith('actions/upload-artifact@'));
+  assert.equal(upload.with.name, 'pfk-${{ matrix.target }}');
+  assert.equal(upload.with.path, 'dist/bin/pfk-${{ matrix.target }}*');
+});
+
+test('release verifies and publishes every target binary on v* tags', () => {
+  const release = workflow.jobs.release;
+  assert.equal(release.if, "startsWith(github.ref, 'refs/tags/v')");
+  assert.equal(release.needs, 'binaries');
+  const downloadIndex = release.steps.findIndex((step) => String(step.uses ?? '').startsWith('actions/download-artifact@'));
+  assert.ok(downloadIndex >= 0, 'release 需要下载 binaries 产出的 artifact');
+  assert.equal(release.steps[downloadIndex].with.pattern, 'pfk-*');
+  assert.equal(release.steps[downloadIndex].with.path, 'dist/release');
+  assert.equal(release.steps[downloadIndex].with['merge-multiple'], true);
+  const runs = release.steps.map((step) => step.run ?? '');
+  const checkIndex = runs.findIndex((run) => run.includes('node scripts/check-release-assets.mjs dist/release'));
+  const publishIndex = runs.findIndex((run) => run.includes('gh release create'));
+  assert.ok(checkIndex >= 0, 'release 需要校验资产齐全');
+  assert.ok(publishIndex > checkIndex, 'release 需要先校验再发布');
+  assert.match(runs[publishIndex], /dist\/release\/pfk-\*/);
+  for (const entry of binaryTargets) {
+    assert.ok(readme.includes('`' + binaryFileName(entry.target) + '`'), 'README 缺少平台二进制说明: ' + binaryFileName(entry.target));
+  }
+});
+
+test('release asset guard requires exactly the supported target binaries', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'pfk-release-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const script = join(root, 'scripts', 'check-release-assets.mjs');
+  const run = () => spawnSync(process.execPath, [script, dir], { cwd: root, encoding: 'utf8' });
+  let result = run();
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /缺少发布资产/);
+  for (const entry of binaryTargets) writeFileSync(join(dir, binaryFileName(entry.target)), '');
+  result = run();
+  assert.equal(result.status, 0);
+  assert.match(result.stdout, /发布资产完整/);
+  writeFileSync(join(dir, 'pfk-freebsd-x64'), '');
+  result = run();
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /意外的发布资产/);
+});
+
+test('smoke test script rejects targets outside the supported matrix', () => {
+  const result = spawnSync(process.execPath, [join(root, 'scripts', 'smoke-binary.mjs'), '--target', 'freebsd-x64'], { cwd: root, encoding: 'utf8' });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /不支持的目标/);
+});

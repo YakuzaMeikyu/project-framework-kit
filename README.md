@@ -48,7 +48,7 @@ project-framework-kit/
 ├── state-machine-evidence/         本仓库自己的状态机验收证据
 └── .github/
     ├── PULL_REQUEST_TEMPLATE.md    PR 内容模板（改动内容、Before/After 与性能指标、验证、证据、剩余限制）
-    ├── workflows/ci.yml            check + linux-x64 / win-x64 二进制构建 + tag 发布 Release
+    ├── workflows/ci.yml            check + Linux/macOS/Windows x64/arm64 二进制构建 + tag 发布 Release
     └── workflows/publish.yml       tag 校验、测试并发布 npm 包
 ```
 
@@ -73,10 +73,12 @@ npm 包 `@yakuzaryo/project-framework-kit` 包含 `dist/cli.js`、内置 skills�
 
 | 平台 | 文件 | 来源 |
 |---|---|---|
-| Linux x64 | `pfk-linux-x64` | GitHub Release 自动构建 |
-| Windows x64 | `pfk-win-x64.exe` | GitHub Release 自动构建 |
-| macOS Apple Silicon | `pfk-darwin-arm64` | 在 Mac 上 `npm run build:binary` 本机构建 |
-| macOS Intel | `pfk-darwin-x64` | 在 Mac 上 `npm run build:binary` 本机构建 |
+| Linux x64 | `pfk-linux-x64` | GitHub Release 自动构建（ubuntu-latest） |
+| Linux arm64 | `pfk-linux-arm64` | GitHub Release 自动构建（ubuntu-24.04-arm） |
+| macOS Apple Silicon | `pfk-darwin-arm64` | GitHub Release 自动构建（macos-15） |
+| macOS Intel | `pfk-darwin-x64` | GitHub Release 自动构建（macos-15-intel） |
+| Windows x64 | `pfk-win-x64.exe` | GitHub Release 自动构建（windows-latest） |
+| Windows arm64 | `pfk-win-arm64.exe` | GitHub Release 自动构建（windows-11-arm） |
 
 ```bash
 chmod +x pfk-linux-x64
@@ -84,7 +86,7 @@ mv pfk-linux-x64 ~/.local/bin/pfk
 pfk --version
 ```
 
-> 当前 Release 自动构建 linux-x64 与 win-x64 二进制；macOS 可在 Mac 上克隆后执行 `npm ci && npm run build:binary` 本机构建。
+> Release 在原生 Linux、macOS、Windows 的 x64 与 arm64 GitHub Actions 运行器上自动构建全部 6 个目标的二进制，目标清单与运行器映射由 `scripts/binary-targets.mjs` 单点定义；Node SEA 只能在与目标平台一致的原生环境构建。
 
 ### 从源码构建
 
@@ -408,7 +410,7 @@ npm run build:binary  # Node SEA 独立二进制
 npm run verify -- run --feature framework
 ```
 
-- 单元/集成测试覆盖：npm 包清单与发布工作流、打包文件清单与内置 bundle 的 init/状态机渲染、5 类注释扫描与 git ignore、内置 skills 校验/安装/冲突保护（含 `ui-evidence`、`state-machine-evidence` 与模板的 UI 证据/PR 内容规则：静态改动只需截图，仅动效/动画反馈改动要求 GIF 与动画性能指标，GUI 样式与动画效果更新不需要状态机证据，证据图片/GIF/HTML 不入 git、改为贴 PR 附件、README 记录链接与 SHA-256）、`templates/PULL_REQUEST_TEMPLATE.md` 与仓库 `.github/PULL_REQUEST_TEMPLATE.md` 逐字节一致、`pfk init` 补全 `.gitignore` 证据忽略规则（written/updated/unchanged/skipped）、状态机 schema/图结构/渲染/画廊/只读预览、verify 的 doctor/pass/fail/inconclusive/缺 artifact/超时/脱敏/配置校验、evidence 的步骤/尺寸/裁剪解析、PNG 编解码与裁剪/缩放/灰度缩略图、帧差与动画性能指标计算、GIF 帧选取/裁剪/编码、工具查找与 display/端口分配、会话进程回收。
+- 单元/集成测试覆盖：npm 包清单与发布工作流、多架构二进制目标清单与 CI 构建/发布矩阵及发布资产完整性守卫、打包文件清单与内置 bundle 的 init/状态机渲染、5 类注释扫描与 git ignore、内置 skills 校验/安装/冲突保护（含 `ui-evidence`、`state-machine-evidence` 与模板的 UI 证据/PR 内容规则：静态改动只需截图，仅动效/动画反馈改动要求 GIF 与动画性能指标，GUI 样式与动画效果更新不需要状态机证据，证据图片/GIF/HTML 不入 git、改为贴 PR 附件、README 记录链接与 SHA-256）、`templates/PULL_REQUEST_TEMPLATE.md` 与仓库 `.github/PULL_REQUEST_TEMPLATE.md` 逐字节一致、`pfk init` 补全 `.gitignore` 证据忽略规则（written/updated/unchanged/skipped）、状态机 schema/图结构/渲染/画廊/只读预览、verify 的 doctor/pass/fail/inconclusive/缺 artifact/超时/脱敏/配置校验、evidence 的步骤/尺寸/裁剪解析、PNG 编解码与裁剪/缩放/灰度缩略图、帧差与动画性能指标计算、GIF 帧选取/裁剪/编码、工具查找与 display/端口分配、会话进程回收。
 - 独立二进制用户流程由 `verify.config.json` 的 `framework` feature 驱动：`scripts/e2e.mjs` 分别在子进程驱动 `dist/bin/pfk` 的 `init`/`skills`、`lint`、`state-machine`（validate/render/重新渲染一致性/坏定义/越界/`view`）、`verify`（独立 git 仓库里的 pass/fail/inconclusive）与 `evidence`（真实 Xvfb + 非 headless Chrome + xdotool：doctor、start、shot/裁剪、act 真实输入、record 录制与指标、gif 本地编码、stop 回收无残留）。
 - evidence 的 e2e 需要本机具备 Xvfb、xdotool 与 Chrome/Chromium；本地可用 `PFK_XVFB`/`PFK_CHROME`/`PFK_XDOTOOL` 指定，CI 的 `check` job 安装 `xvfb` 与 `xdotool`。
 - 完成门槛：提交后运行 `npm run verify -- run --feature framework`，取得 `.task/evidence/<run-id>/manifest.json` 的 `verdict=pass`（`git_sha` 为当前提交、工作区干净）；`manifest.artifacts` 登记构建出的 `dist/bin/pfk`、e2e 渲染与证据采集产物、生成到目标项目的 skill 与摘要文件。
@@ -418,8 +420,8 @@ npm run verify -- run --feature framework
 `.github/workflows/ci.yml`：
 
 - `check`（ubuntu）：`npm ci` → `lint` → `typecheck` → `test` → `build:binary` → 安装 `xvfb`/`xdotool` → `npm run verify -- run --feature framework`；上传验证证据与状态机证据 artifact。
-- `binaries`（ubuntu-latest → linux-x64、windows-latest → win-x64）：分别在各自平台构建 `pfk-<target>`，执行 `--version` 与 `skills list` 冒烟测试并上传 artifact。当前 CI 矩阵包含 linux-x64 与 win-x64；macOS 可在本机运行 `npm run build:binary` 构建。
-- `release`（仅 `v*` tag）：汇总矩阵构建出的二进制（linux-x64、win-x64），`gh release create` 发布 GitHub Release（如 `v0.3.0`）。
+- `binaries`（矩阵：ubuntu-latest → linux-x64、ubuntu-24.04-arm → linux-arm64、macos-15-intel → darwin-x64、macos-15 → darwin-arm64、windows-latest → win-x64、windows-11-arm → win-arm64）：分别在目标平台的原生运行器构建 `pfk-<target>`，用 `node scripts/smoke-binary.mjs --target <target>` 执行 `--version` 与 `skills list` 冒烟测试并上传 artifact。目标清单与运行器映射由 `scripts/binary-targets.mjs` 单点定义，`tests/binary-targets.test.mjs` 守卫矩阵与文档一致。
+- `release`（仅 `v*` tag）：汇总矩阵构建出的 6 个二进制，先运行 `node scripts/check-release-assets.mjs dist/release` 校验资产与目标清单完全一致，再 `gh release create` 发布 GitHub Release（如 `v0.3.0`）。
 
 `.github/workflows/publish.yml`（仅 `v*` tag）：
 
@@ -431,6 +433,7 @@ npm run verify -- run --feature framework
 ## 边界与限制
 
 - `pfk` 是 Node SEA 单文件可执行程序，体积约 160 MB（含 Node 运行时、TypeScript 编译器、字体与 wasm）；这是为「零运行时依赖的单文件二进制」付出的代价。
+- 独立二进制由 Node SEA 构建，只能在目标平台一致的原生环境构建，当前覆盖 Linux、macOS、Windows 的 x64 与 arm64（`scripts/binary-targets.mjs`）；其他 CPU 架构或操作系统可使用 npm 包，或在目标平台自行执行 `npm ci && npm run build:binary`。
 - `pfk verify` 要求工作目录是 git 仓库顶层；manifest 用 git SHA 绑定代码，工作区不干净时只能得到 `inconclusive`。
 - 状态机 PNG 使用内嵌的 Noto Sans CJK SC 子集（Latin、常用标点、全角符号与 U+4E00–U+9FFF 汉字）与 DejaVu Sans Mono；超出子集范围的字符（如日文假名、CJK 扩展 A 区、emoji）不会渲染；需要时替换 `assets/fonts/` 后重建二进制。
 - 检查命令通过系统 shell 执行，跨平台脚本需自行兼容（CI 的 `check` 只在 ubuntu 运行 `verify`）。

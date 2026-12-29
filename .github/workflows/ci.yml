@@ -42,8 +42,16 @@ jobs:
         include:
           - os: ubuntu-latest
             target: linux-x64
+          - os: ubuntu-24.04-arm
+            target: linux-arm64
+          - os: macos-15-intel
+            target: darwin-x64
+          - os: macos-15
+            target: darwin-arm64
           - os: windows-latest
             target: win-x64
+          - os: windows-11-arm
+            target: win-arm64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -53,12 +61,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: node scripts/build-binary.mjs --target ${{ matrix.target }}
       - name: smoke test
-        shell: bash
-        run: |
-          BIN="dist/bin/pfk-${{ matrix.target }}"
-          if [ "${{ matrix.target }}" = "win-x64" ]; then BIN="${BIN}.exe"; fi
-          "$BIN" --version
-          "$BIN" skills list
+        run: node scripts/smoke-binary.mjs --target ${{ matrix.target }}
       - uses: actions/upload-artifact@v4
         with:
           name: pfk-${{ matrix.target }}
@@ -68,10 +71,14 @@ jobs:
     needs: binaries
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
+          pattern: pfk-*
           path: dist/release
           merge-multiple: true
+      - name: verify release assets
+        run: node scripts/check-release-assets.mjs dist/release
       - name: publish release
         env:
           GH_TOKEN: ${{ github.token }}
