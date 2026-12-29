@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 import { getAsset, isSea } from 'node:sea';
 import { parse as parseYaml } from 'yaml';
 
@@ -99,5 +100,5 @@ export function loadFontBuffers(): Uint8Array[] {
 
 export function loadResvgWasm(): Uint8Array {
   if (isSea()) return new Uint8Array(getAsset('resvg.wasm'));
-  return readFileSync(join(sourceRoot(), 'node_modules', '@resvg', 'resvg-wasm', 'index_bg.wasm'));
+  return readFileSync(createRequire(import.meta.url).resolve('@resvg/resvg-wasm/index_bg.wasm'));
 }

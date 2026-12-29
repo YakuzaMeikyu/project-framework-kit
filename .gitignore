@@ -12,3 +12,4 @@ docs/evidence/**/*.jpg
 docs/evidence/**/*.jpeg
 docs/evidence/**/*.webp
 docs/evidence/**/*.gif
+*.tgz
