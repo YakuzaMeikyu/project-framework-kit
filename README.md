@@ -365,7 +365,7 @@ pfk state-machine view --port 4389
 - 定义：`state-machine-evidence/acceptance/evidence-capture/acceptance.yaml`（22338 bytes，SHA-256 `8a21edb2c6e883581af67726e6782618c692a22b58de35e0f27c4651047ecd61`）
 - 证据记录：`state-machine-evidence/acceptance/evidence-capture/evidence.json`（4013 bytes，SHA-256 `8ea458b0297b255b5cec954919c7d72a042bf077dd5b9eb6df3b3fb84868b303`）
 - 说明与附件链接：`state-machine-evidence/acceptance/evidence-capture/README.md`
-- PR 附件（PNG/SVG，GitHub 托管，不提交进 git）：待 PR 创建后补充
+- PR 附件（PNG/SVG，GitHub 托管，不提交进 git）：[PR #8 证据评论](https://github.com/YakuzaMeikyu/project-framework-kit/pull/8#issuecomment-8172197660)
 - 3 张状态机图（PNG/SVG 贴 PR 附件，不提交进 git）：
   - `evidence-session-flow`（16 状态 / 21 迁移，PNG 10408×2726，SHA-256 `770c65adf4a625bd1c5dd3b4323fbd9033f374fa33762fb0ca157044e50b5eef`；SVG SHA-256 `ef754ce6dd23b6a9b1897409e0fa7cc607ce6e2848b46a563810414678c3e463`）：`pfk evidence` 会话生命周期 doctor → start（display/profile、拒绝活动会话、清理过期会话、启动失败回收、写 session.json）→ shot/act（真实输入与截图/裁剪）→ record（at 调度、连续采样、frames.json/metrics.json、无帧/动作失败）→ metrics/gif（选段/裁剪/无帧错误）→ stop（回收成功/残留 exit 1）。
   - `evidence-cli-contract`（12 状态 / 14 迁移，PNG 3176×4110，SHA-256 `0b0a47f72cf457134b57bd17d3af25bbe46a25703aa33ae311f93ce57cc36a4c`；SVG SHA-256 `9e0ec6b36b6b0b5437c2c728aa66180db45a480cb56e2ac682f433c40b85e82c`）：`pfk evidence` 命令分发、参数校验与退出码，template 输出内嵌 README/steps/seed 模板，port 分配空闲端口。
