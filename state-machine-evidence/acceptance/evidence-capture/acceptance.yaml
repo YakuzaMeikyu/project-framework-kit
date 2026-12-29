@@ -1,0 +1,448 @@
+schema_version: 1
+acceptance:
+  kind: feature
+  id: evidence-capture
+  title: "pfk evidence 真实窗口证据采集（v0.3.0）"
+  ref: "v0.3.0"
+machines:
+  - id: evidence-session-flow
+    title: "pfk evidence 会话：doctor/start/shot/act/record/metrics/gif/stop"
+    audience: "AI 提交者 / 验收者"
+    summary: "真实 Xvfb + 非 headless Chrome + xdotool 会话：doctor 体检、start 会话与失败回收、shot/act 真实输入、record 采样与指标、metrics/gif 本地计算、stop 回收；覆盖拒绝、超时、无帧与残留分支。"
+    direction: LR
+    initial: doctor
+    states:
+      - id: doctor
+        label: "pfk evidence doctor"
+        note: "解析 --json 与工具覆盖；resolveTool 顺序 option、env、PATH、候选路径；检查平台与 X11 socket 目录（回退 /tmp）可写"
+        tone: neutral
+      - id: doctor-fail
+        label: "doctor 发现 issue"
+        note: "缺 chrome/xvfb/xdotool、非 Linux 或 X11 socket 不可写；打印 issues；exit 1；不阻断再次执行 start"
+        tone: danger
+      - id: start
+        label: "start 校验与准备"
+        note: "校验 URL/size/position/settle/timeout；拒绝活动会话；回收过期会话并删除 session.json；要求 chrome 与 Xvfb"
+        tone: info
+      - id: start-rejected
+        label: "start 拒绝 exit 1"
+        note: "参数非法、已有活动会话或缺少 chrome/Xvfb；不写新 session.json"
+        tone: danger
+      - id: starting
+        label: "启动 Xvfb 与 Chrome"
+        note: "分配 :90-:199 或 --display；等待 Xvfb socket；建专属 profile、非 headless Chrome --app；等窗口后 settle"
+        tone: info
+      - id: start-failed
+        label: "start 失败回收 exit 1"
+        note: "Xvfb/Chrome 提前退出、窗口超时或 settle 后退出；先 reapTargets 回收；未固定 display 的 Xvfb 阶段失败最多尝试 5 次"
+        tone: danger
+      - id: session-ready
+        label: "session.json 就绪 exit 0"
+        note: "写 display、Chrome/Xvfb PID、profileDir、窗口几何、URL、lang 与 createdAt；原子写 session.json"
+        tone: success
+      - id: acting
+        label: "shot / act"
+        note: "shot 用 XGetImage 截窗口并可裁剪；act 校验 steps 后用 xdotool 执行 move/click/key/type/scroll/wait/shot"
+        tone: info
+      - id: act-failed
+        label: "shot / act 失败 exit 1"
+        note: "会话文件缺失/非法、步骤 JSON/at/op 非法、缺 xdotool、真实输入失败或裁剪越界"
+        tone: danger
+      - id: recording
+        label: "record 调度与采样"
+        note: "校验 duration/fps/steps（必须 at、禁止 wait）；清旧帧，按 at 触发真实输入，循环写 fNNN.png"
+        tone: info
+      - id: record-failed
+        label: "record 失败 exit 1"
+        note: "参数/步骤非法、xdotool 动作抛错、没有采集到任何帧，或 frames.json/metrics.json 读写失败"
+        tone: danger
+      - id: metrics-gif
+        label: "metrics / gif 本地计算"
+        note: "metrics 读 frames.json 重算并写 metrics.json；gif 按 trigger/时间范围/裁剪选帧、缩放、量化与本地编码"
+        tone: info
+      - id: gif-metrics-failed
+        label: "metrics / gif 失败 exit 1"
+        note: "缺 frames.json 或帧文件、帧元数据为空、时间范围内无帧、fps/width/colors 非法或编码失败"
+        tone: danger
+      - id: stopping
+        label: "stop 回收本会话"
+        note: "按 Chrome/Xvfb PID 进程组、profile --user-data-dir 与 Xvfb display 匹配；SIGTERM 等待后 SIGKILL；写 stoppedAt"
+        tone: info
+      - id: stop-failed
+        label: "stop 仍有残留 exit 1"
+        note: "TERM/KILL 宽限后仍匹配到本会话进程；输出 remaining；不把其他任务进程算入"
+        tone: danger
+      - id: stopped
+        label: "stop 无残留 exit 0"
+        note: "remaining 为空；更新 session.json 的 stoppedAt；Chrome 与 Xvfb 已结束"
+        tone: success
+    transitions:
+      - from: doctor
+        to: doctor-fail
+        event: "doctor 检查未通过"
+        guard: "存在 issue"
+        action: "打印 issues；exit 1"
+      - from: doctor
+        to: start
+        event: "doctor 通过后运行 start"
+        guard: "chrome 与 Xvfb 可解析且 X11 socket 可写"
+        action: "进入会话准备"
+      - from: doctor-fail
+        to: start
+        event: "忽略 doctor 问题仍直接 start"
+        guard: "chrome 与 Xvfb 可执行；xdotool 缺失只影响 act/record"
+        action: "start 不调用 doctor"
+      - from: start
+        to: start-rejected
+        event: "参数、活动会话或工具检查失败"
+        guard: "非法参数、hasActiveSession 或缺 chrome/Xvfb"
+        action: "输出错误；exit 1；不启动进程"
+      - from: start
+        to: starting
+        event: "校验通过并进入启动"
+        guard: "过期会话已回收，工具可用"
+        action: "启动 Xvfb 与 Chrome；准备 profile 与日志"
+      - from: starting
+        to: starting
+        event: "Xvfb 启动或就绪失败但可重试"
+        guard: "未用 --display 固定且 Chrome 尚未启动，attempt < 5"
+        action: "reapTargets 回收后重新分配 display 重试"
+      - from: starting
+        to: session-ready
+        event: "窗口出现且 settle 后进程存活"
+        guard: "Chrome 与 Xvfb 均在运行"
+        action: "写 session.json；exit 0"
+      - from: starting
+        to: start-failed
+        event: "启动失败且不再重试"
+        guard: "Chrome 已启动后失败、Xvfb 超时/提前退出、无可用 display 或重试耗尽"
+        action: "reapTargets 回收；抛错；exit 1"
+      - from: session-ready
+        to: acting
+        event: "运行 shot 或 act"
+        guard: "session.json 可读"
+        action: "截图或执行真实输入"
+      - from: session-ready
+        to: recording
+        event: "直接 record"
+        guard: "会话仍在运行且步骤带 at"
+        action: "按 at 调度并采样"
+      - from: session-ready
+        to: stopping
+        event: "截图前或截图后 stop"
+        action: "回收本会话进程"
+      - from: acting
+        to: act-failed
+        event: "shot 或 act 出错"
+        guard: "会话/步骤/xdotool/裁剪或像素读取失败"
+        action: "输出错误；exit 1"
+      - from: acting
+        to: recording
+        event: "继续 record"
+        guard: "会话仍在运行，duration/fps/steps 合法"
+        action: "进入连续采样"
+      - from: acting
+        to: stopping
+        event: "真实输入后 stop"
+        action: "回收本会话进程"
+      - from: recording
+        to: record-failed
+        event: "record 出错"
+        guard: "参数/步骤非法、动作抛错、无帧或读写失败"
+        action: "输出错误；exit 1；可能留下部分帧"
+      - from: recording
+        to: metrics-gif
+        event: "写出 frames.json 与 metrics.json"
+        guard: "frameCount 至少 1"
+        action: "返回帧数、trigger 与指标；exit 0"
+      - from: recording
+        to: stopping
+        event: "录制后 stop"
+        action: "回收本会话进程"
+      - from: metrics-gif
+        to: gif-metrics-failed
+        event: "metrics 或 gif 出错"
+        guard: "缺 frames.json/帧、无帧、范围无帧、参数或编码失败"
+        action: "输出错误；exit 1"
+      - from: metrics-gif
+        to: stopping
+        event: "GIF/指标完成后 stop"
+        action: "回收本会话进程"
+      - from: stopping
+        to: stopped
+        event: "剩余进程为空"
+        guard: "findResidualProcesses 返回空"
+        action: "写 stoppedAt；exit 0"
+      - from: stopping
+        to: stop-failed
+        event: "仍有残留进程"
+        guard: "TERM/KILL 宽限后 remaining 非空"
+        action: "输出 remaining；exit 1；需重试 stop"
+    notes:
+      - "doctor 只在 issues 非空时 exit 1；xdotool 缺失只影响 act/record 的真实输入，start 只要求 chrome 与 Xvfb，doctor 不是 start 的强制前置。"
+      - "start 同目录已有活动会话（Chrome/Xvfb PID 存活或存在 profile/display 残留进程）直接 exit 1；stop 后 session.json 保留 stoppedAt，再次 start 会先回收并删除过期会话。"
+      - "start 分配 :90-:199 空闲 display（--display 固定时只尝试一次），在 --dir 下写 profile/、xvfb.log、chrome.log 并原子写 session.json。"
+      - "仅 Xvfb 启动或就绪失败且未固定 display 时最多尝试 5 次；Chrome 启动后失败不再重试；已启动进程的失败路径先 reapTargets 回收再 exit 1。"
+      - "record 按 at 秒调度真实输入并连续采样，fps 须在 0 到 120 之间、steps 必填 at 且禁止 wait；triggerAt 取首个非 shot 动作的 executedAt；无帧、动作抛错或读写失败 exit 1。"
+      - "gif 有 trigger 时 --start/--end 相对触发点（默认 -0.4s/+1.2s），否则绝对秒；无帧或范围内无帧 exit 1；stop 只匹配本会话 PID/进程组、profile 与 display，残留 exit 1。"
+  - id: evidence-cli-contract
+    title: "pfk evidence 命令分发、退出码与 template/port"
+    audience: "AI 提交者 / 验收者"
+    summary: "pfk 入口分发 evidence；无子命令或 help 输出用法 exit 0，未知子命令与用法错误 exit 2，运行时错误 exit 1；template 输出内嵌 README/steps/seed，port 分配空闲端口；覆盖会话文件校验失败。"
+    direction: LR
+    initial: dispatch
+    states:
+      - id: dispatch
+        label: "pfk evidence 分发"
+        note: "cli.ts 调用 runEvidence；无子命令/help/--help/-h 打印用法；指定子命令映射到 handler；其余打印错误与用法"
+        tone: neutral
+      - id: help-exit
+        label: "用法帮助 exit 0"
+        note: "输出 doctor/port/start/shot/act/record/gif/metrics/stop/template 与真实窗口约束；各子命令 --help 返回单行帮助"
+        tone: success
+      - id: unknown-sub
+        label: "未知子命令 exit 2"
+        note: "handlers 中不存在该子命令；输出错误与 usage；不执行任何采集"
+        tone: danger
+      - id: usage-error
+        label: "用法错误 exit 2"
+        note: "参数个数不符、缺 --url/--dir/--out/--duration、未知模板名或多余参数；usageError 输出错误并返回 2"
+        tone: danger
+      - id: template
+        label: "evidence template"
+        note: "readme/steps/seed 或 EVIDENCE_README.md/EVIDENCE_STEPS.json/EVIDENCE_SEED.mjs；loadTemplate 读 SEA templates.json 或 templates/"
+        tone: info
+      - id: template-ok
+        label: "模板输出 exit 0"
+        note: "README、步骤 JSON、种子 mjs 原样写 stdout；--json 返回 name/file/content"
+        tone: success
+      - id: port
+        label: "evidence port"
+        note: "allocatePort(host) 用 node:net 监听 0 端口后立即关闭；默认 host 127.0.0.1"
+        tone: info
+      - id: port-ok
+        label: "端口分配 exit 0"
+        note: "输出空闲端口或 {host, port}；端口在 1 到 65535 之间"
+        tone: success
+      - id: session-read
+        label: "读取 session.json"
+        note: "shot/act/record/stop 在参数检查后调用 readSession；要求存在、合法 JSON 对象、version=1 且有 display/windowId/window"
+        tone: info
+      - id: session-ok
+        label: "会话校验通过"
+        note: "缺 dir 时以 session.json 所在目录为会话目录；命令继续执行，后续失败回合见 evidence-session-flow"
+        tone: success
+      - id: runtime-error
+        label: "运行时错误 exit 1"
+        note: "数字选项解析、crop/steps 校验、模板资产读取、端口绑定、start/record/gif/metrics 等抛错；catch 打印错误"
+        tone: danger
+      - id: nonzero-result
+        label: "命令返回 1"
+        note: "doctor 有 issue 或 stop 仍有残留时直接返回 1，不抛异常；退出码同样为 1"
+        tone: danger
+    transitions:
+      - from: dispatch
+        to: help-exit
+        event: "无子命令或 help/--help/-h"
+        guard: "子命令缺失或 help"
+        action: "打印 usage；exit 0"
+      - from: dispatch
+        to: unknown-sub
+        event: "未知 evidence 子命令"
+        guard: "handlers 中无对应项"
+        action: "打印未知子命令与 usage；exit 2"
+      - from: dispatch
+        to: usage-error
+        event: "用法校验失败"
+        guard: "参数个数不符、缺必填选项、多余参数或未知模板名"
+        action: "usageError 输出错误；exit 2；不执行采集"
+      - from: dispatch
+        to: template
+        event: "template 参数个数为 1"
+        guard: "模板名在 TEMPLATE_FILES 内"
+        action: "loadTemplate 读取模板"
+      - from: dispatch
+        to: port
+        event: "port 无额外参数"
+        guard: "可选 --host 与 --json"
+        action: "allocatePort(host)"
+      - from: dispatch
+        to: session-read
+        event: "shot/act/record/stop 参数个数通过"
+        guard: "必填选项检查通过"
+        action: "readSession(session.json)"
+      - from: dispatch
+        to: runtime-error
+        event: "数值选项非法抛错"
+        guard: "settle/timeout/display/fps/width/colors/start/end/trigger/duration/threshold 解析失败"
+        action: "runEvidence catch；exit 1"
+      - from: dispatch
+        to: nonzero-result
+        event: "doctor 或 stop 返回非 0"
+        guard: "doctor 存在 issue 或 stop 返回 remaining 非空"
+        action: "handler 返回 1；不抛异常"
+      - from: template
+        to: template-ok
+        event: "模板读取成功"
+        action: "stdout 或 --json 输出；exit 0"
+      - from: template
+        to: runtime-error
+        event: "模板读取抛错"
+        guard: "SEA 资产或 templates/ 文件缺失"
+        action: "exit 1"
+      - from: port
+        to: port-ok
+        event: "监听与关闭成功"
+        action: "输出端口或 JSON；exit 0"
+      - from: port
+        to: runtime-error
+        event: "端口绑定抛错"
+        action: "exit 1"
+      - from: session-read
+        to: session-ok
+        event: "会话文件校验通过"
+        guard: "文件存在、合法 JSON 对象、version=1 且含 display/windowId/window"
+        action: "继续 shot/act/record/stop"
+      - from: session-read
+        to: runtime-error
+        event: "会话文件校验抛错"
+        guard: "缺失、非法 JSON 或缺少必要字段"
+        action: "输出错误；exit 1"
+    notes:
+      - "退出码：0 成功或 help；1 运行时错误（抛错或 doctor/stop 返回失败）；2 用法错误（未知子命令、参数个数/必填选项、未知模板名）。"
+      - "runEvidence 捕获 handler 抛出的异常并打印错误；usageError 直接返回 2；handler 的返回值就是退出码。"
+      - "数字选项解析失败与 crop/steps 非法会抛错并走 exit 1，不是 usage exit 2；这点与参数个数错误不同。"
+      - "template 的 readme/steps/seed 与 EVIDENCE_README.md/EVIDENCE_STEPS.json/EVIDENCE_SEED.mjs 使用同一映射；SEA 下读 templates.json，开发态读 templates/。"
+      - "port 在指定 host 监听 0 端口后立即关闭；--json 输出 {host, port}，否则只输出数字。"
+      - "doctor 只有 issues 非空时 exit 1；stop 在 remaining 非空时 exit 1；两者都不抛异常。"
+  - id: evidence-packaging-guards
+    title: "证据工具打包、文本规则与验证守卫"
+    audience: "AI 提交者 / 验收者"
+    summary: "模板、skills 与 x11/gifenc 随 pfk 二进制内嵌；帮助、ui-evidence skill、AGENTS/README、单元测试、e2e 真实窗口与 verify/CI 门槛覆盖 evidence；覆盖缺工具、缺产物与未重建二进制失败分支。"
+    direction: LR
+    initial: sources
+    states:
+      - id: sources
+        label: "最终源码与模板"
+        note: "src/evidence/*、src/commands/evidence.ts、templates/EVIDENCE_*、ui-evidence skill、AGENTS 模板、README、tests、scripts/e2e.mjs、verify.config.json、ci.yml"
+        tone: neutral
+      - id: unit
+        label: "typecheck 与 npm test"
+        note: "evidence 单测解析/PNG/指标/GIF/工具/会话/进程回收；skills 单测断言 evidence 命令与模板文案"
+        tone: info
+      - id: unit-fail
+        label: "单测失败"
+        note: "typecheck 或 node:test 断言失败：evidence 行为回归或 skills/模板文案不匹配；exit 1；修正后重跑"
+        tone: danger
+      - id: build
+        label: "npm run build:binary"
+        note: "esbuild 打包 x11/gifenc/CLI 为 cli.cjs；SEA 嵌入 skills.json、templates.json、字体与 resvg.wasm"
+        tone: info
+      - id: build-fail
+        label: "二进制构建失败"
+        note: "esbuild bundle 或 SEA 构建抛错；非 0 退出；不产出可用 dist/bin/pfk"
+        tone: danger
+      - id: binary
+        label: "dist/bin/pfk 产物"
+        note: "版本 0.3.0；pfk --help 列出 evidence；evidence help 列出 doctor/start/shot/act/record/gif/metrics/stop/template/port"
+        tone: success
+      - id: embedded
+        label: "内嵌资产与命令"
+        note: "template、skills print 从 SEA 资产读取；x11 与 gifenc 由 esbuild 打进二进制，不依赖目标机 npm"
+        tone: success
+      - id: e2e
+        label: "e2e skills 与 evidence"
+        note: "e2e skills 校验生成 skill/AGENTS 的 evidence 文案；e2e evidence 在真实 Xvfb+Chrome+xdotool 跑全流程"
+        tone: info
+      - id: e2e-fail
+        label: "e2e 守卫失败"
+        note: "doctor 未通过或缺工具、真实窗口/输入/采样/GIF/指标断言不符或进程残留；非 0 退出"
+        tone: danger
+      - id: verify
+        label: "verify run --feature framework"
+        note: "verify.config.json 的 finishCondition、checks 与 artifacts 必须满足；证据 e2e 是其中一个 check"
+        tone: info
+      - id: verify-fail
+        label: "验证门槛失败"
+        note: "check 非 0/超时、artifact 缺失、工作区不干净或 doctor 失败；verdict fail/inconclusive；exit 1/2"
+        tone: danger
+      - id: ci
+        label: "CI check job"
+        note: "lint/typecheck/test/build:binary 后安装 xvfb 与 xdotool，再 npm run verify -- run --feature framework"
+        tone: info
+      - id: ci-fail
+        label: "CI 门槛失败"
+        note: "缺 xvfb/xdotool、测试/构建/evidence e2e/verify 失败；check job 失败并阻止 binaries 与 release"
+        tone: danger
+      - id: done
+        label: "守卫与门槛完成"
+        note: "unit/build/e2e/verify/CI 全部按配置通过；上传 verify-evidence 与 state-machine-evidence artifacts"
+        tone: success
+    transitions:
+      - from: sources
+        to: unit
+        event: "npm run typecheck 与 npm test"
+        action: "运行 evidence 与 skills 单测"
+      - from: unit
+        to: unit-fail
+        event: "断言或类型检查失败"
+        guard: "evidence 行为回归或 skills 文案/模板缺失"
+        action: "exit 1；修正后重跑"
+      - from: unit
+        to: build
+        event: "单测通过"
+        action: "运行 npm run build:binary"
+      - from: build
+        to: build-fail
+        event: "构建非 0"
+        guard: "esbuild bundle 或 SEA 构建失败"
+        action: "不产出可用二进制；exit 1"
+      - from: build
+        to: binary
+        event: "产物写出"
+        guard: "dist/bin/pfk 可执行且版本为 0.3.0"
+        action: "检查帮助与内嵌资产"
+      - from: binary
+        to: embedded
+        event: "检查帮助、模板与 skill"
+        guard: "pfk --help / evidence help / template / skills print"
+        action: "确认模板、skills、x11 与 gifenc 随二进制可用"
+      - from: embedded
+        to: e2e
+        event: "运行 scripts/e2e.mjs"
+        action: "执行 skills 与 evidence 用户流程"
+      - from: e2e
+        to: e2e-fail
+        event: "e2e 非 0"
+        guard: "doctor 失败、缺工具、真实窗口/输入/采样/GIF/指标断言不符或残留进程"
+        action: "exit 1；修正实现或环境"
+      - from: e2e
+        to: verify
+        event: "e2e 通过"
+        action: "npm run verify -- run --feature framework"
+      - from: verify
+        to: verify-fail
+        event: "verify 非 pass"
+        guard: "check 失败/超时、artifact 缺失、工作区不干净或 doctor 失败"
+        action: "verdict fail 或 inconclusive；exit 1/2"
+      - from: verify
+        to: ci
+        event: "manifest verdict=pass"
+        action: "提交后进入 CI check"
+      - from: ci
+        to: ci-fail
+        event: "CI check 失败"
+        guard: "缺 xvfb/xdotool、测试/构建/evidence e2e/verify 失败"
+        action: "check job 失败；阻止 binaries 与 release"
+      - from: ci
+        to: done
+        event: "CI check 通过"
+        guard: "安装 xvfb 与 xdotool 后 npm run verify -- run --feature framework 通过"
+        action: "上传 verify-evidence 与 state-machine-evidence artifacts"
+    notes:
+      - "build-binary.mjs 用 esbuild bundle src/cli.ts（x11、gifenc、yaml、zod 等进 cli.cjs），并以 SEA assets 嵌入 skills.json、templates.json、字体与 resvg.wasm；模板或 skill 变更必须重建二进制。"
+      - "src/assets.ts 在 SEA 下用 node:sea getAsset 读取 skills.json/templates.json；非 SEA 读 .agents/skills 与 templates/。"
+      - "ui-evidence skill、templates/AGENTS.md 与 README 指引 doctor/start/act/record/gif/metrics/stop/template；tests/skills.test.mjs 与 e2e skills 断言这些文案。"
+      - "tests/evidence.test.mjs 覆盖 size/position/crop/steps 解析、PNG 编解码、指标、GIF、工具/display/端口/会话解析与 Linux 进程回收。"
+      - "e2e evidence 要求 doctor.ok=true，依次验证 port、template、start、shot/裁剪、act 真实输入、stop 无残留、record 采样与 metrics.json、gif、metrics CLI；失败非 0 退出。"
+      - "verify.config.json framework 的 checks 含 evidence e2e，artifacts 含 evidence 截图/裁剪/after/metrics/gif/摘要；CI 在 verify 前安装 xvfb 与 xdotool。"

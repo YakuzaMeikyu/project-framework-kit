@@ -360,6 +360,17 @@ pfk state-machine view --port 4389
   - `init-gitignore-outcomes`（8 状态 / 8 迁移，PNG 4236×1976，SHA-256 `d30b65a4cf7fb55b6c2a93db8374cab4b57f15b258b8a9bf99df72f4ce83acf8`；SVG SHA-256 `ed50dfb864f3609f7137e41931402898c51c7c997b4630f42773dae186abe477`）：`pfk init` 按 `--no-evidence-ignore`、`.gitignore` 是否存在与缺失规则流转到 skipped/written/unchanged/updated，保留已有内容且不重复追加。
   - `rules-and-guards`（7 状态 / 9 迁移，PNG 4224×2476，SHA-256 `e5848965508d25b07cfa70cdd27fb6a60c54fd31ff5e1baa244048c6c38c4a42`；SVG SHA-256 `1e0548e023a9a250e0f5c5874aa2b1fbd325bb26ae9d263970b842bf057e8a4c`）：skills、AGENTS 与 PR 模板固化规则，`tests/skills.test.mjs` 与 `scripts/e2e.mjs` 对规则文本、模板逐字节一致与二进制重建的守卫。
 
+0.3.0 新增内置 `pfk evidence` 真实窗口证据采集命令（doctor/port/start/shot/act/record/gif/metrics/stop/template，X11 客户端与 GIF 编码器随二进制打包）并同步 `ui-evidence` skill、AGENTS 模板、README、单元测试、e2e、`verify.config.json` 与 CI 后，由 subagent 直接读取实现提交 `beec06e` 的源码、测试与 diff 后绘制，存于 `state-machine-evidence/acceptance/evidence-capture/`（kind=feature，ref=`v0.3.0`；按 0.2.3 规则 PNG/SVG/HTML 不入库，通过 PR 附件展示）：
+
+- 定义：`state-machine-evidence/acceptance/evidence-capture/acceptance.yaml`（22338 bytes，SHA-256 `8a21edb2c6e883581af67726e6782618c692a22b58de35e0f27c4651047ecd61`）
+- 证据记录：`state-machine-evidence/acceptance/evidence-capture/evidence.json`（4013 bytes，SHA-256 `8ea458b0297b255b5cec954919c7d72a042bf077dd5b9eb6df3b3fb84868b303`）
+- 说明与附件链接：`state-machine-evidence/acceptance/evidence-capture/README.md`
+- PR 附件（PNG/SVG，GitHub 托管，不提交进 git）：待 PR 创建后补充
+- 3 张状态机图（PNG/SVG 贴 PR 附件，不提交进 git）：
+  - `evidence-session-flow`（16 状态 / 21 迁移，PNG 10408×2726，SHA-256 `770c65adf4a625bd1c5dd3b4323fbd9033f374fa33762fb0ca157044e50b5eef`；SVG SHA-256 `ef754ce6dd23b6a9b1897409e0fa7cc607ce6e2848b46a563810414678c3e463`）：`pfk evidence` 会话生命周期 doctor → start（display/profile、拒绝活动会话、清理过期会话、启动失败回收、写 session.json）→ shot/act（真实输入与截图/裁剪）→ record（at 调度、连续采样、frames.json/metrics.json、无帧/动作失败）→ metrics/gif（选段/裁剪/无帧错误）→ stop（回收成功/残留 exit 1）。
+  - `evidence-cli-contract`（12 状态 / 14 迁移，PNG 3176×4110，SHA-256 `0b0a47f72cf457134b57bd17d3af25bbe46a25703aa33ae311f93ce57cc36a4c`；SVG SHA-256 `9e0ec6b36b6b0b5437c2c728aa66180db45a480cb56e2ac682f433c40b85e82c`）：`pfk evidence` 命令分发、参数校验与退出码，template 输出内嵌 README/steps/seed 模板，port 分配空闲端口。
+  - `evidence-packaging-guards`（14 状态 / 13 迁移，PNG 9396×2392，SHA-256 `e5f7b7eed30f89eb0a3bf2d2bfb75c642d7733b354d57a40262e54b673f2e9c8`；SVG SHA-256 `c6868a7f88d61269e01ba0f425f7d48b6068de438afd4e98402bf9980cece93d`）：模板、x11 客户端与 gifenc 随二进制内嵌；`ui-evidence` skill/AGENTS 模板要求；单元测试与 scripts/e2e.mjs evidence 真实窗口守卫；verify.config.json 的 checks/artifacts 与 CI 安装 xvfb/xdotool。
+
 ## 开发本仓库
 
 ```bash
