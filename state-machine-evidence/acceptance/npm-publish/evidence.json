@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "generator": {
+    "name": "state-machine-evidence",
+    "version": "0.3.0",
+    "png_scale": 2
+  },
+  "acceptance": {
+    "kind": "feature",
+    "id": "npm-publish",
+    "title": "npm 发布 @yakuzaryo/project-framework-kit（v0.3.0）",
+    "ref": "v0.3.0"
+  },
+  "source": {
+    "file": "acceptance.yaml",
+    "bytes": 17751,
+    "sha256": "cdf7843ecc19b16f7cfab8b8f180b58873b57c1e2a383bcf39f13a548b8ee46e"
+  },
+  "machines": [
+    {
+      "id": "manifest-guard",
+      "title": "包清单、版本与 lockfile 同步及测试守卫",
+      "initial": "manifest-read",
+      "direction": "LR",
+      "terminal_states": [
+        "guard-pass"
+      ],
+      "state_count": 10,
+      "transition_count": 13,
+      "svg": {
+        "file": "manifest-guard.svg",
+        "bytes": 24364,
+        "sha256": "89185c33f75b902386f6c43fd030c9b4c8ee244c547f450fa8acadd640f1688a",
+        "width": 2625,
+        "height": 1343
+      },
+      "png": {
+        "file": "manifest-guard.png",
+        "bytes": 787336,
+        "sha256": "26b5a2aa8fa27ddc44d4631e009973c1bc422d141eaf98f73cdc705fb3181a9b",
+        "width": 5250,
+        "height": 2686
+      },
+      "audience": "AI 提交者 / 验收者",
+      "summary": "tests/package.test.mjs 顺序校验 package.json、package-lock.json、发布工作流文本与 README 安装说明；覆盖断言失败与修正后重跑。"
+    },
+    {
+      "id": "bundle-pack-runtime",
+      "title": "npm bundle 构建、打包文件清单与无 SEA 运行",
+      "initial": "build-start",
+      "direction": "LR",
+      "terminal_states": [
+        "bundle-pass"
+      ],
+      "state_count": 12,
+      "transition_count": 16,
+      "svg": {
+        "file": "bundle-pack-runtime.svg",
+        "bytes": 29679,
+        "sha256": "cfe87bd2bf8f1c21e666235a06295df4694c7e076b738a7d2bb5d1fc139b1e14",
+        "width": 4203,
+        "height": 1395
+      },
+      "png": {
+        "file": "bundle-pack-runtime.png",
+        "bytes": 1221300,
+        "sha256": "cbad789ec139ba6387321e827bad79a6b9f173c580d4c919293ea5d6556d7944",
+        "width": 8406,
+        "height": 2790
+      },
+      "audience": "AI 提交者 / 验收者",
+      "summary": "esbuild 构建 external 依赖的 dist/cli.js，npm pack --dry-run 校验文件清单，再以 node 直接运行 bundle 验证 version、skills list、init 与 state-machine render；覆盖构建、打包与运行失败分支。"
+    },
+    {
+      "id": "tag-publish-workflow",
+      "title": "v* tag 触发 npm 发布工作流",
+      "initial": "tag-push",
+      "direction": "LR",
+      "terminal_states": [
+        "done"
+      ],
+      "state_count": 11,
+      "transition_count": 14,
+      "svg": {
+        "file": "tag-publish-workflow.svg",
+        "bytes": 24519,
+        "sha256": "c400d304f89dab863d75b70630d5b12eb531fab7b038ce029990f42ede95b6e1",
+        "width": 3645,
+        "height": 1297
+      },
+      "png": {
+        "file": "tag-publish-workflow.png",
+        "bytes": 766327,
+        "sha256": "156285b22b4efebd7821abf82615eb36edc00f568bc8dd896b243f91be25c05e",
+        "width": 7290,
+        "height": 2594
+      },
+      "audience": "AI 提交者 / 验收者",
+      "summary": "v* tag 触发 publish.yml：校验 tag 与 package 版本一致，安装并执行 lint/typecheck/test，npm view 已存在则跳过，否则以 provenance 发布。"
+    }
+  ]
+}

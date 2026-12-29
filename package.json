@@ -1,15 +1,32 @@
 {
-  "name": "project-framework-kit",
+  "name": "@yakuzaryo/project-framework-kit",
   "version": "0.3.0",
-  "private": true,
   "type": "module",
   "description": "开发框架：verify / lint / state-machine / skills 的独立 CLI，配套内置 skills 与 AGENTS.md",
   "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YakuzaMeikyu/project-framework-kit.git"
+  },
+  "homepage": "https://github.com/YakuzaMeikyu/project-framework-kit#readme",
+  "bugs": {
+    "url": "https://github.com/YakuzaMeikyu/project-framework-kit/issues"
+  },
   "engines": {
     "node": ">=20.12.0"
   },
   "bin": {
     "pfk": "dist/cli.js"
+  },
+  "files": [
+    "dist/cli.js",
+    ".agents/skills",
+    "templates",
+    "assets"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
   },
   "scripts": {
     "dev": "tsx src/cli.ts",
@@ -18,6 +35,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "tsx --test tests/*.test.mjs",
     "build": "node scripts/build.mjs",
+    "prepack": "npm run build",
     "build:binary": "node scripts/build-binary.mjs",
     "verify": "tsx src/cli.ts verify"
   },

@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 import { COMMAND, PRODUCT, VERSION } from './version.js';
 import { runEvidence } from './commands/evidence.js';
 import { runInit } from './commands/init.js';
