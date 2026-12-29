@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "generator": {
+    "name": "state-machine-evidence",
+    "version": "0.3.0",
+    "png_scale": 2
+  },
+  "acceptance": {
+    "kind": "feature",
+    "id": "evidence-capture",
+    "title": "pfk evidence 真实窗口证据采集（v0.3.0）",
+    "ref": "v0.3.0"
+  },
+  "source": {
+    "file": "acceptance.yaml",
+    "bytes": 22338,
+    "sha256": "8a21edb2c6e883581af67726e6782618c692a22b58de35e0f27c4651047ecd61"
+  },
+  "machines": [
+    {
+      "id": "evidence-session-flow",
+      "title": "pfk evidence 会话：doctor/start/shot/act/record/metrics/gif/stop",
+      "initial": "doctor",
+      "direction": "LR",
+      "terminal_states": [
+        "start-rejected",
+        "start-failed",
+        "act-failed",
+        "record-failed",
+        "gif-metrics-failed",
+        "stop-failed",
+        "stopped"
+      ],
+      "state_count": 16,
+      "transition_count": 21,
+      "svg": {
+        "file": "evidence-session-flow.svg",
+        "bytes": 37855,
+        "sha256": "ef754ce6dd23b6a9b1897409e0fa7cc607ce6e2848b46a563810414678c3e463",
+        "width": 5204,
+        "height": 1363
+      },
+      "png": {
+        "file": "evidence-session-flow.png",
+        "bytes": 1589664,
+        "sha256": "770c65adf4a625bd1c5dd3b4323fbd9033f374fa33762fb0ca157044e50b5eef",
+        "width": 10408,
+        "height": 2726
+      },
+      "audience": "AI 提交者 / 验收者",
+      "summary": "真实 Xvfb + 非 headless Chrome + xdotool 会话：doctor 体检、start 会话与失败回收、shot/act 真实输入、record 采样与指标、metrics/gif 本地计算、stop 回收；覆盖拒绝、超时、无帧与残留分支。"
+    },
+    {
+      "id": "evidence-cli-contract",
+      "title": "pfk evidence 命令分发、退出码与 template/port",
+      "initial": "dispatch",
+      "direction": "LR",
+      "terminal_states": [
+        "help-exit",
+        "unknown-sub",
+        "usage-error",
+        "template-ok",
+        "port-ok",
+        "session-ok",
+        "runtime-error",
+        "nonzero-result"
+      ],
+      "state_count": 12,
+      "transition_count": 14,
+      "svg": {
+        "file": "evidence-cli-contract.svg",
+        "bytes": 28684,
+        "sha256": "9e0ec6b36b6b0b5437c2c728aa66180db45a480cb56e2ac682f433c40b85e82c",
+        "width": 1588,
+        "height": 2055
+      },
+      "png": {
+        "file": "evidence-cli-contract.png",
+        "bytes": 936425,
+        "sha256": "0b0a47f72cf457134b57bd17d3af25bbe46a25703aa33ae311f93ce57cc36a4c",
+        "width": 3176,
+        "height": 4110
+      },
+      "audience": "AI 提交者 / 验收者",
+      "summary": "pfk 入口分发 evidence；无子命令或 help 输出用法 exit 0，未知子命令与用法错误 exit 2，运行时错误 exit 1；template 输出内嵌 README/steps/seed，port 分配空闲端口；覆盖会话文件校验失败。"
+    },
+    {
+      "id": "evidence-packaging-guards",
+      "title": "证据工具打包、文本规则与验证守卫",
+      "initial": "sources",
+      "direction": "LR",
+      "terminal_states": [
+        "unit-fail",
+        "build-fail",
+        "e2e-fail",
+        "verify-fail",
+        "ci-fail",
+        "done"
+      ],
+      "state_count": 14,
+      "transition_count": 13,
+      "svg": {
+        "file": "evidence-packaging-guards.svg",
+        "bytes": 29808,
+        "sha256": "c6868a7f88d61269e01ba0f425f7d48b6068de438afd4e98402bf9980cece93d",
+        "width": 4698,
+        "height": 1196
+      },
+      "png": {
+        "file": "evidence-packaging-guards.png",
+        "bytes": 1262647,
+        "sha256": "e5f7b7eed30f89eb0a3bf2d2bfb75c642d7733b354d57a40262e54b673f2e9c8",
+        "width": 9396,
+        "height": 2392
+      },
+      "audience": "AI 提交者 / 验收者",
+      "summary": "模板、skills 与 x11/gifenc 随 pfk 二进制内嵌；帮助、ui-evidence skill、AGENTS/README、单元测试、e2e 真实窗口与 verify/CI 门槛覆盖 evidence；覆盖缺工具、缺产物与未重建二进制失败分支。"
+    }
+  ]
+}

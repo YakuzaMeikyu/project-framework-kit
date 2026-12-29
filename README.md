@@ -4,7 +4,7 @@
 
 把 `git-relay` 内部自用的开发框架——verification、no-comment lint、状态机图示渲染 CLI、配套 `AGENTS.md` 与 skills——整理成一个独立的开发框架，以 **源代码 + 内置 skills + AGENTS.md** 的形态维护，并用一个类似 OpenSpec 的独立可执行 CLI `pfk` 交付。
 
-`pfk` 是单一自包含可执行文件（Node.js Single Executable Application，SEA）：内置 skills、模板、字体与 `resvg` wasm 全部嵌入二进制，目标机器不需要安装 Node.js 或任何 npm 依赖。一个文件里集合了 `init`、`skills`、`verify`、`lint`、`state-machine` 全部子命令。
+`pfk` 是单一自包含可执行文件（Node.js Single Executable Application，SEA）：内置 skills、模板、字体、`resvg` wasm、X11 客户端与 GIF 编码器全部嵌入二进制，目标机器不需要安装 Node.js 或任何 npm 依赖。一个文件里集合了 `init`、`skills`、`verify`、`lint`、`state-machine`、`evidence` 全部子命令。
 
 本仓库源码公开，采用 [MITNA-1.0](#许可证) 许可。
 
@@ -18,26 +18,31 @@ project-framework-kit/
 ├── package.json / tsconfig.json
 ├── src/                            CLI 源代码（TypeScript ESM）
 │   ├── cli.ts                      入口：pfk 子命令分发
-│   ├── commands/                   init / skills / verify / lint / state-machine
+│   ├── commands/                   init / skills / verify / lint / state-machine / evidence
 │   ├── verify/                     verify.config.json 校验 + doctor / run 执行器
 │   ├── lint/                       no-comment lint（TS AST / YAML AST / Shell / CSS）
 │   ├── state-machine/              状态机 schema、渲染、证据记录、画廊、只读预览
+│   ├── evidence/                   真实窗口证据采集：X11 截图、xdotool 步骤、录制、指标、PNG/GIF 编码与进程回收
 │   ├── skills/                     内置 skills 安装
+│   ├── types/                      内部模块类型声明（x11 / gifenc）
 │   └── assets.ts                   源码模式读文件，二进制模式读 SEA 内嵌资产
 ├── .agents/skills/                 内置 skills（DSH 直接发现；pfk init 生成的唯一来源）
 │   ├── verify/SKILL.md
 │   ├── no-comment-lint/SKILL.md
 │   ├── state-machine-evidence/SKILL.md
 │   └── ui-evidence/SKILL.md
-├── templates/                      pfk init 写入目标项目的模板
+├── templates/                      pfk init 与 pfk evidence template 使用的模板
 │   ├── AGENTS.md
 │   ├── PULL_REQUEST_TEMPLATE.md
-│   └── verify.config.json
+│   ├── verify.config.json
+│   ├── EVIDENCE_README.md          证据 README 模板
+│   ├── EVIDENCE_STEPS.json         真实输入/截图步骤模板
+│   └── EVIDENCE_SEED.mjs           假数据种子脚本模板
 ├── assets/fonts/                   状态机 PNG 渲染内置字体（Noto Sans CJK SC 子集 + DejaVu Sans Mono）
 ├── scripts/
 │   ├── build.mjs                   构建 dist/cli.js（ESM bundle，可用于 npm link）
 │   ├── build-binary.mjs            构建 Node SEA 可执行文件 dist/bin/pfk-<os>-<arch>
-│   └── e2e.mjs                     独立二进制用户流程 e2e（skills / lint / state-machine / verify）
+│   └── e2e.mjs                     独立二进制用户流程 e2e（skills / lint / state-machine / verify / evidence）
 ├── tests/                          单元与集成测试（node:test + tsx）
 ├── verify.config.json              本仓库自己的验证清单（feature: framework）
 ├── state-machine-evidence/         本仓库自己的状态机验收证据
@@ -121,6 +126,16 @@ pfk verify run --feature <name>
 | `pfk state-machine render <file> [--root <dir>]` | 校验并渲染 SVG、2× PNG、`evidence.json`、验收页与静态画廊 |
 | `pfk state-machine gallery [--root <dir>]` | 只重建 `acceptance/index.html` |
 | `pfk state-machine view [--port 4389] [--host 127.0.0.1] [--root <dir>]` | 仅回环地址的只读预览（只能 GET/HEAD） |
+| `pfk evidence doctor [--json]` | 检查真实窗口证据采集环境（Chrome/Chromium、Xvfb、xdotool、X11 socket 目录） |
+| `pfk evidence start --url <url> --dir <dir> ...` | 分配 display、创建任务专属 profile，启动非 headless Chrome `--app` 窗口并写 `session.json` |
+| `pfk evidence shot <session.json> <out.png> [--crop x,y,w,h]` | 用 X11 `XGetImage` 截取真实窗口并输出尺寸、字节数与 SHA-256 |
+| `pfk evidence act <session.json> <steps.json>` | 用 xdotool 执行真实鼠标/键盘/滚动/等待与截图步骤 |
+| `pfk evidence record <session.json> --out <dir> --duration <s> [--fps 25] [--steps <file>]` | 按 `at` 调度真实操作并连续采样帧，写 `frames.json` 与 `metrics.json` |
+| `pfk evidence gif <frames-dir> <out.gif> [--fps 15] [--width 700] [--colors 128]` | 在本地把已保存帧编码为 GIF（可按 trigger/时间/裁剪选段） |
+| `pfk evidence metrics <frames-dir> [--trigger <s>] [--long-frame-ms 50] [--out <json>]` | 计算帧率、帧间隔、长帧、触发到首变/稳定等动画性能指标 JSON |
+| `pfk evidence stop <session.json>` | 回收本会话启动的 Chrome 与 Xvfb，确认无残留进程 |
+| `pfk evidence template <readme\|steps\|seed>` | 输出证据 README、步骤或种子数据模板 |
+| `pfk evidence port [--host 127.0.0.1] [--json]` | 分配空闲本地 TCP 端口 |
 | `pfk version [--json]` | 输出版本 |
 
 退出码约定：`0` 成功 / pass；`1` 发现注释、校验失败、检查失败或缺少证据；`2` 用法错误、配置非法或 verify inconclusive。
@@ -152,6 +167,19 @@ pfk verify run --feature <name>
 - **要求做法**：需要 GIF 时，真实窗口像素 → 本地帧序列 → 本地编码 GIF；采集命令只输出一行摘要（路径、尺寸、帧数、时长、字节数）；模型自检最多查看一张本地拼好的联系表或最终 GIF 元数据；交付时直接附最终 GIF 文件/链接，而不是帧序列。
 - **证据不入 git、贴 PR 附件**：Before/After 截图与 GIF 不提交进 git，改为通过 PR 描述/评论附件上传（`gh pr create/comment --attach` 或网页粘贴；GitHub 托管，合并后 PR 记录仍可查）；仓库只保留 `docs/evidence/<evidence-id>/README.md`（场景、基线/改动提交、视口、主题、操作步骤、采集命令、动画性能指标与测量方式、GIF 尺寸/fps/时长/字节、每张图 SHA-256、PR 附件链接与限制）。`docs/evidence` 下的图片/GIF 由 `pfk init` 补进 `.gitignore`；历史已入库证据暂留、迁移另行处理。
 - **证据入库与自检清单**：详见 `.agents/skills/ui-evidence/SKILL.md`；`templates/AGENTS.md` 同步写入该要求，`pfk init` 生成到目标项目。
+- **内置采集命令**：`pfk evidence` 把真实窗口采集、录制、指标与 GIF 拼装收进 `pfk` 二进制（详见下节），`ui-evidence` skill 与 `AGENTS.md` 模板优先指引使用它。
+
+## evidence：真实窗口 UI 证据采集（`pfk evidence`）
+
+`pfk evidence` 把以前散落在各任务临时目录里的前端证据采集脚本收进 `pfk`：在 Linux X11 上启动真实 Xvfb 虚拟屏与非 headless Chrome/Chromium `--app` 窗口，用 xdotool 执行真实输入，用 X11 `XGetImage` 截取窗口像素，在本地生成帧序列、动画性能指标 JSON 与 GIF，并按会话回收本次启动的 Chrome/Xvfb。它不引入 Playwright/Puppeteer/CDP/headless，也不要求 Python、Pillow 或 ffmpeg。
+
+- **前置条件**：Linux X11 环境需要系统安装 Xvfb、xdotool 与 Chrome/Chromium（非 headless）。`pfk evidence doctor` 会检查三者与 `/tmp/.X11-unix`；也可用 `--chrome`/`--xvfb`/`--xdotool` 或 `PFK_CHROME`/`PFK_XVFB`/`PFK_XDOTOOL` 指定可执行文件路径。CI 的 `check` job 会安装 `xvfb` 与 `xdotool`，使用 runner 自带的 Chrome。
+- **命令**：见上方「命令总览」中的 `pfk evidence` 条目；`pfk evidence help` 输出用法，`pfk evidence template readme|steps|seed` 输出证据 README、真实输入步骤与种子数据模板（模板随二进制内嵌）。
+- **会话模型**：`start` 在 `--dir` 下写 `session.json`（display、Chrome/Xvfb PID、`profile/` 路径、窗口 id/几何、URL 与创建时间）并记录本会话专属 `--user-data-dir=<dir>/profile`；同一目录已有活动会话时拒绝重复启动，启动前清理过期会话；`stop` 只终止本次会话的进程组、该 profile 目录匹配的 Chrome 进程与该 display 匹配的 Xvfb，返回 `ok` 与 `remaining`，`ok=false` 表示仍有残留（exit 1）。
+- **真实输入步骤**：步骤文件是数组或 `{ "steps": [...] }`，支持 `move`/`click`/`key`/`type`/`scroll`/`wait`/`shot`，坐标相对窗口左上角；`shot` 可带 `crop: [x,y,w,h]` 与 `out`。`record` 模式用 `at`（秒）调度步骤并连续采样，不接受 `wait` 步骤；GIF 与指标直接从本地帧计算，逐帧图片不进入模型上下文。
+- **输出格式**：`shot` 返回 `{ path, width, height, bytes, sha256 }`；`record` 写 `frames/fNNN.png`、`frames.json`、`metrics.json` 并返回帧数/触发时间/指标；`metrics.json` 包含帧数、采样跨度与帧率、平均/最大帧间隔、长帧阈值与数量、触发到首个视觉变化、视觉变化持续、触发到稳定、稳定耗时、top_diffs 与阈值/缩略图参数；`gif` 返回尺寸、帧数、时长、字节数、SHA-256 与起止时间。所有 JSON 命令支持 `--json` 机读输出。
+- **工具选型（是否已有好用的现成库）**：调研后采用 npm 包 `x11`（纯 JS 的 X11 协议客户端，可直接 `QueryTree`/`GetGeometry`/`GetImage` 读取真实窗口像素，替代 Python `ctypes` 调 `libX11`）与 `gifenc`（纯 JS 的 GIF 量化/编码器，本地拼装 GIF，替代 Pillow）；二者都可随 esbuild 打进 Node SEA 单文件二进制与 npm 包，不需要原生编译。Xvfb、Chrome/Chromium 与 xdotool 仍作为系统前置工具由用户安装（`doctor` 检查），因为它们是真实显示服务、浏览器与真实输入注入工具，不适合打进通用 CLI。被否决的方案：Playwright/Puppeteer/Selenium/CDP/headless（违反真实窗口约束）、Python `ctypes`+Pillow（额外运行时依赖，原先散落脚本的方式）、`ffmpeg -f x11grab`/`scrot`/`xwd`/ImageMagick（额外外部依赖、对统一帧元数据与指标支持弱）、原生输入/截图模块（需要原生编译，破坏单文件二进制分发）。
+- **限制**：真实窗口采集目前仅支持 Linux X11；macOS/Windows 仍按 `ui-evidence` skill 使用本机工具采集。`record` 的帧率是目标值，实际帧率/间隔以 `metrics.json` 为准；窗口若被遮挡或页面在采样期间未触发可见变化，指标会如实反映（`changed_frames=0`）。
 
 ## verify：验证与证据 manifest
 
@@ -332,26 +360,38 @@ pfk state-machine view --port 4389
   - `init-gitignore-outcomes`（8 状态 / 8 迁移，PNG 4236×1976，SHA-256 `d30b65a4cf7fb55b6c2a93db8374cab4b57f15b258b8a9bf99df72f4ce83acf8`；SVG SHA-256 `ed50dfb864f3609f7137e41931402898c51c7c997b4630f42773dae186abe477`）：`pfk init` 按 `--no-evidence-ignore`、`.gitignore` 是否存在与缺失规则流转到 skipped/written/unchanged/updated，保留已有内容且不重复追加。
   - `rules-and-guards`（7 状态 / 9 迁移，PNG 4224×2476，SHA-256 `e5848965508d25b07cfa70cdd27fb6a60c54fd31ff5e1baa244048c6c38c4a42`；SVG SHA-256 `1e0548e023a9a250e0f5c5874aa2b1fbd325bb26ae9d263970b842bf057e8a4c`）：skills、AGENTS 与 PR 模板固化规则，`tests/skills.test.mjs` 与 `scripts/e2e.mjs` 对规则文本、模板逐字节一致与二进制重建的守卫。
 
+0.3.0 新增内置 `pfk evidence` 真实窗口证据采集命令（doctor/port/start/shot/act/record/gif/metrics/stop/template，X11 客户端与 GIF 编码器随二进制打包）并同步 `ui-evidence` skill、AGENTS 模板、README、单元测试、e2e、`verify.config.json` 与 CI 后，由 subagent 直接读取实现提交 `beec06e` 的源码、测试与 diff 后绘制，存于 `state-machine-evidence/acceptance/evidence-capture/`（kind=feature，ref=`v0.3.0`；按 0.2.3 规则 PNG/SVG/HTML 不入库，通过 PR 附件展示）：
+
+- 定义：`state-machine-evidence/acceptance/evidence-capture/acceptance.yaml`（22338 bytes，SHA-256 `8a21edb2c6e883581af67726e6782618c692a22b58de35e0f27c4651047ecd61`）
+- 证据记录：`state-machine-evidence/acceptance/evidence-capture/evidence.json`（4013 bytes，SHA-256 `8ea458b0297b255b5cec954919c7d72a042bf077dd5b9eb6df3b3fb84868b303`）
+- 说明与附件链接：`state-machine-evidence/acceptance/evidence-capture/README.md`
+- PR 附件（PNG/SVG，GitHub 托管，不提交进 git）：[PR #8 证据评论](https://github.com/YakuzaMeikyu/project-framework-kit/pull/8#issuecomment-8172197660)
+- 3 张状态机图（PNG/SVG 贴 PR 附件，不提交进 git）：
+  - `evidence-session-flow`（16 状态 / 21 迁移，PNG 10408×2726，SHA-256 `770c65adf4a625bd1c5dd3b4323fbd9033f374fa33762fb0ca157044e50b5eef`；SVG SHA-256 `ef754ce6dd23b6a9b1897409e0fa7cc607ce6e2848b46a563810414678c3e463`）：`pfk evidence` 会话生命周期 doctor → start（display/profile、拒绝活动会话、清理过期会话、启动失败回收、写 session.json）→ shot/act（真实输入与截图/裁剪）→ record（at 调度、连续采样、frames.json/metrics.json、无帧/动作失败）→ metrics/gif（选段/裁剪/无帧错误）→ stop（回收成功/残留 exit 1）。
+  - `evidence-cli-contract`（12 状态 / 14 迁移，PNG 3176×4110，SHA-256 `0b0a47f72cf457134b57bd17d3af25bbe46a25703aa33ae311f93ce57cc36a4c`；SVG SHA-256 `9e0ec6b36b6b0b5437c2c728aa66180db45a480cb56e2ac682f433c40b85e82c`）：`pfk evidence` 命令分发、参数校验与退出码，template 输出内嵌 README/steps/seed 模板，port 分配空闲端口。
+  - `evidence-packaging-guards`（14 状态 / 13 迁移，PNG 9396×2392，SHA-256 `e5f7b7eed30f89eb0a3bf2d2bfb75c642d7733b354d57a40262e54b673f2e9c8`；SVG SHA-256 `c6868a7f88d61269e01ba0f425f7d48b6068de438afd4e98402bf9980cece93d`）：模板、x11 客户端与 gifenc 随二进制内嵌；`ui-evidence` skill/AGENTS 模板要求；单元测试与 scripts/e2e.mjs evidence 真实窗口守卫；verify.config.json 的 checks/artifacts 与 CI 安装 xvfb/xdotool。
+
 ## 开发本仓库
 
 ```bash
 npm ci
 npm run lint          # 禁止注释检查（= pfk lint）
 npm run typecheck     # tsc --noEmit
-npm test              # 23 项 node:test 测试（lint / skills / state-machine / verify）
+npm test              # node:test 单元/集成测试（lint / skills / state-machine / verify / evidence）
 npm run build:binary  # Node SEA 独立二进制
 npm run verify -- run --feature framework
 ```
 
-- 单元/集成测试覆盖：5 类注释扫描与 git ignore、内置 skills 校验/安装/冲突保护（含 `ui-evidence`、`state-machine-evidence` 与模板的 UI 证据/PR 内容规则：静态改动只需截图，仅动效/动画反馈改动要求 GIF 与动画性能指标，GUI 样式与动画效果更新不需要状态机证据，证据图片/GIF/HTML 不入 git、改为贴 PR 附件、README 记录链接与 SHA-256）、`templates/PULL_REQUEST_TEMPLATE.md` 与仓库 `.github/PULL_REQUEST_TEMPLATE.md` 逐字节一致、`pfk init` 补全 `.gitignore` 证据忽略规则（written/updated/unchanged/skipped）、状态机 schema/图结构/渲染/画廊/只读预览、verify 的 doctor/pass/fail/inconclusive/缺 artifact/超时/脱敏/配置校验。
-- 独立二进制用户流程由 `verify.config.json` 的 `framework` feature 驱动：`scripts/e2e.mjs` 分别在子进程驱动 `dist/bin/pfk` 的 `init`/`skills`、`lint`、`state-machine`（validate/render/重新渲染一致性/坏定义/越界/`view`）与 `verify`（独立 git 仓库里的 pass/fail/inconclusive）。
-- 完成门槛：提交后运行 `npm run verify -- run --feature framework`，取得 `.task/evidence/<run-id>/manifest.json` 的 `verdict=pass`（`git_sha` 为当前提交、工作区干净）；`manifest.artifacts` 登记构建出的 `dist/bin/pfk`、e2e 渲染产物、生成到目标项目的 skill 与摘要文件。
+- 单元/集成测试覆盖：5 类注释扫描与 git ignore、内置 skills 校验/安装/冲突保护（含 `ui-evidence`、`state-machine-evidence` 与模板的 UI 证据/PR 内容规则：静态改动只需截图，仅动效/动画反馈改动要求 GIF 与动画性能指标，GUI 样式与动画效果更新不需要状态机证据，证据图片/GIF/HTML 不入 git、改为贴 PR 附件、README 记录链接与 SHA-256）、`templates/PULL_REQUEST_TEMPLATE.md` 与仓库 `.github/PULL_REQUEST_TEMPLATE.md` 逐字节一致、`pfk init` 补全 `.gitignore` 证据忽略规则（written/updated/unchanged/skipped）、状态机 schema/图结构/渲染/画廊/只读预览、verify 的 doctor/pass/fail/inconclusive/缺 artifact/超时/脱敏/配置校验、evidence 的步骤/尺寸/裁剪解析、PNG 编解码与裁剪/缩放/灰度缩略图、帧差与动画性能指标计算、GIF 帧选取/裁剪/编码、工具查找与 display/端口分配、会话进程回收。
+- 独立二进制用户流程由 `verify.config.json` 的 `framework` feature 驱动：`scripts/e2e.mjs` 分别在子进程驱动 `dist/bin/pfk` 的 `init`/`skills`、`lint`、`state-machine`（validate/render/重新渲染一致性/坏定义/越界/`view`）、`verify`（独立 git 仓库里的 pass/fail/inconclusive）与 `evidence`（真实 Xvfb + 非 headless Chrome + xdotool：doctor、start、shot/裁剪、act 真实输入、record 录制与指标、gif 本地编码、stop 回收无残留）。
+- evidence 的 e2e 需要本机具备 Xvfb、xdotool 与 Chrome/Chromium；本地可用 `PFK_XVFB`/`PFK_CHROME`/`PFK_XDOTOOL` 指定，CI 的 `check` job 安装 `xvfb` 与 `xdotool`。
+- 完成门槛：提交后运行 `npm run verify -- run --feature framework`，取得 `.task/evidence/<run-id>/manifest.json` 的 `verdict=pass`（`git_sha` 为当前提交、工作区干净）；`manifest.artifacts` 登记构建出的 `dist/bin/pfk`、e2e 渲染与证据采集产物、生成到目标项目的 skill 与摘要文件。
 
 ## CI 与发布
 
 `.github/workflows/ci.yml`：
 
-- `check`（ubuntu）：`npm ci` → `lint` → `typecheck` → `test` → `build:binary` → `npm run verify -- run --feature framework`；上传验证证据与状态机证据 artifact。
+- `check`（ubuntu）：`npm ci` → `lint` → `typecheck` → `test` → `build:binary` → 安装 `xvfb`/`xdotool` → `npm run verify -- run --feature framework`；上传验证证据与状态机证据 artifact。
 - `binaries`（ubuntu-latest → linux-x64、windows-latest → win-x64）：分别在各自平台构建 `pfk-<target>`，执行 `--version` 与 `skills list` 冒烟测试并上传 artifact。当前 CI 矩阵包含 linux-x64 与 win-x64；macOS 可在本机运行 `npm run build:binary` 构建。
 - `release`（仅 `v*` tag）：汇总矩阵构建出的二进制（linux-x64、win-x64），`gh release create` 发布 GitHub Release（如 `v0.2.2`）。
 
@@ -364,7 +404,8 @@ npm run verify -- run --feature framework
 - 状态机预览只绑定回环地址，不做鉴权；画廊是静态快照，不代替人类验收结论。
 - `pfk init` 只在目标已有 `package.json` 时补 npm scripts，不创建 `package.json`；不覆盖已存在的 `AGENTS.md`、`verify.config.json`、`.github/PULL_REQUEST_TEMPLATE.md` 与同名脚本；`.gitignore` 只追加缺失的证据忽略规则，保留已有内容（`--no-evidence-ignore` 跳过）。
 - 本仓库源码公开，采用 MITNA-1.0（MIT + NO ANTHROPIC）许可；不发布 npm 包，分发自 GitHub Releases 的二进制。
-- 需要 GIF 时，`ui-evidence` 不内置采集脚本：按运行平台使用本地工具（Linux 的 X11/Pillow 或 `ffmpeg -f x11grab`、macOS 的 `screencapture -V`、Windows 的 `ffmpeg -f gdigrab` 等）采集并拼装 GIF；运行环境缺少这些工具时需先安装或使用等价的本地采集方式。
+- `pfk evidence` 的真实窗口采集仅支持 Linux X11，且依赖系统安装的 Xvfb、Chrome/Chromium 与 xdotool（不会随二进制分发，`pfk evidence doctor` 给出缺失提示与安装建议）；macOS/Windows 仍按 `ui-evidence` skill 使用 `screencapture -V`、`ffmpeg -f avfoundation`/`-f gdigrab` 等本机工具采集并拼装 GIF。
+- `pfk evidence` 每次采样与截图都是真实窗口像素与真实输入；它不判断验收是否通过，也不自动创建 PR 或上传附件，证据 README 与附件仍按 `ui-evidence` / `state-machine-evidence` skill 人工审阅流程执行。
 - 本次只新建并交付本框架仓库；`git-relay` 仓库本身未改动，它迁移到本框架（用 `pfk` / 内置 skills 替换自带的 `scripts/verify-git-relay.ts`、`scripts/lint-no-comments.mjs`、`state-machine-evidence/`）是后续独立工作。
 
 ## 参与贡献
@@ -380,6 +421,7 @@ npm run verify -- run --feature framework
 - `state-machine-evidence/`（CLI + schema/render/evidence/gallery/view）与 `.agents/skills/state-machine-evidence/SKILL.md` → `pfk state-machine` 与同名内置 skill；
 - `AGENTS.md` 中的验证、禁止注释与状态机证据规则 → 本仓库 `AGENTS.md` 与 `templates/AGENTS.md`；
 - `AGENTS.md` 中的 UI Before/After 证据规则与真实浏览器/应用窗口采集、Chrome/Xvfb 回收规范 → `ui-evidence` skill 与 `templates/AGENTS.md`，并补充仅动效/动画反馈改动要求本地采集/拼装 GIF 的低 token 要求、动画性能指标、GUI 样式与动画效果更新免状态机、PR 内容模板与「证据图片/GIF 不入 git、改贴 PR 附件、README 记录链接」规则。
+- `wechat-push` 开发工具链调研（P1-3：前端证据采集工具入仓）中散落的临时采集脚本（Xvfb/Chrome 启动、xdotool、XGetImage 截图、GIF 拼装、性能采样）→ `pfk evidence` 内置命令、`templates/EVIDENCE_*` 模板，以及 `ui-evidence` skill 中的命令与前置检查说明。
 
 ## 许可证
 

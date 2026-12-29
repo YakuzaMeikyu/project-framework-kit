@@ -1,0 +1,10 @@
+{
+  "steps": [
+    { "op": "move", "x": 100, "y": 100, "at": 0.0 },
+    { "op": "click", "x": 120, "y": 145, "at": 0.3 },
+    { "op": "type", "text": "hello", "delay": 12, "at": 0.5 },
+    { "op": "key", "keys": "Return", "at": 0.6 },
+    { "op": "scroll", "direction": "down", "amount": 3, "x": 400, "y": 300, "at": 0.8 },
+    { "op": "shot", "out": "after.png", "at": 1.2 }
+  ]
+}

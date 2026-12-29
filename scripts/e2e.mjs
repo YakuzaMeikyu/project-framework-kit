@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -106,6 +106,15 @@ function e2eSkills() {
   assert.match(generatedUiSkill, /--attach/);
   assert.match(generatedUiSkill, /\.gitignore/);
   assert.match(generatedUiSkill, /PR 附件链接/);
+  assert.match(generatedUiSkill, /pfk evidence doctor/);
+  assert.match(generatedUiSkill, /pfk evidence start/);
+  assert.match(generatedUiSkill, /pfk evidence act/);
+  assert.match(generatedUiSkill, /pfk evidence record/);
+  assert.match(generatedUiSkill, /pfk evidence gif/);
+  assert.match(generatedUiSkill, /pfk evidence metrics/);
+  assert.match(generatedUiSkill, /pfk evidence stop/);
+  assert.match(generatedUiSkill, /pfk evidence template readme\|steps\|seed/);
+  assert.match(generatedUiSkill, /PFK_CHROME/);
   const generatedStateMachineSkill = readFileSync(join(project, '.agents', 'skills', 'state-machine-evidence', 'SKILL.md'), 'utf8');
   assert.match(generatedStateMachineSkill, /功能更新或修复（GUI 样式与动画效果更新除外）/);
   assert.match(generatedStateMachineSkill, /GUI 样式与动画效果更新不需要状态机证据/);
@@ -123,6 +132,9 @@ function e2eSkills() {
   assert.match(generatedAgents, /PNG\/SVG\/HTML 不提交进 git/);
   assert.match(generatedAgents, /截图与 GIF 不提交进 git/);
   assert.match(generatedAgents, /README\.md/);
+  assert.match(generatedAgents, /pfk evidence doctor/);
+  assert.match(generatedAgents, /pfk evidence stop/);
+  assert.match(generatedAgents, /pfk evidence template readme\|steps\|seed/);
   const generatedPrTemplate = readFileSync(join(project, '.github', 'PULL_REQUEST_TEMPLATE.md'), 'utf8');
   assert.equal(generatedPrTemplate, readFileSync(join(root, 'templates', 'PULL_REQUEST_TEMPLATE.md'), 'utf8'));
   assert.equal(generatedPrTemplate, readFileSync(join(root, '.github', 'PULL_REQUEST_TEMPLATE.md'), 'utf8'));
@@ -176,6 +188,8 @@ function e2eSkills() {
   assert.match(printedUi.stdout, /动画性能指标/);
   assert.match(printedUi.stdout, /证据图片与 GIF 不入 git/);
   assert.match(printedUi.stdout, /--attach/);
+  assert.match(printedUi.stdout, /pfk evidence doctor/);
+  assert.match(printedUi.stdout, /pfk evidence stop/);
   const printedStateMachine = expectOk(pfk(['skills', 'print', 'state-machine-evidence']), 'skills print state-machine-evidence');
   assert.match(printedStateMachine.stdout, /证据图片不入 git/);
   assert.match(printedStateMachine.stdout, /PR 描述\/评论/);
@@ -393,12 +407,302 @@ function e2eVerify() {
   console.log('✔ e2e verify passed: 二进制在独立 git 仓库得到 pass/fail/inconclusive 与 manifest/latest/decisions');
 }
 
+function evidencePage() {
+  return [
+    '<!doctype html><html><head><meta charset="utf-8"><title>pfk-evidence-e2e</title><style>',
+    'html,body{margin:0;padding:0;background:#0f172a;color:#e2e8f0;font-family:sans-serif}',
+    '#name{position:absolute;left:40px;top:40px;width:200px;height:40px;font-size:18px;background:#fff;color:#000}',
+    '#go{position:absolute;left:40px;top:120px;width:160px;height:50px;font-size:18px}',
+    '#box{position:absolute;left:40px;top:220px;width:120px;height:80px;background:#ef4444;border-radius:12px;transition:transform 400ms ease}',
+    '#box.go{transform:translateX(300px)}',
+    '#result{position:absolute;left:40px;top:340px;font-size:28px}',
+    '</style></head><body>',
+    '<input id="name" /><button id="go">Submit</button><div id="box"></div><div id="result">idle</div>',
+    '<script>',
+    'let clicks = 0;',
+    "document.getElementById('go').addEventListener('click', () => {",
+    '  clicks += 1;',
+    "  document.getElementById('result').textContent = 'result:' + document.getElementById('name').value + ':' + clicks;",
+    "  document.getElementById('box').classList.toggle('go');",
+    '});',
+    '</script></body></html>',
+  ].join('\n');
+}
+
+function evidenceServerScript() {
+  return [
+    "import { readFileSync } from 'node:fs';",
+    "import { createServer } from 'node:http';",
+    "const html = readFileSync(new URL('./page.html', import.meta.url), 'utf8');",
+    'const server = createServer((request, response) => {',
+    "  response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });",
+    '  response.end(html);',
+    '});',
+    "server.listen(0, '127.0.0.1', () => console.log('PORT=' + server.address().port));",
+    '',
+  ].join('\n');
+}
+
+function startEvidenceServer(baseDir) {
+  writeFileSync(join(baseDir, 'page.html'), evidencePage());
+  writeFileSync(join(baseDir, 'server.mjs'), evidenceServerScript());
+  return new Promise((resolveServer, rejectServer) => {
+    const child = spawn(process.execPath, [join(baseDir, 'server.mjs')], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '';
+    let stderr = '';
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      rejectServer(new Error('evidence 测试服务启动超时: ' + stderr));
+    }, 10000);
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk.toString('utf8');
+    });
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk.toString('utf8');
+      const match = /PORT=(\d+)/.exec(stdout);
+      if (match) {
+        clearTimeout(timer);
+        resolveServer({ child, port: Number(match[1]) });
+      }
+    });
+    child.once('error', (error) => {
+      clearTimeout(timer);
+      rejectServer(error);
+    });
+    child.once('exit', (code) => {
+      if (!/PORT=/.test(stdout)) {
+        clearTimeout(timer);
+        rejectServer(new Error('evidence 测试服务提前退出: ' + code + ' ' + stderr));
+      }
+    });
+  });
+}
+
+function processAlive(pid) {
+  if (typeof pid !== 'number' || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === 'EPERM';
+  }
+}
+
+function processesWithMarker(marker) {
+  const found = [];
+  if (!existsSync('/proc')) return found;
+  for (const entry of readdirSync('/proc')) {
+    if (!/^\d+$/.test(entry)) continue;
+    try {
+      const cmdline = readFileSync('/proc/' + entry + '/cmdline', 'utf8');
+      if (cmdline.includes(marker)) found.push(Number(entry));
+    } catch {
+      void 0;
+    }
+  }
+  return found;
+}
+
+function stopEvidenceSession(sessionFile) {
+  if (!existsSync(sessionFile)) return { ok: true, remaining: [] };
+  const result = pfk(['evidence', 'stop', sessionFile, '--json']);
+  return result.code === 0 ? JSON.parse(result.stdout) : { ok: false, remaining: ['stop-exit-' + result.code], stderr: result.stderr };
+}
+
+async function e2eEvidence() {
+  const baseDir = join(e2eDir, 'evidence');
+  rmSync(baseDir, { recursive: true, force: true });
+  mkdirSync(baseDir, { recursive: true });
+  const { child: serverChild, port } = await startEvidenceServer(baseDir);
+  const url = 'http://127.0.0.1:' + port + '/';
+  const beforeDir = join(baseDir, 'session-before');
+  const motionDir = join(baseDir, 'session-motion');
+  const beforeSessionFile = join(beforeDir, 'session.json');
+  const motionSessionFile = join(motionDir, 'session.json');
+  const summary = { url, doctor: null, port: null, templates: null, before: null, crop: null, act: null, record: null, gif: null, metrics_cli: null, stopped: [] };
+  try {
+    const doctor = JSON.parse(expectOk(pfk(['evidence', 'doctor', '--json']), 'evidence doctor').stdout);
+    if (!doctor.ok) {
+      throw new Error('evidence doctor 未通过，请安装 Xvfb、xdotool 与 Chrome/Chromium 或用 PFK_CHROME/PFK_XVFB/PFK_XDOTOOL 指定：' + doctor.issues.join('；'));
+    }
+    assert.deepEqual(doctor.tools.map((tool) => tool.name), ['chrome', 'xvfb', 'xdotool']);
+    summary.doctor = { ok: doctor.ok, platform: doctor.platform, tools: doctor.tools.map((tool) => ({ name: tool.name, bin: tool.bin, source: tool.source })) };
+    const allocated = JSON.parse(expectOk(pfk(['evidence', 'port', '--json']), 'evidence port').stdout);
+    assert.ok(Number.isInteger(allocated.port) && allocated.port > 0 && allocated.port < 65536);
+    summary.port = allocated.port;
+    const readme = expectOk(pfk(['evidence', 'template', 'readme']), 'evidence template readme').stdout;
+    assert.match(readme, /pfk evidence start/);
+    assert.match(readme, /pfk evidence stop/);
+    const stepTemplate = JSON.parse(expectOk(pfk(['evidence', 'template', 'steps']), 'evidence template steps').stdout);
+    assert.ok(Array.isArray(stepTemplate.steps) && stepTemplate.steps.some((step) => step.op === 'shot'));
+    const seedTemplate = expectOk(pfk(['evidence', 'template', 'seed']), 'evidence template seed').stdout;
+    assert.match(seedTemplate, /APP_BASE/);
+    const templateJson = JSON.parse(expectOk(pfk(['evidence', 'template', 'steps', '--json']), 'evidence template json').stdout);
+    assert.equal(templateJson.file, 'EVIDENCE_STEPS.json');
+    summary.templates = { readmeChars: readme.length, steps: stepTemplate.steps.length, seedChars: seedTemplate.length };
+    const started = JSON.parse(
+      expectOk(pfk(['evidence', 'start', '--url', url, '--dir', beforeDir, '--size', '900x600', '--position', '20,20', '--settle', '900', '--json'], { timeout: 60000 }), 'evidence start before').stdout,
+    );
+    assert.equal(started.window.width, 900);
+    assert.equal(started.window.height, 600);
+    assert.equal(started.window.x, 20);
+    assert.equal(started.window.y, 20);
+    assert.match(started.display, /^:\d+$/);
+    assert.ok(started.profileDir.startsWith(beforeDir));
+    assert.ok(processAlive(started.chromePid));
+    assert.ok(processAlive(started.xvfbPid));
+    const before = JSON.parse(expectOk(pfk(['evidence', 'shot', beforeSessionFile, join(baseDir, 'before.png'), '--json']), 'evidence shot before').stdout);
+    assert.equal(before.width, 900);
+    assert.equal(before.height, 600);
+    assert.equal(before.bytes, readFileSync(join(baseDir, 'before.png')).length);
+    assert.equal(before.sha256, sha256(readFileSync(join(baseDir, 'before.png'))));
+    const crop = JSON.parse(expectOk(pfk(['evidence', 'shot', beforeSessionFile, join(baseDir, 'crop.png'), '--crop', '0,0,300,200', '--json']), 'evidence shot crop').stdout);
+    assert.equal(crop.width, 300);
+    assert.equal(crop.height, 200);
+    summary.before = { width: before.width, height: before.height, bytes: before.bytes, sha256: before.sha256 };
+    summary.crop = { width: crop.width, height: crop.height, bytes: crop.bytes, sha256: crop.sha256 };
+    const actStepsFile = join(baseDir, 'act-steps.json');
+    writeFileSync(
+      actStepsFile,
+      JSON.stringify({
+        steps: [
+          { op: 'click', x: 120, y: 60 },
+          { op: 'type', text: 'hello', delay: 10 },
+          { op: 'click', x: 120, y: 145 },
+          { op: 'wait', ms: 750 },
+          { op: 'shot', out: 'after.png' },
+        ],
+      }, null, 2) + '\n',
+    );
+    const acted = JSON.parse(expectOk(pfk(['evidence', 'act', beforeSessionFile, actStepsFile, '--json']), 'evidence act').stdout);
+    assert.equal(acted.steps.length, 5);
+    const shotStep = acted.steps[4];
+    assert.equal(shotStep.op, 'shot');
+    assert.equal(shotStep.width, 900);
+    const afterPath = join(beforeDir, 'after.png');
+    assert.ok(existsSync(afterPath));
+    const afterSha = sha256(readFileSync(afterPath));
+    assert.notEqual(afterSha, before.sha256);
+    const stopBefore = stopEvidenceSession(beforeSessionFile);
+    assert.equal(stopBefore.ok, true);
+    assert.deepEqual(stopBefore.remaining, []);
+    assert.equal(processAlive(started.chromePid), false);
+    assert.equal(processAlive(started.xvfbPid), false);
+    assert.deepEqual(processesWithMarker('--user-data-dir=' + started.profileDir), []);
+    summary.stopped.push({ session: 'before', ok: stopBefore.ok, remaining: stopBefore.remaining.length });
+    const motionStarted = JSON.parse(
+      expectOk(pfk(['evidence', 'start', '--url', url, '--dir', motionDir, '--size', '900x600', '--position', '20,20', '--settle', '900', '--json'], { timeout: 60000 }), 'evidence start motion').stdout,
+    );
+    const recordStepsFile = join(baseDir, 'record-steps.json');
+    writeFileSync(recordStepsFile, JSON.stringify({ steps: [{ op: 'click', x: 120, y: 145, at: 0.5 }] }, null, 2) + '\n');
+    const framesDir = join(baseDir, 'motion-frames');
+    const recorded = JSON.parse(
+      expectOk(pfk(['evidence', 'record', motionSessionFile, '--out', framesDir, '--duration', '1.8', '--fps', '25', '--steps', recordStepsFile, '--json'], { timeout: 60000 }), 'evidence record').stdout,
+    );
+    assert.ok(recorded.frameCount >= 20);
+    assert.ok(recorded.metrics.frames >= 20);
+    assert.ok(recorded.metrics.changed_frames > 0);
+    assert.ok(recorded.metrics.trigger_to_first_change_ms !== null);
+    assert.ok(recorded.metrics.visual_change_duration_ms >= 100);
+    assert.ok(recorded.metrics.trigger_to_first_change_ms >= 0);
+    assert.ok(Math.abs(recorded.triggerAt - 0.5) < 0.25);
+    assert.ok(existsSync(join(framesDir, 'frames.json')));
+    assert.ok(existsSync(join(framesDir, 'metrics.json')));
+    const storedMetrics = readJson(join(framesDir, 'metrics.json'));
+    assert.deepEqual(storedMetrics, recorded.metrics);
+    const gifPath = join(baseDir, 'motion.gif');
+    const gifResult = JSON.parse(expectOk(pfk(['evidence', 'gif', framesDir, gifPath, '--fps', '15', '--width', '600', '--json']), 'evidence gif').stdout);
+    assert.equal(gifResult.width, 600);
+    assert.equal(gifResult.height, 400);
+    assert.ok(gifResult.frames >= 2);
+    assert.ok(gifResult.bytes > 1000);
+    assert.equal(gifResult.bytes, readFileSync(gifPath).length);
+    assert.equal(gifResult.sha256, sha256(readFileSync(gifPath)));
+    const gifBytes = readFileSync(gifPath);
+    assert.equal(gifBytes.subarray(0, 6).toString('ascii'), 'GIF89a');
+    assert.equal(gifBytes[6] | (gifBytes[7] << 8), 600);
+    assert.equal(gifBytes[8] | (gifBytes[9] << 8), 400);
+    assert.ok(Math.abs(gifResult.trigger_at_s - recorded.triggerAt) < 0.001);
+    const metricsOut = join(baseDir, 'metrics-cli.json');
+    const metricsCli = JSON.parse(
+      expectOk(pfk(['evidence', 'metrics', framesDir, '--trigger', String(recorded.triggerAt), '--long-frame-ms', '60', '--out', metricsOut, '--json']), 'evidence metrics').stdout,
+    );
+    assert.equal(metricsCli.long_frame_threshold_ms, 60);
+    assert.equal(metricsCli.trigger_to_first_change_ms, recorded.metrics.trigger_to_first_change_ms);
+    assert.equal(metricsCli.visual_change_duration_ms, recorded.metrics.visual_change_duration_ms);
+    assert.deepEqual(readJson(metricsOut), metricsCli);
+    const stopMotion = stopEvidenceSession(motionSessionFile);
+    assert.equal(stopMotion.ok, true);
+    assert.deepEqual(stopMotion.remaining, []);
+    assert.equal(processAlive(motionStarted.chromePid), false);
+    assert.equal(processAlive(motionStarted.xvfbPid), false);
+    assert.deepEqual(processesWithMarker('--user-data-dir=' + motionStarted.profileDir), []);
+    summary.stopped.push({ session: 'motion', ok: stopMotion.ok, remaining: stopMotion.remaining.length });
+    summary.act = { steps: acted.steps.length, afterSha256: afterSha };
+    summary.record = {
+      frameCount: recorded.frameCount,
+      triggerAt: recorded.triggerAt,
+      metrics: {
+        frames: recorded.metrics.frames,
+        capture_fps: recorded.metrics.capture_fps,
+        avg_interval_ms: recorded.metrics.avg_interval_ms,
+        max_interval_ms: recorded.metrics.max_interval_ms,
+        long_frames: recorded.metrics.long_frames,
+        trigger_to_first_change_ms: recorded.metrics.trigger_to_first_change_ms,
+        visual_change_duration_ms: recorded.metrics.visual_change_duration_ms,
+        trigger_to_settled_ms: recorded.metrics.trigger_to_settled_ms,
+        changed_frames: recorded.metrics.changed_frames,
+      },
+    };
+    summary.gif = { width: gifResult.width, height: gifResult.height, frames: gifResult.frames, duration_ms: gifResult.duration_ms, bytes: gifResult.bytes, sha256: gifResult.sha256, trigger_at_s: gifResult.trigger_at_s };
+    summary.metrics_cli = { long_frame_threshold_ms: metricsCli.long_frame_threshold_ms, trigger_to_first_change_ms: metricsCli.trigger_to_first_change_ms };
+    writeFileSync(join(e2eDir, 'evidence-summary.json'), JSON.stringify(summary, null, 2) + '\n');
+    console.log(
+      '✔ e2e evidence passed: 二进制在真实 Xvfb + 非 headless Chrome + xdotool 下完成 doctor/start/shot/裁剪/act 真实输入/record(' +
+        recorded.metrics.frames +
+        ' 帧)/metrics/gif(' +
+        gifResult.frames +
+        ' 帧)/stop 回收；状态机图与 README 模板、端口分配可用',
+    );
+  } finally {
+    stopEvidenceSession(beforeSessionFile);
+    stopEvidenceSession(motionSessionFile);
+    for (const marker of ['--user-data-dir=' + join(beforeDir, 'profile'), '--user-data-dir=' + join(motionDir, 'profile')]) {
+      for (const pid of processesWithMarker(marker)) {
+        try {
+          process.kill(pid, 'SIGKILL');
+        } catch {
+          void 0;
+        }
+      }
+    }
+    if (serverChild.exitCode === null) {
+      serverChild.kill('SIGTERM');
+      await new Promise((resolveClose) => {
+        const timer = setTimeout(() => {
+          try {
+            serverChild.kill('SIGKILL');
+          } catch {
+            void 0;
+          }
+          resolveClose();
+        }, 2000);
+        serverChild.once('exit', () => {
+          clearTimeout(timer);
+          resolveClose();
+        });
+      });
+    }
+  }
+}
+
 const command = process.argv[2];
 try {
   if (command === 'skills') e2eSkills();
   else if (command === 'lint') e2eLint();
   else if (command === 'state-machine') await e2eStateMachine();
   else if (command === 'verify') e2eVerify();
+  else if (command === 'evidence') await e2eEvidence();
   else {
     console.error('未知 e2e 子命令: ' + command);
     process.exit(2);

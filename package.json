@@ -1,6 +1,6 @@
 {
   "name": "project-framework-kit",
-  "version": "0.2.3",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "开发框架：verify / lint / state-machine / skills 的独立 CLI，配套内置 skills 与 AGENTS.md",
@@ -24,7 +24,9 @@
   "dependencies": {
     "@dagrejs/dagre": "^1.1.5",
     "@resvg/resvg-wasm": "^2.6.2",
+    "gifenc": "^1.0.3",
     "typescript": "^5.7.2",
+    "x11": "^4.4.1",
     "yaml": "^2.6.1",
     "zod": "^3.24.1"
   },
