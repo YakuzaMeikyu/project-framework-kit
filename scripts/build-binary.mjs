@@ -3,6 +3,7 @@ import { chmodSync, copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, 
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { binaryFileName, binaryTargets } from './binary-targets.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -12,7 +13,7 @@ const optionValue = (name) => {
 };
 const hostTarget = (process.platform === 'win32' ? 'win' : process.platform) + '-' + process.arch;
 const target = optionValue('--target') ?? hostTarget;
-const supported = new Set(['linux-x64', 'linux-arm64', 'darwin-x64', 'darwin-arm64', 'win-x64', 'win-arm64']);
+const supported = new Set(binaryTargets.map((entry) => entry.target));
 if (!supported.has(target)) {
   console.error('不支持的目标: ' + target + '（可用: ' + [...supported].join(', ') + '）');
   process.exit(2);
@@ -70,7 +71,7 @@ await build({
 const binDir = join(root, 'dist', 'bin');
 mkdirSync(binDir, { recursive: true });
 const extension = target.startsWith('win') ? '.exe' : '';
-const output = join(binDir, 'pfk-' + target + extension);
+const output = join(binDir, binaryFileName(target));
 const configPath = join(seaDir, 'sea-config.json');
 const seaConfig = {
   main: bundle,
