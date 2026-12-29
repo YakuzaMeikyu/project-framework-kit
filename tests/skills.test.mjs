@@ -32,6 +32,7 @@ test('ui-evidence, state-machine skills and AGENTS template encode evidence and 
   assert.match(skill.description, /不入 git/);
   assert.match(skill.description, /贴 PR 附件/);
   assert.match(skill.description, /README/);
+  assert.match(skill.description, /pfk evidence/);
   const head = skill.files.find((file) => file.path === 'SKILL.md');
   assert.ok(head);
   assert.match(head.content, /PR 必须附真实应用的 Before 与 After 截图/);
@@ -52,6 +53,16 @@ test('ui-evidence, state-machine skills and AGENTS template encode evidence and 
   assert.match(head.content, /\.gitignore/);
   assert.match(head.content, /SHA-256/);
   assert.match(head.content, /PR 附件链接/);
+  assert.match(head.content, /pfk evidence doctor/);
+  assert.match(head.content, /pfk evidence start/);
+  assert.match(head.content, /pfk evidence act/);
+  assert.match(head.content, /pfk evidence record/);
+  assert.match(head.content, /pfk evidence gif/);
+  assert.match(head.content, /pfk evidence metrics/);
+  assert.match(head.content, /pfk evidence stop/);
+  assert.match(head.content, /pfk evidence template readme\|steps\|seed/);
+  assert.match(head.content, /未使用 Playwright \/ Puppeteer \/ CDP 或 headless 替代/);
+  assert.match(head.content, /PFK_CHROME/);
   const stateMachine = builtinSkill('state-machine-evidence');
   assert.ok(stateMachine);
   assert.match(stateMachine.description, /GUI 样式与动画效果更新除外/);
@@ -85,6 +96,9 @@ test('ui-evidence, state-machine skills and AGENTS template encode evidence and 
   assert.match(agents, /PR 描述\/评论附件/);
   assert.match(agents, /README\.md/);
   assert.match(agents, /截图与 GIF 不提交进 git/);
+  assert.match(agents, /pfk evidence doctor/);
+  assert.match(agents, /pfk evidence stop/);
+  assert.match(agents, /pfk evidence template readme\|steps\|seed/);
 });
 
 test('templates provide AGENTS.md, an empty verify config, and a PR template', () => {
@@ -106,6 +120,20 @@ test('templates provide AGENTS.md, an empty verify config, and a PR template', (
   assert.match(prTemplate, /不提交进 git/);
   assert.match(prTemplate, /README\.md/);
   assert.match(prTemplate, /SHA-256/);
+  const evidenceReadme = loadTemplate('EVIDENCE_README.md');
+  assert.match(evidenceReadme, /pfk evidence doctor/);
+  assert.match(evidenceReadme, /pfk evidence start/);
+  assert.match(evidenceReadme, /pfk evidence act/);
+  assert.match(evidenceReadme, /pfk evidence record/);
+  assert.match(evidenceReadme, /pfk evidence gif/);
+  assert.match(evidenceReadme, /pfk evidence metrics/);
+  assert.match(evidenceReadme, /pfk evidence stop/);
+  const evidenceSteps = JSON.parse(loadTemplate('EVIDENCE_STEPS.json'));
+  assert.ok(Array.isArray(evidenceSteps.steps) && evidenceSteps.steps.length > 0);
+  assert.ok(evidenceSteps.steps.some((step) => step.op === 'shot'));
+  const evidenceSeed = loadTemplate('EVIDENCE_SEED.mjs');
+  assert.match(evidenceSeed, /APP_BASE/);
+  assert.match(evidenceSeed, /fetch\(/);
 });
 
 test('repository PR template stays byte-identical to the builtin template', () => {
