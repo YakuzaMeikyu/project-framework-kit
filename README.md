@@ -385,6 +385,17 @@ pfk state-machine view --port 4389
   - `evidence-cli-contract`（12 状态 / 14 迁移，PNG 3176×4110，SHA-256 `0b0a47f72cf457134b57bd17d3af25bbe46a25703aa33ae311f93ce57cc36a4c`；SVG SHA-256 `9e0ec6b36b6b0b5437c2c728aa66180db45a480cb56e2ac682f433c40b85e82c`）：`pfk evidence` 命令分发、参数校验与退出码，template 输出内嵌 README/steps/seed 模板，port 分配空闲端口。
   - `evidence-packaging-guards`（14 状态 / 13 迁移，PNG 9396×2392，SHA-256 `e5f7b7eed30f89eb0a3bf2d2bfb75c642d7733b354d57a40262e54b673f2e9c8`；SVG SHA-256 `c6868a7f88d61269e01ba0f425f7d48b6068de438afd4e98402bf9980cece93d`）：模板、x11 客户端与 gifenc 随二进制内嵌；`ui-evidence` skill/AGENTS 模板要求；单元测试与 scripts/e2e.mjs evidence 真实窗口守卫；verify.config.json 的 checks/artifacts 与 CI 安装 xvfb/xdotool。
 
+0.3.0 将 pfk 以 scoped npm 包 `@yakuzaryo/project-framework-kit`（v0.3.0）发布（`package.json` 清单/publishConfig/prepack、外置依赖的 `dist/cli.js` bundle、`@resvg/resvg-wasm` 解析、`v*` tag 发布工作流、`tests/package.test.mjs` 包清单/打包/无 SEA 运行守卫）后，由 subagent 直接读取实现提交 `4cf7f9b` 的源码、测试与 diff 后绘制，存于 `state-machine-evidence/acceptance/npm-publish/`（kind=feature，ref=`v0.3.0`；按 0.2.3 规则 PNG/SVG/HTML 不入库，通过 PR 附件展示）：
+
+- 定义：`state-machine-evidence/acceptance/npm-publish/acceptance.yaml`（17751 bytes，SHA-256 `cdf7843ecc19b16f7cfab8b8f180b58873b57c1e2a383bcf39f13a548b8ee46e`）
+- 证据记录：`state-machine-evidence/acceptance/npm-publish/evidence.json`（3382 bytes，SHA-256 `68b2d1aeca796b98905b2497175f3c53731594a1723a24b273572c2bc86fa8a8`）
+- 说明与附件链接：`state-machine-evidence/acceptance/npm-publish/README.md`
+- PR 附件（PNG/SVG，GitHub 托管，不提交进 git）：[PR #7 证据评论](https://github.com/YakuzaMeikyu/project-framework-kit/pull/7#issuecomment-8182849961)
+- 3 张状态机图（PNG/SVG 贴 PR 附件，不提交进 git）：
+  - `manifest-guard`（10 状态 / 13 迁移，PNG 5250×2686，SHA-256 `26b5a2aa8fa27ddc44d4631e009973c1bc422d141eaf98f73cdc705fb3181a9b`；SVG SHA-256 `89185c33f75b902386f6c43fd030c9b4c8ee244c547f450fa8acadd640f1688a`）：package.json/package-lock.json 与版本同步、发布工作流文本与 README 安装命令守卫，任一项失配即失败。
+  - `bundle-pack-runtime`（12 状态 / 16 迁移，PNG 8406×2790，SHA-256 `cbad789ec139ba6387321e827bad79a6b9f173c580d4c919293ea5d6556d7944`；SVG SHA-256 `cfe87bd2bf8f1c21e666235a06295df4694c7e076b738a7d2bb5d1fc139b1e14`）：esbuild 外置依赖构建 `dist/cli.js`、`npm pack --dry-run` 文件清单白名单，以及无 SEA 资源下 version/skills/init/state-machine render 运行与失败分支。
+  - `tag-publish-workflow`（11 状态 / 14 迁移，PNG 7290×2594，SHA-256 `156285b22b4efebd7821abf82615eb36edc00f568bc8dd896b243f91be25c05e`；SVG SHA-256 `c400d304f89dab863d75b70630d5b12eb531fab7b038ce029990f42ede95b6e1`）：`v*` tag 校验版本、lint/typecheck/test，npm 已存在同版本跳过，否则 `npm publish --access public --provenance`（NPM_TOKEN 或 Trusted Publishing）。
+
 ## 开发本仓库
 
 ```bash
@@ -408,7 +419,7 @@ npm run verify -- run --feature framework
 
 - `check`（ubuntu）：`npm ci` → `lint` → `typecheck` → `test` → `build:binary` → 安装 `xvfb`/`xdotool` → `npm run verify -- run --feature framework`；上传验证证据与状态机证据 artifact。
 - `binaries`（ubuntu-latest → linux-x64、windows-latest → win-x64）：分别在各自平台构建 `pfk-<target>`，执行 `--version` 与 `skills list` 冒烟测试并上传 artifact。当前 CI 矩阵包含 linux-x64 与 win-x64；macOS 可在本机运行 `npm run build:binary` 构建。
-- `release`（仅 `v*` tag）：汇总矩阵构建出的二进制（linux-x64、win-x64），`gh release create` 发布 GitHub Release（如 `v0.2.3`）。
+- `release`（仅 `v*` tag）：汇总矩阵构建出的二进制（linux-x64、win-x64），`gh release create` 发布 GitHub Release（如 `v0.3.0`）。
 
 `.github/workflows/publish.yml`（仅 `v*` tag）：
 

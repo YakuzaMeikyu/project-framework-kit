@@ -1,0 +1,380 @@
+schema_version: 1
+acceptance:
+  kind: feature
+  id: npm-publish
+  title: "npm 发布 @yakuzaryo/project-framework-kit（v0.3.0）"
+  ref: "v0.3.0"
+machines:
+  - id: manifest-guard
+    title: "包清单、版本与 lockfile 同步及测试守卫"
+    audience: "AI 提交者 / 验收者"
+    summary: "tests/package.test.mjs 顺序校验 package.json、package-lock.json、发布工作流文本与 README 安装说明；覆盖断言失败与修正后重跑。"
+    direction: LR
+    initial: manifest-read
+    states:
+      - id: manifest-read
+        label: "读取包清单并断言"
+        note: "tests/package.test.mjs 断言 name、version、无 private、bin、files、prepack、publishConfig、repository、homepage、bugs、license、engines"
+        tone: neutral
+      - id: manifest-fail
+        label: "包清单断言失败"
+        note: "assert.equal/deepEqual 抛错；node --test 以非 0 退出"
+        tone: danger
+      - id: manifest-ok
+        label: "包清单符合发布形态"
+        note: "scoped 名 @yakuzaryo/project-framework-kit、version 与 src/version.ts 的 VERSION 一致、bin pfk 指向 dist/cli.js、files 只含 dist/cli.js/.agents/skills/templates/assets"
+        tone: info
+      - id: lock-fail
+        label: "lockfile 失配"
+        note: "package-lock.json 的 name/version 或 packages 根条目 name/version 与 VERSION 不一致"
+        tone: danger
+      - id: lock-ok
+        label: "lockfile 版本同步"
+        note: "lock.name、lock.version、lock.packages 根条目 name/version 均等于包清单与 VERSION"
+        tone: info
+      - id: workflow-fail
+        label: "发布工作流文本守卫失败"
+        note: "publish.yml 缺少 tags/v*、id-token: write、npm publish --access public --provenance 或 NODE_AUTH_TOKEN"
+        tone: danger
+      - id: workflow-ok
+        label: "发布工作流文本守卫通过"
+        note: "publish.yml 匹配 tags、v*、id-token: write、npm publish --access public --provenance 与 NODE_AUTH_TOKEN"
+        tone: info
+      - id: readme-fail
+        label: "README 安装说明失配"
+        note: "README 缺少 npm install -g @yakuzaryo/project-framework-kit 或 npx @yakuzaryo/project-framework-kit"
+        tone: danger
+      - id: readme-ok
+        label: "README 安装说明守卫通过"
+        note: "README 匹配全局安装与 npx 两种 npm 用法"
+        tone: info
+      - id: guard-pass
+        label: "清单守卫通过"
+        note: "该测试通过；包清单、lockfile、工作流与 README 文本一致"
+        tone: success
+    transitions:
+      - from: manifest-read
+        to: manifest-ok
+        event: "npm test 运行包清单测试"
+        guard: "name、version、无 private、bin、files、prepack、publishConfig、repository、homepage、bugs、license、engines 断言全部通过"
+        action: "继续校验 package-lock.json"
+      - from: manifest-read
+        to: manifest-fail
+        event: "包清单断言"
+        guard: "任一断言不成立"
+        action: "断言抛错；node --test exit 非 0"
+      - from: manifest-fail
+        to: manifest-read
+        event: "修正 package.json 后重跑测试"
+        action: "重新执行 npm test"
+      - from: manifest-ok
+        to: lock-ok
+        event: "读取 package-lock.json"
+        guard: "lock.name、lock.version、packages 根条目 name/version 等于 VERSION 与包清单"
+        action: "继续校验发布工作流文本"
+      - from: manifest-ok
+        to: lock-fail
+        event: "对照 lockfile"
+        guard: "name 或 version 与 VERSION、package.json 不一致"
+        action: "断言抛错；node --test exit 非 0"
+      - from: lock-fail
+        to: manifest-read
+        event: "同步 lockfile 后重跑测试"
+        action: "重新执行 npm test"
+      - from: lock-ok
+        to: workflow-ok
+        event: "读取 .github/workflows/publish.yml"
+        guard: "匹配 tags、v*、id-token: write、npm publish --access public --provenance、NODE_AUTH_TOKEN"
+        action: "继续校验 README 安装说明"
+      - from: lock-ok
+        to: workflow-fail
+        event: "校验工作流文本"
+        guard: "任一正则不匹配"
+        action: "断言抛错；node --test exit 非 0"
+      - from: workflow-fail
+        to: manifest-read
+        event: "补齐 publish.yml 后重跑测试"
+        action: "重新执行 npm test"
+      - from: workflow-ok
+        to: readme-ok
+        event: "读取 README.md"
+        guard: "匹配 npm install -g 与 npx 的 scoped 包名"
+        action: "测试通过"
+      - from: workflow-ok
+        to: readme-fail
+        event: "校验 README 文本"
+        guard: "缺少 npm 安装命令"
+        action: "断言抛错；node --test exit 非 0"
+      - from: readme-fail
+        to: manifest-read
+        event: "修正 README 后重跑测试"
+        action: "重新执行 npm test"
+      - from: readme-ok
+        to: guard-pass
+        event: "该测试结束"
+        action: "node --test 记录通过"
+    notes:
+      - "同一测试同时守卫 package.json、package-lock.json、publish.yml 文本与 README 安装命令；任一断言失败即 node --test exit 非 0。"
+      - "VERSION 来自 src/version.ts（0.3.0）；package.json 与 package-lock.json 与之保持一致，package.json 不再保留 private 字段。"
+      - "package.json 的 publishConfig 固定 access=public、registry=https://registry.npmjs.org，prepack 为 npm run build，files 限定为 dist/cli.js、.agents/skills、templates、assets。"
+      - "工作流与 README 文本由同一测试按正则断言，不依赖网络或 npm registry。"
+  - id: bundle-pack-runtime
+    title: "npm bundle 构建、打包文件清单与无 SEA 运行"
+    audience: "AI 提交者 / 验收者"
+    summary: "esbuild 构建 external 依赖的 dist/cli.js，npm pack --dry-run 校验文件清单，再以 node 直接运行 bundle 验证 version、skills list、init 与 state-machine render；覆盖构建、打包与运行失败分支。"
+    direction: LR
+    initial: build-start
+    states:
+      - id: build-start
+        label: "运行 npm run build 或 prepack"
+        note: "scripts/build.mjs 入口为 src/cli.ts，outfile 为 dist/cli.js"
+        tone: neutral
+      - id: build-fail
+        label: "bundle 构建失败"
+        note: "esbuild 或文件写入抛错；exit 非 0；buildBundle 的 expectOk 抛错"
+        tone: danger
+      - id: built
+        label: "dist/cli.js 生成"
+        note: "bundle 为 ESM、packages external、platform node、target node20；banner 注入 shebang 并 chmod 755；构建前不清空 dist"
+        tone: info
+      - id: pack-list
+        label: "npm pack --dry-run --json --ignore-scripts"
+        note: "只读取打包文件清单，不生成 tgz；测试忽略 prepack 脚本"
+        tone: info
+      - id: pack-fail
+        label: "打包文件清单断言失败"
+        note: "缺必需文件或包含 state-machine-evidence/、tests/、src/、scripts/、.github/ 前缀；断言抛错，exit 非 0"
+        tone: danger
+      - id: packed
+        label: "打包清单符合发布约定"
+        note: "含 dist/cli.js、package.json、README.md、LICENSE、4 个内置 SKILL.md、templates 3 个文件、assets/fonts 5 个文件"
+        tone: info
+      - id: cli-version
+        label: "node 直接运行 dist/cli.js"
+        note: "--version 输出 pfk 0.3.0；version --json 输出 {name:pfk, product:project-framework-kit, version:0.3.0}"
+        tone: info
+      - id: cli-fail
+        label: "bundle 命令失败"
+        note: "命令 exit 非 0、输出不匹配或 JSON 结构不符；expectOk/assert 抛错"
+        tone: danger
+      - id: skills-init
+        label: "skills list 与 init 输出校验"
+        note: "skills list --json 返回 4 个内置 skill；init <dir> --json 写 4 个 skill、AGENTS.md、verify.config.json、PR 模板，AGENTS.md 与 templates/AGENTS.md 逐字节一致"
+        tone: info
+      - id: render
+        label: "无 SEA 资源渲染状态机"
+        note: "state-machine render 临时定义；isSea() 为 false 时从包内读 assets/fonts、templates、.agents/skills，并用 createRequire 解析 @resvg/resvg-wasm/index_bg.wasm"
+        tone: info
+      - id: render-fail
+        label: "渲染失败或证据哈希失配"
+        note: "render exit 非 0，或 flow.png/flow.svg 的 SHA-256 与 evidence.json 记录不一致"
+        tone: danger
+      - id: bundle-pass
+        label: "bundle 运行验证通过"
+        note: "该测试通过；npm 包运行不依赖 SEA getAsset"
+        tone: success
+    transitions:
+      - from: build-start
+        to: built
+        event: "node scripts/build.mjs"
+        guard: "esbuild 成功写出 dist/cli.js 并 chmod 755"
+        action: "打印 built dist/cli.js"
+      - from: build-start
+        to: build-fail
+        event: "执行构建"
+        guard: "esbuild 或文件操作抛错"
+        action: "进程 exit 非 0"
+      - from: build-fail
+        to: build-start
+        event: "修正源码或依赖后重跑构建"
+        action: "重新执行 node scripts/build.mjs"
+      - from: built
+        to: pack-list
+        event: "npm pack --dry-run --json --ignore-scripts"
+        guard: "构建产物存在（assert existsSync）"
+        action: "解析 --json 的第一个包条目的 files 列表"
+      - from: pack-list
+        to: packed
+        event: "校验打包文件"
+        guard: "必需文件齐全且不含 state-machine-evidence/、tests/、src/、scripts/、.github/ 前缀"
+        action: "继续运行 bundle"
+      - from: pack-list
+        to: pack-fail
+        event: "校验打包文件"
+        guard: "缺少必需文件、包含开发目录或 npm pack exit 非 0"
+        action: "断言抛错；测试失败"
+      - from: pack-fail
+        to: build-start
+        event: "调整 files 或产物后重跑"
+        action: "重新构建并校验打包清单"
+      - from: packed
+        to: cli-version
+        event: "node dist/cli.js --version"
+        guard: "dist/cli.js 可执行且 node 可加载 external 依赖"
+        action: "校验 --version 与 version --json"
+      - from: cli-version
+        to: skills-init
+        event: "skills list --json 与 init <dir> --json"
+        guard: "版本输出等于 pfk 0.3.0 且 JSON 字段匹配"
+        action: "校验 4 个内置 skill 与 init 写入结果"
+      - from: cli-version
+        to: cli-fail
+        event: "bundle 版本命令"
+        guard: "exit 非 0 或输出不匹配"
+        action: "expectOk/assert 抛错"
+      - from: cli-fail
+        to: build-start
+        event: "修正 bundle 或依赖解析后重跑"
+        action: "重新构建并运行 bundle 测试"
+      - from: skills-init
+        to: render
+        event: "state-machine render 临时验收定义"
+        guard: "init 写出 4 个 skill、AGENTS.md、verify.config.json 与 PR 模板，内容与 templates 一致"
+        action: "读取 evidence.json 与 flow.png/flow.svg"
+      - from: skills-init
+        to: cli-fail
+        event: "skills 或 init"
+        guard: "exit 非 0、skill 集合不符或 init 输出状态不符"
+        action: "expectOk/assert 抛错"
+      - from: render
+        to: bundle-pass
+        event: "校验渲染证据"
+        guard: "evidence.acceptance.id 为 demo，且 PNG/SVG 的 SHA-256 等于 evidence.json 记录"
+        action: "该测试通过"
+      - from: render
+        to: render-fail
+        event: "渲染或校验证据"
+        guard: "render exit 非 0、字体/wasm 加载失败或哈希不一致"
+        action: "测试失败"
+      - from: render-fail
+        to: build-start
+        event: "修正资源解析或打包内容后重跑"
+        action: "重新构建并运行 bundle 测试"
+    notes:
+      - "scripts/build.mjs 用 esbuild 打包并设置 packages: external；npm 包运行时依赖由 npm 安装，不再把依赖打进单文件。"
+      - "npm pack --dry-run --json --ignore-scripts 只列文件清单；真实 npm publish 由 prepack 触发 npm run build。"
+      - "无 SEA 时 assets.ts 从包内读取 .agents/skills、templates 与 assets/fonts，并通过 createRequire(import.meta.url).resolve 定位 @resvg/resvg-wasm 的 index_bg.wasm。"
+      - "测试用临时目录承载 init 与 render 输出，退出前清理；bundle 运行只依赖 node 与已安装依赖。"
+  - id: tag-publish-workflow
+    title: "v* tag 触发 npm 发布工作流"
+    audience: "AI 提交者 / 验收者"
+    summary: "v* tag 触发 publish.yml：校验 tag 与 package 版本一致，安装并执行 lint/typecheck/test，npm view 已存在则跳过，否则以 provenance 发布。"
+    direction: LR
+    initial: tag-push
+    states:
+      - id: tag-push
+        label: "推送 v* tag"
+        note: "on.push.tags 匹配 v*；permissions 为 contents: read 与 id-token: write"
+        tone: neutral
+      - id: checkout
+        label: "checkout 与 setup-node"
+        note: "actions/checkout@v4；actions/setup-node@v4（node 26、registry-url npmjs、cache npm）"
+        tone: neutral
+      - id: tag-mismatch
+        label: "tag 与版本不一致"
+        note: "test 命令比较 v 前缀 tag 与 package.json version，失败则 workflow 失败"
+        tone: danger
+      - id: env-ready
+        label: "tag 版本校验通过"
+        note: "tag 名等于 v 加 package.json version（当前 v0.3.0）"
+        tone: info
+      - id: step-fail
+        label: "安装、lint、typecheck 或 test 失败"
+        note: "npm ci --no-audit --no-fund、npm run lint、npm run typecheck、npm test 任一 exit 非 0"
+        tone: danger
+      - id: tested
+        label: "安装与检查全部通过"
+        note: "npm ci 后依次执行 lint、typecheck、npm test 均 exit 0"
+        tone: info
+      - id: publish-check
+        label: "检查 npm 同版本是否已发布"
+        note: "node 读取 package.json 拼出 name@version，npm view 查询 registry.npmjs.org"
+        tone: info
+      - id: already
+        label: "已发布则跳过"
+        note: "npm view exit 0 时 echo 已发布，不执行 npm publish"
+        tone: warning
+      - id: published
+        label: "执行 npm publish"
+        note: "npm publish --access public --provenance --registry=https://registry.npmjs.org；NODE_AUTH_TOKEN 来自 secrets.NPM_TOKEN；prepack 触发构建"
+        tone: info
+      - id: publish-fail
+        label: "npm publish 失败"
+        note: "npm publish exit 非 0（token、provenance 或网络问题），workflow 失败"
+        tone: danger
+      - id: done
+        label: "发布 workflow 成功"
+        note: "已发布跳过分支与 publish 成功分支均以 exit 0 结束"
+        tone: success
+    transitions:
+      - from: tag-push
+        to: checkout
+        event: "push v* tag"
+        action: "启动 publish workflow 的 npm job"
+      - from: checkout
+        to: env-ready
+        event: "check tag matches package version"
+        guard: "v 加 package.json version 等于 GITHUB_REF_NAME"
+        action: "继续执行依赖安装"
+      - from: checkout
+        to: tag-mismatch
+        event: "check tag matches package version"
+        guard: "tag 与 package.json version 不一致"
+        action: "test 失败；workflow 失败"
+      - from: tag-mismatch
+        to: tag-push
+        event: "修正版本或 tag 后重新推送 v* tag"
+        action: "重新触发 workflow"
+      - from: env-ready
+        to: tested
+        event: "npm ci、lint、typecheck、test"
+        guard: "四步全部 exit 0"
+        action: "进入 publish to npm 步骤"
+      - from: env-ready
+        to: step-fail
+        event: "执行安装与检查"
+        guard: "任一命令 exit 非 0"
+        action: "workflow 失败，不执行发布"
+      - from: step-fail
+        to: tag-push
+        event: "修复后重新推送 v* tag"
+        action: "重新触发 workflow"
+      - from: tested
+        to: publish-check
+        event: "publish to npm 步骤"
+        guard: "NODE_AUTH_TOKEN 注入 secrets.NPM_TOKEN"
+        action: "计算 name@version 并查询 npm view"
+      - from: publish-check
+        to: already
+        event: "npm view 查询"
+        guard: "同版本已存在（npm view exit 0）"
+        action: "打印已发布并跳过 npm publish"
+      - from: publish-check
+        to: published
+        event: "npm view 查询"
+        guard: "同版本不存在（npm view exit 非 0）"
+        action: "执行 npm publish --access public --provenance"
+      - from: already
+        to: done
+        event: "跳过发布步骤结束"
+        action: "workflow exit 0"
+      - from: published
+        to: done
+        event: "npm publish"
+        guard: "publish exit 0"
+        action: "包发布到 registry.npmjs.org"
+      - from: published
+        to: publish-fail
+        event: "npm publish"
+        guard: "publish exit 非 0"
+        action: "workflow 失败"
+      - from: publish-fail
+        to: tag-push
+        event: "修复 token、provenance 或版本后重跑"
+        action: "重新推送 v* tag 触发 workflow"
+    notes:
+      - "workflow 声明 contents: read 与 id-token: write；provenance 发布依赖 id-token。"
+      - "版本校验在 npm ci 之前执行，tag 与 package.json version 不一致时直接失败。"
+      - "检查顺序为 npm ci --no-audit --no-fund、npm run lint、npm run typecheck、npm test，之后才进入 publish to npm。"
+      - "发布幂等：npm view 在 registry.npmjs.org 查到同版本就跳过，否则执行 npm publish --access public --provenance。"
+      - "发布物由 prepack 触发 npm run build 生成 dist/cli.js，并由 package.json files 限定打包范围。"
