@@ -482,10 +482,19 @@ function processAlive(pid) {
   if (typeof pid !== 'number' || pid <= 0) return false;
   try {
     process.kill(pid, 0);
-    return true;
   } catch (error) {
     return error.code === 'EPERM';
   }
+  if (existsSync('/proc/' + pid + '/stat')) {
+    try {
+      const stat = readFileSync('/proc/' + pid + '/stat', 'utf8');
+      const close = stat.lastIndexOf(')');
+      if (close >= 0 && stat.slice(close + 2).startsWith('Z')) return false;
+    } catch {
+      return false;
+    }
+  }
+  return true;
 }
 
 function processesWithMarker(marker) {

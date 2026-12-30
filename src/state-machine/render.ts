@@ -4,10 +4,14 @@ import { loadFontBuffers, loadResvgWasm } from '../assets.js';
 import { terminalStates, KIND_LABELS, type AcceptanceDocument, type MachineSpec, type StateSpec, type Tone, type TransitionSpec } from './schema.js';
 import { VERSION } from '../version.js';
 
-export const NODE_WIDTH = 252;
+export const NODE_WIDTH = 212;
 const TITLE_FONT = 28;
 const SUMMARY_FONT = 13.5;
 const EDGE_FONT = 11.5;
+const NODE_LABEL_UNITS = 23;
+const NODE_LABEL_LINES = 2;
+const EDGE_EVENT_UNITS = 26;
+const EDGE_GUARD_UNITS = 24;
 const FONT_STACK = "'Noto Sans CJK SC','Noto Sans SC','Microsoft YaHei','WenQuanYi Micro Hei','Segoe UI',sans-serif";
 const MONO_STACK = "'DejaVu Sans Mono','Cascadia Mono','Consolas','SFMono-Regular','Menlo','Noto Sans CJK SC',monospace";
 
@@ -104,6 +108,14 @@ export function wrapText(value: string, maxUnits: number): string[] {
   return result.length ? result : [''];
 }
 
+export function compactLines(value: string, maxUnits: number, maxLines: number): string[] {
+  const lines = wrapText(value, maxUnits);
+  if (lines.length <= maxLines) return lines;
+  const kept = lines.slice(0, maxLines);
+  kept[maxLines - 1] = truncateUnits(kept[maxLines - 1] + '…', maxUnits);
+  return kept;
+}
+
 function round(value: number): number {
   return Math.round(value * 100) / 100;
 }
@@ -121,24 +133,30 @@ interface NodeMetrics {
   width: number;
   height: number;
   labelLines: string[];
-  noteLines: string[];
   topPad: number;
 }
 
-interface EdgeLine { text: string; kind: 'event' | 'guard' | 'action'; }
+interface EdgeLine { text: string; kind: 'event' | 'guard'; }
+
+function singleLine(value: string): string {
+  return value.replace(/\s+/g, ' ').trim();
+}
 
 function edgeLines(transition: TransitionSpec): EdgeLine[] {
   const lines: EdgeLine[] = [];
-  for (const part of wrapText(transition.event, 26)) lines.push({ text: part, kind: 'event' });
+  lines.push({ text: truncateUnits(singleLine(transition.event), EDGE_EVENT_UNITS), kind: 'event' });
   if (transition.guard) {
-    const parts = wrapText(transition.guard, 23);
-    for (let i = 0; i < parts.length; i++) lines.push({ text: (i === 0 ? '[' : '') + parts[i] + (i === parts.length - 1 ? ']' : ''), kind: 'guard' });
-  }
-  if (transition.action) {
-    const parts = wrapText(transition.action, 24);
-    for (let i = 0; i < parts.length; i++) lines.push({ text: (i === 0 ? '/ ' : '') + parts[i], kind: 'action' });
+    const guard = truncateUnits(singleLine(transition.guard), EDGE_GUARD_UNITS - 2);
+    lines.push({ text: '[' + guard + ']', kind: 'guard' });
   }
   return lines;
+}
+
+function edgeTitle(transition: TransitionSpec): string {
+  const parts = [transition.event];
+  if (transition.guard) parts.push('[' + transition.guard + ']');
+  if (transition.action) parts.push('/ ' + transition.action);
+  return parts.join(' ');
 }
 
 function edgeWidth(lines: EdgeLine[]): number {
@@ -151,12 +169,11 @@ function edgeHeight(lines: EdgeLine[]): number {
 }
 
 function measureNode(state: StateSpec, initial: string, terminals: Set<string>): NodeMetrics {
-  const labelLines = wrapText(state.label, 27);
-  const noteLines = state.note ? wrapText(state.note, 36) : [];
+  const labelLines = compactLines(state.label, NODE_LABEL_UNITS, NODE_LABEL_LINES);
   const hasBadge = state.id === initial || terminals.has(state.id);
-  const topPad = hasBadge ? 31 : 16;
-  const height = topPad + labelLines.length * 22 + (noteLines.length ? 6 + noteLines.length * 16 : 0) + 16;
-  return { state, width: NODE_WIDTH, height, labelLines, noteLines, topPad };
+  const topPad = hasBadge ? 31 : 14;
+  const height = topPad + labelLines.length * 22 + 14;
+  return { state, width: NODE_WIDTH, height, labelLines, topPad };
 }
 
 export interface SvgResult { svg: string; width: number; height: number; }
@@ -258,7 +275,10 @@ export function renderMachineSvg(document: AcceptanceDocument, machine: MachineS
     edgeInfo.push({ transition, lines: transitionLines[i], points, labelX, labelY });
     if (points.length) {
       const d = 'M ' + points.map((p) => n(p.x) + ' ' + n(p.y)).join(' L ');
+      out.push('<g data-transition="' + escapeXml(transition.from + '->' + transition.to) + '">');
+      out.push('<title>' + escapeXml(edgeTitle(transition)) + '</title>');
       out.push('<path d="' + d + '" fill="none" stroke="#6e7781" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#' + arrowId + ')"/>');
+      out.push('</g>');
     }
   }
 
@@ -272,6 +292,7 @@ export function renderMachineSvg(document: AcceptanceDocument, machine: MachineS
     const isInitial = metric.state.id === machine.initial;
     const isTerminal = terminals.has(metric.state.id);
     out.push('<g data-state="' + escapeXml(metric.state.id) + '">');
+    out.push('<title>' + escapeXml(metric.state.note ? metric.state.label + '：' + metric.state.note : metric.state.label) + '</title>');
     out.push('<rect x="' + n(left) + '" y="' + n(top) + '" width="' + metric.width + '" height="' + n(metric.height) + '" rx="15" fill="' + palette.fill + '" stroke="' + (isInitial ? palette.accent : palette.stroke) + '" stroke-width="' + (isInitial ? 2.4 : 1.3) + '"/>');
     if (isTerminal) out.push('<rect x="' + n(left + 4) + '" y="' + n(top + 4) + '" width="' + n(metric.width - 8) + '" height="' + n(metric.height - 8) + '" rx="11" fill="none" stroke="' + palette.stroke + '" stroke-width="1" opacity="0.8"/>');
     const badges: Array<{ text: string; fill: string }> = [];
@@ -289,13 +310,6 @@ export function renderMachineSvg(document: AcceptanceDocument, machine: MachineS
       out.push(textNode(x, baseline, line, 16, '#1f2328', 700, 'middle'));
       baseline += 22;
     }
-    if (metric.noteLines.length) {
-      baseline = top + metric.topPad + metric.labelLines.length * 22 + 6 + 11.5;
-      for (const line of metric.noteLines) {
-        out.push(textNode(x, baseline, line, 11.8, '#57606a', 400, 'middle'));
-        baseline += 16;
-      }
-    }
     out.push('</g>');
   }
 
@@ -307,7 +321,7 @@ export function renderMachineSvg(document: AcceptanceDocument, machine: MachineS
     const top = info.labelY - h / 2;
     out.push('<rect x="' + n(left) + '" y="' + n(top) + '" width="' + w + '" height="' + h + '" rx="7" fill="#ffffff" stroke="#d0d7de" stroke-width="0.9"/>');
     for (let i = 0; i < lines.length; i++) {
-      const color = lines[i].kind === 'guard' ? '#8250df' : lines[i].kind === 'action' ? '#0969da' : '#1f2328';
+      const color = lines[i].kind === 'guard' ? '#8250df' : '#1f2328';
       out.push(textNode(info.labelX, top + 16 + i * 15, lines[i].text, EDGE_FONT, color, lines[i].kind === 'event' ? 650 : 500, 'middle'));
     }
   }

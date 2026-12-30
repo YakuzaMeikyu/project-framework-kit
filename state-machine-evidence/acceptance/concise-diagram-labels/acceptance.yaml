@@ -1,0 +1,337 @@
+schema_version: 1
+acceptance:
+  kind: feature
+  id: concise-diagram-labels
+  title: "状态机图精简：节点 label 与单行 event/guard（v0.3.1）"
+  ref: "v0.3.1"
+machines:
+  - id: concise-labels
+    title: "简化渲染：节点 label 与单行 event/guard"
+    audience: "审核者 / AI 提交者"
+    summary: "renderMachineSvg 只画节点 label（最多两行，超出省略）与单行 event/[guard]；节点 note 与迁移 action 不在图内排字，完整文本保留在 YAML 与 SVG <title>；节点宽 212；PNG 2×。"
+    direction: LR
+    initial: input
+    states:
+      - id: input
+        label: "读取状态机定义"
+        note: "renderMachineSvg 基于 machine.states 与 machine.transitions 渲染；NODE_WIDTH 固定 212；terminalStates 决定终态徽标；machine.notes 作为图下说明另行排版"
+        tone: neutral
+      - id: node-label
+        label: "measureNode 压缩节点 label"
+        note: "compactLines(state.label, NODE_LABEL_UNITS=23, NODE_LABEL_LINES=2)；wrapText 按显示宽度换行，中文等宽字符按 2 units 计"
+        tone: info
+      - id: node-fit
+        label: "label 不超过两行"
+        note: "wrapText 行数 ≤ 2 时原样保留换行结果；节点高度 topPad + 行数 × 22 + 14，topPad 有徽标 31、否则 14"
+        tone: success
+      - id: node-truncated
+        label: "label 超过两行，末行省略"
+        note: "compactLines 只保留前 2 行，末行经 truncateUnits 追加或截断为 …，不超过 NODE_LABEL_UNITS=23"
+        tone: warning
+      - id: node-title
+        label: "节点 <title> 保留 label：note"
+        note: "state.note 存在时 <title> 为 label：note，否则为 label；note 不再输出为图内 <text>"
+        tone: neutral
+      - id: edge-event
+        label: "event 单行化与截断"
+        note: "singleLine 合并空白后 truncateUnits(event, EDGE_EVENT_UNITS=26)；超出 26 units 时以 … 结尾"
+        tone: info
+      - id: edge-event-fit
+        label: "event 单行未超长"
+        tone: neutral
+      - id: edge-event-truncated
+        label: "event 超长省略"
+        note: "图内显示行以 … 结尾；完整 event 仍保留在 SVG <title>"
+        tone: warning
+      - id: edge-guard
+        label: "guard 单行化与截断"
+        note: "存在 transition.guard 时 singleLine 后 truncateUnits 到 EDGE_GUARD_UNITS-2=22，再包成单行 [guard]"
+        tone: info
+      - id: edge-guard-truncated
+        label: "guard 超长省略"
+        note: "方括号内以 … 结尾；完整 guard 仍在 <title>"
+        tone: warning
+      - id: edge-no-guard
+        label: "无 guard 仅显示 event"
+        note: "transition.guard 为空时连线标签只有 event 一行"
+        tone: neutral
+      - id: edge-title
+        label: "连线 <title> 保留完整文本"
+        note: "edgeTitle 拼接完整 event、[guard] 与 / action，不截断；悬停提示包含原文"
+        tone: success
+      - id: action-hidden
+        label: "action 不画进图内"
+        note: "action 只出现在 <title> 的 / action 部分，不生成图内 <text>；节点 note 同理"
+        tone: neutral
+      - id: svg-output
+        label: "输出 SVG 与 2× PNG"
+        note: "SVG metadata 与页脚记录 generator state-machine-evidence@0.3.1；renderMachine 以 PNG_SCALE=2 交给 resvg 渲染 PNG"
+        tone: success
+    transitions:
+      - from: input
+        to: node-label
+        event: "渲染每个 state"
+        guard: "state.label 非空"
+        action: "compactLines(label, 23, 2) 计算节点行数"
+      - from: node-label
+        to: node-fit
+        event: "label 换行结果不超过 2 行"
+        guard: "wrapText(label, 23) 行数 ≤ 2"
+        action: "按行数计算节点高度"
+      - from: node-label
+        to: node-truncated
+        event: "label 换行结果超过 2 行"
+        guard: "wrapText(label, 23) 行数 > 2"
+        action: "保留前 2 行，末行 truncateUnits 加 …"
+      - from: node-fit
+        to: node-title
+        event: "节点 label 定稿"
+      - from: node-truncated
+        to: node-title
+        event: "节点 label 定稿"
+      - from: node-title
+        to: edge-event
+        event: "写入节点 <title> 后处理每条 transition"
+        action: "note 只进 <title>，不输出 <text>"
+      - from: edge-event
+        to: edge-event-fit
+        event: "event 单行不超长"
+        guard: "displayUnits(singleLine(event)) ≤ 26"
+        action: "原样作为连线首行"
+      - from: edge-event
+        to: edge-event-truncated
+        event: "event 单行超长"
+        guard: "displayUnits(singleLine(event)) > 26"
+        action: "truncateUnits(event, 26) 加 …"
+      - from: edge-event-fit
+        to: edge-guard
+        event: "检查 guard"
+        guard: "transition.guard 存在"
+        action: "生成单行 [guard]"
+      - from: edge-event-fit
+        to: edge-no-guard
+        event: "检查 guard"
+        guard: "transition.guard 为空"
+        action: "只保留 event 行"
+      - from: edge-event-truncated
+        to: edge-guard
+        event: "检查 guard"
+        guard: "transition.guard 存在"
+        action: "生成单行 [guard]"
+      - from: edge-event-truncated
+        to: edge-no-guard
+        event: "检查 guard"
+        guard: "transition.guard 为空"
+        action: "只保留 event 行"
+      - from: edge-guard
+        to: edge-guard-truncated
+        event: "guard 超长"
+        guard: "displayUnits(singleLine(guard)) > 22"
+        action: "truncateUnits(guard, 22) 后包 [ ]"
+      - from: edge-guard
+        to: edge-title
+        event: "guard 未超长"
+        guard: "displayUnits(singleLine(guard)) ≤ 22"
+        action: "输出 [guard] 单行"
+      - from: edge-guard-truncated
+        to: edge-title
+        event: "带 … 的 [guard] 定稿"
+      - from: edge-no-guard
+        to: edge-title
+        event: "只有 event 行"
+      - from: edge-title
+        to: action-hidden
+        event: "action 存在"
+        guard: "transition.action 非空"
+        action: "edgeTitle 拼接 event [guard] / action，完整保留"
+      - from: edge-title
+        to: svg-output
+        event: "action 为空"
+        guard: "transition.action 为空"
+        action: "只保留 event 与 guard"
+      - from: action-hidden
+        to: svg-output
+        event: "全部迁移渲染完成"
+        action: "action 不输出 <text>；进入 SVG 输出"
+    notes:
+      - "节点宽度固定 NODE_WIDTH=212；节点只画 label（最多两行，超长省略），note 不画在图内。"
+      - "迁移连线只显示单行 event（≤26 units）与单行 [guard]（≤24 units）；action 不画在图内。"
+      - "SVG 节点 <title> 保留 label：note，连线 <title> 保留完整 event [guard] / action。"
+      - "SVG 与 2× PNG 由 render 生成到本地验收目录；图片与 HTML 不入 git。"
+      - "tests/state-machine.test.mjs 的渲染用例断言图内无 note/action/长文本，且 <title> 保留完整文本。"
+  - id: acceptance-pipeline
+    title: "验收证据 CLI：validate / render / 画廊"
+    audience: "审核者 / 维护者"
+    summary: "pfk state-machine 读取 acceptance.yaml，校验失败或输入不合规时 exit 1；render 生成 PNG/SVG、evidence.json、验收页与静态画廊；不合法 evidence.json 只产生画廊警告。"
+    direction: LR
+    initial: input
+    states:
+      - id: input
+        label: "读取 acceptance.yaml"
+        note: "CLI 解析 --root 或 PFK_ACCEPTANCE_ROOT，默认 state-machine-evidence/acceptance；validate 与 render 都走 loadAcceptanceDocument"
+        tone: neutral
+      - id: schema
+        label: "schema 与图结构校验"
+        note: "Zod strict schema 校验 acceptance/machines/states/transitions；graphIssues 检查 initial、from/to、重复状态与迁移、初始不可达与重复 machine id"
+        tone: info
+      - id: invalid
+        label: "校验失败 exit 1"
+        note: "ValidationError 逐条打印 issues：未知字段、坏枚举、缺 initial、重复 id、不可达、from/to 不存在等；validate 与 render 都 exit 1"
+        tone: danger
+      - id: validated
+        label: "validate 通过 exit 0"
+        note: "打印 验收类型 · acceptance.id · N 张状态机图 及每图 状态/迁移数；不写文件、不生成图片"
+        tone: success
+      - id: render-input
+        label: "render 输入路径检查"
+        note: "要求输入位于 acceptance root 内、存在且为普通文件；否则输出错误并 exit 1"
+        tone: info
+      - id: render-rejected
+        label: "render 拒绝 exit 1"
+        note: "文件不存在、不在验收根目录内或不是文件；不写任何产物"
+        tone: danger
+      - id: rendered
+        label: "渲染每张图"
+        note: "renderMachine 生成 SVG 与 2× PNG（PNG_SCALE=2）；逐图记录 svg/png 的 bytes、sha256 与尺寸"
+        tone: info
+      - id: evidence
+        label: "写入产物与 evidence.json"
+        note: "写 <machine-id>.svg 与 .png；evidence.json 记录 source SHA-256、generator state-machine-evidence v0.3.1、png_scale 2 与每张图哈希；删除不再声明的旧产物"
+        tone: info
+      - id: page
+        label: "写验收页 index.html"
+        note: "renderRecordHtml 生成验收详情页，展示 PNG、SVG 链接、SHA-256 与 evidence.json；无时间戳、无运行时脚本"
+        tone: info
+      - id: gallery
+        label: "重建静态画廊"
+        note: "buildGallery 递归扫描 acceptance root 下所有 evidence.json，按 issue/feature/pr 分组写 acceptance/index.html"
+        tone: info
+      - id: gallery-warning
+        label: "画廊跳过非法记录"
+        note: "evidence.json 结构不符合约定或 JSON 解析失败时收集错误并向 stderr 输出 画廊跳过 警告；render 仍 exit 0，gallery 子命令 exit 1"
+        tone: warning
+      - id: done
+        label: "render 完成 exit 0"
+        note: "打印每张图的 svg/png bytes 与 sha256 前缀、验收页、evidence.json 与画廊路径；PNG/SVG/HTML 由 .gitignore 忽略，不入 git"
+        tone: success
+    transitions:
+      - from: input
+        to: schema
+        event: "loadAcceptanceDocument"
+        action: "读取文本并解析 YAML/JSON"
+      - from: schema
+        to: invalid
+        event: "定义校验失败"
+        guard: "Zod 或 graphIssues 报告 issue"
+        action: "打印 issues 并 exit 1"
+      - from: schema
+        to: validated
+        event: "validate 校验通过"
+        guard: "无 schema 与图结构 issue"
+        action: "打印图数量与状态/迁移数；exit 0"
+      - from: validated
+        to: render-input
+        event: "改跑 render"
+        action: "校验输入文件路径"
+      - from: invalid
+        to: input
+        event: "修正定义后重跑"
+        action: "重新解析 acceptance.yaml"
+      - from: render-input
+        to: render-rejected
+        event: "输入不合规"
+        guard: "不存在、不在 acceptance root 内或不是文件"
+        action: "输出错误；render exit 1"
+      - from: render-input
+        to: rendered
+        event: "输入合规"
+        guard: "acceptance root 内的普通文件"
+        action: "逐图 renderMachine"
+      - from: render-rejected
+        to: input
+        event: "修正输入路径后重跑"
+        action: "重新执行 render"
+      - from: rendered
+        to: evidence
+        event: "全部图渲染成功"
+        action: "写 SVG/PNG 与 evidence.json，清理旧产物"
+      - from: evidence
+        to: page
+        event: "证据记录写入完成"
+        action: "写 acceptance 详情页 index.html"
+      - from: page
+        to: gallery
+        event: "rebuildGallery 未关闭"
+        action: "discoverRecords 扫描 evidence.json"
+      - from: gallery
+        to: done
+        event: "画廊无错误"
+        action: "写 acceptance/index.html；render exit 0"
+      - from: gallery
+        to: gallery-warning
+        event: "发现不合法 evidence.json"
+        guard: "结构不符或 JSON 解析失败"
+        action: "stderr 输出 画廊跳过 警告"
+      - from: gallery-warning
+        to: done
+        event: "带警告继续"
+        action: "render exit 0；gallery 子命令 exit 1"
+    notes:
+      - "validate 只校验并打印统计；render 校验、渲染并写产物，二者失败（ValidationError 或路径问题）都 exit 1。"
+      - "evidence.json 记录 acceptance.yaml SHA-256、每张 SVG/PNG 的 SHA-256、bytes 与尺寸，无时间戳，重复渲染可复现。"
+      - "验收页与画廊为静态 HTML，无外部资源与运行时脚本；PNG/SVG/HTML 由 .gitignore 忽略。"
+      - "画廊中结构不符或损坏的 evidence.json 只跳过并警告：render 仍 exit 0，gallery 子命令 exit 1。"
+  - id: version-031
+    title: "版本升级到 0.3.1"
+    audience: "维护者"
+    summary: "package.json、src/version.ts 与 package-lock.json 同步到 0.3.1；tests/package.test.mjs 守卫三处版本一致并检查 npm 打包与 CLI 版本输出。"
+    direction: LR
+    initial: v030
+    states:
+      - id: v030
+        label: "0.3.0 基线"
+        note: "package.json、src/version.ts、package-lock.json 的 version 均为 0.3.0"
+        tone: neutral
+      - id: bump
+        label: "同步三处版本"
+        note: "package.json 与 src/version.ts、package-lock.json（根 version 与 packages[''].version）都改为 0.3.1"
+        tone: info
+      - id: mismatch
+        label: "版本不一致，测试失败"
+        note: "package.test.mjs 断言 package.json、lockfile 根版本与 VERSION 一致；任一处不同即失败"
+        tone: danger
+      - id: guard
+        label: "版本守卫与构建检查"
+        note: "tests/package.test.mjs 校验版本一致、npm 打包与 bundle --version 输出 pfk 0.3.1"
+        tone: info
+      - id: v031
+        label: "0.3.1 生效"
+        note: "SVG metadata 与页脚显示 state-machine-evidence v0.3.1；CLI --version 输出 pfk 0.3.1"
+        tone: success
+    transitions:
+      - from: v030
+        to: bump
+        event: "升级版本到 0.3.1"
+        action: "提交 279eecf 同步三处版本"
+      - from: bump
+        to: mismatch
+        event: "任一处版本不同步"
+        guard: "package.json / src/version.ts / package-lock.json 版本不一致"
+        action: "package.test.mjs 失败"
+      - from: bump
+        to: guard
+        event: "三处版本一致"
+        guard: "三处 version 均为 0.3.1"
+        action: "运行测试"
+      - from: mismatch
+        to: bump
+        event: "修正版本后重跑"
+        action: "补改缺漏的版本字段"
+      - from: guard
+        to: v031
+        event: "测试通过"
+        guard: "版本、打包与 CLI 输出一致"
+        action: "版本 0.3.1 生效"
+    notes:
+      - "本次版本升级提交为 279eecf；简化渲染的功能提交为 2ca23cb，基线为 df76182。"
+      - "三处版本由 tests/package.test.mjs 守卫一致，SVG metadata 与页脚使用 VERSION。"
