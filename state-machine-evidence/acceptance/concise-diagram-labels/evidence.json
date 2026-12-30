@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "generator": {
+    "name": "state-machine-evidence",
+    "version": "0.3.1",
+    "png_scale": 2
+  },
+  "acceptance": {
+    "kind": "feature",
+    "id": "concise-diagram-labels",
+    "title": "状态机图精简：节点 label 与单行 event/guard（v0.3.1）",
+    "ref": "v0.3.1"
+  },
+  "source": {
+    "file": "acceptance.yaml",
+    "bytes": 15159,
+    "sha256": "2f15bc0c90eb74c44416eaa8898c9c4f0098be03b129f31b81df61652ff8c530"
+  },
+  "machines": [
+    {
+      "id": "concise-labels",
+      "title": "简化渲染：节点 label 与单行 event/guard",
+      "initial": "input",
+      "direction": "LR",
+      "terminal_states": [
+        "svg-output"
+      ],
+      "state_count": 14,
+      "transition_count": 19,
+      "svg": {
+        "file": "concise-labels.svg",
+        "bytes": 24762,
+        "sha256": "46f961c17c0795b0ed469a83e33d273419accdc0ac49d1cf6fea7c8cd9bb8f22",
+        "width": 5133,
+        "height": 833
+      },
+      "png": {
+        "file": "concise-labels.png",
+        "bytes": 664296,
+        "sha256": "48ad97fca12fb70a3f6e5d59e85d54c670180f568cf4d9bb47aaa99d3aebff19",
+        "width": 10266,
+        "height": 1666
+      },
+      "audience": "审核者 / AI 提交者",
+      "summary": "renderMachineSvg 只画节点 label（最多两行，超出省略）与单行 event/[guard]；节点 note 与迁移 action 不在图内排字，完整文本保留在 YAML 与 SVG <title>；节点宽 212；PNG 2×。"
+    },
+    {
+      "id": "acceptance-pipeline",
+      "title": "验收证据 CLI：validate / render / 画廊",
+      "initial": "input",
+      "direction": "LR",
+      "terminal_states": [
+        "done"
+      ],
+      "state_count": 12,
+      "transition_count": 14,
+      "svg": {
+        "file": "acceptance-pipeline.svg",
+        "bytes": 19838,
+        "sha256": "c0a8a9de34ed658a3129db7c3362a6b556c72347b0a4957ebe63a4ac63c8b131",
+        "width": 4141,
+        "height": 858
+      },
+      "png": {
+        "file": "acceptance-pipeline.png",
+        "bytes": 522181,
+        "sha256": "5bda6fcb21960dfe7ad452694302f1d6ec6dabf90842c0ebb828fae6a6fd9bb0",
+        "width": 8282,
+        "height": 1716
+      },
+      "audience": "审核者 / 维护者",
+      "summary": "pfk state-machine 读取 acceptance.yaml，校验失败或输入不合规时 exit 1；render 生成 PNG/SVG、evidence.json、验收页与静态画廊；不合法 evidence.json 只产生画廊警告。"
+    },
+    {
+      "id": "version-031",
+      "title": "版本升级到 0.3.1",
+      "initial": "v030",
+      "direction": "LR",
+      "terminal_states": [
+        "v031"
+      ],
+      "state_count": 5,
+      "transition_count": 5,
+      "svg": {
+        "file": "version-031.svg",
+        "bytes": 10124,
+        "sha256": "3f7d6aa2361c6d8e6017a49a783f89d45b05e417449eea870bd5ac5b5956430a",
+        "width": 1928,
+        "height": 691
+      },
+      "png": {
+        "file": "version-031.png",
+        "bytes": 210690,
+        "sha256": "0cb9b4027f949ffcf9efa5ecb272dfa7ae58f89040ae1c7eabe8c7482c9e0d5e",
+        "width": 3856,
+        "height": 1382
+      },
+      "audience": "维护者",
+      "summary": "package.json、src/version.ts 与 package-lock.json 同步到 0.3.1；tests/package.test.mjs 守卫三处版本一致并检查 npm 打包与 CLI 版本输出。"
+    }
+  ]
+}
