@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { KIND_LABELS, ValidationError, graphIssues, parseAcceptanceDocument, terminalStates } from '../src/state-machine/schema.ts';
 import { renderAcceptanceFile } from '../src/state-machine/evidence.ts';
+import { renderMachineSvg } from '../src/state-machine/render.ts';
 import { buildGallery } from '../src/state-machine/gallery.ts';
 import { startGalleryServer } from '../src/state-machine/view.ts';
 
@@ -129,6 +130,45 @@ test('multiple machines require unique ids', () => {
   const doc = validDoc();
   doc.machines.push(structuredClone(doc.machines[0]));
   assert.throws(() => parseAcceptanceDocument(JSON.stringify(doc)), (error) => error instanceof ValidationError && error.issues.some((line) => line.includes('状态机 id 重复')));
+});
+
+test('render simplifies diagram text to state labels and single-line event and guard', () => {
+  const longEvent = '一个非常非常长的超时之后自动重新发起请求事件';
+  const longGuard = '超时之后等待一段时间自动重新检查全部条件';
+  const doc = parseAcceptanceDocument(JSON.stringify({
+    schema_version: 1,
+    acceptance: { kind: 'feature', id: 'concise', title: '简化渲染验收' },
+    machines: [{
+      id: 'concise-flow',
+      title: '简化渲染',
+      initial: 'draft',
+      states: [
+        { id: 'draft', label: '草稿', note: '节点说明不应画在图内' },
+        { id: 'done', label: '完成', note: '完成说明' },
+      ],
+      transitions: [
+        { from: 'draft', to: 'done', event: '提交', guard: '全部检查通过', action: '写入归档文件' },
+        { from: 'draft', to: 'draft', event: longEvent, guard: longGuard, action: '累计重试次数' },
+      ],
+    }],
+  }));
+  const machine = doc.machines[0];
+  const { svg, width } = renderMachineSvg(doc, machine);
+  const visible = [...svg.matchAll(/<text[^>]*>(.*?)<\/text>/g)].map((match) => match[1]);
+  assert.ok(width >= 1180);
+  assert.ok(visible.includes('草稿'));
+  assert.ok(visible.includes('完成'));
+  assert.ok(visible.includes('提交'));
+  assert.ok(visible.includes('[全部检查通过]'));
+  assert.ok(visible.some((line) => line.endsWith('…')));
+  assert.ok(!visible.some((line) => line.includes('节点说明不应画在图内')));
+  assert.ok(!visible.some((line) => line.includes('写入归档文件')));
+  assert.ok(!visible.some((line) => line.includes('累计重试次数')));
+  assert.ok(!visible.some((line) => line === longEvent || line === '[' + longGuard + ']'));
+  const titles = [...svg.matchAll(/<title>(.*?)<\/title>/g)].map((match) => match[1]);
+  assert.ok(titles.includes('草稿：节点说明不应画在图内'));
+  assert.ok(titles.includes('提交 [全部检查通过] / 写入归档文件'));
+  assert.ok(titles.includes(longEvent + ' [' + longGuard + '] / 累计重试次数'));
 });
 
 test('render writes SVG, PNG, evidence.json, record page, and gallery with consistent hashes', async (t) => {

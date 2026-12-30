@@ -65,7 +65,7 @@ machines:
     states:
       - id: draft
         label: 草稿
-        note: 节点小字      # 可选
+        note: 节点说明      # 可选，不画在图内，保留在 YAML 与 SVG 悬停提示
         tone: neutral      # neutral | info | success | warning | danger
       - id: done
         label: 完成
@@ -74,8 +74,8 @@ machines:
       - from: draft
         to: done
         event: 提交验收
-        guard: 证据齐全     # 可选，显示为 [守卫]
-        action: 合并归档    # 可选，显示为 / 动作
+        guard: 证据齐全     # 可选，图中显示为单行 [守卫]，过长截断
+        action: 合并归档    # 可选，不画在图内，保留在 YAML 与 SVG 悬停提示
     notes:
       - 最多 6 条图下说明。
 ```
@@ -84,7 +84,7 @@ machines:
 - 所有 `from`/`to`/`initial` 必须指向存在的状态；每个状态必须从 `initial` 可达。
 - 支持环与自环；重复状态 id、重复迁移、未知字段、坏枚举会被拒绝。
 - 没有出边的状态自动标「终态」；初始态与终态有节点徽标。
-- 节点、边、守卫、动作均有文字，颜色只是辅助；`notes` 最多 6 条。
+- 图内只画状态名与迁移的 `event` / `[guard]`（各单行，过长省略，节点名最多两行）；节点 `note` 与迁移 `action` 保留在 YAML 与 SVG 悬停提示，不在图内排字；颜色只是辅助；`notes` 最多 6 条。
 - 上面示例里的 `#` 注释只用于这里说明字段；真正写入 `acceptance.yaml` 时不要带注释。
 
 ## 输出与证据
