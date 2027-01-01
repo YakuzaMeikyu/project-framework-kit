@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "generator": {
+    "name": "state-machine-evidence",
+    "version": "0.3.1",
+    "png_scale": 2
+  },
+  "acceptance": {
+    "kind": "feature",
+    "id": "auto-publish-main",
+    "title": "合并到 main 后按 package.json 版本自动发布 npm 与 GitHub Release（0.3.1）"
+  },
+  "source": {
+    "file": "acceptance.yaml",
+    "bytes": 15769,
+    "sha256": "99323eb20cec4b183e7f07884cf375c934f1279b48dc59340424a3f4c9f08cd6"
+  },
+  "machines": [
+    {
+      "id": "ci-release-main",
+      "title": "CI release：push main 解析版本，校验资产后创建 tag 与 Release",
+      "initial": "trigger",
+      "direction": "LR",
+      "terminal_states": [
+        "gates-fail",
+        "resolve-fail",
+        "skip",
+        "verify-fail",
+        "created",
+        "race",
+        "create-fail"
+      ],
+      "state_count": 12,
+      "transition_count": 11,
+      "svg": {
+        "file": "ci-release-main.svg",
+        "bytes": 21420,
+        "sha256": "2ea39fbcf42a77cdf238e2c1bcdfdd261df6e9dfbf90b21ed79a9e0eb27c4c70",
+        "width": 2691,
+        "height": 1048
+      },
+      "png": {
+        "file": "ci-release-main.png",
+        "bytes": 521311,
+        "sha256": "e57cdf86066c2a89c3f1135604d481121caf52d44cf32c358158619bebaf3bd0",
+        "width": 5382,
+        "height": 2096
+      },
+      "audience": "AI 提交者 / 人类验收者",
+      "summary": "ci.yml 在 push main 或 v* tag 时运行 check → binaries → release：release.if 放行 main push，按 package.json 解析 v<version>，tag 触发时校验 tag 与版本一致，已有 Release 则跳过，否则先校验 6 个资产再 gh release create（tag 不存在时用 --target GITHUB_SHA），并保留跳过与失败分支。"
+    },
+    {
+      "id": "publish-npm",
+      "title": "publish：push main、v* tag 与 workflow_dispatch 校验后发布 npm",
+      "initial": "trigger",
+      "direction": "LR",
+      "terminal_states": [
+        "verify-fail",
+        "gates-fail",
+        "skip",
+        "published",
+        "publish-fail"
+      ],
+      "state_count": 10,
+      "transition_count": 9,
+      "svg": {
+        "file": "publish-npm.svg",
+        "bytes": 17901,
+        "sha256": "8d4df99736f6977ce6177e86815dbb7f42a857b9e830cb27a28d2c209f6dc7e8",
+        "width": 2678,
+        "height": 907
+      },
+      "png": {
+        "file": "publish-npm.png",
+        "bytes": 438180,
+        "sha256": "ccdc8c7cdedf8a14271afc3232d472fe28a0beba2bd6ab2a9c1c30c3cddbc3fb",
+        "width": 5356,
+        "height": 1814
+      },
+      "audience": "AI 提交者 / 人类验收者",
+      "summary": "publish.yml 在 push main、push v* tag 与 workflow_dispatch 触发：先校验 tag 与 package.json 版本（非 tag 仅允许 refs/heads/main），再跑 npm ci/lint/typecheck/test，最后 npm view 查询同版本，已存在则跳过，否则 npm publish --access public --provenance。"
+    },
+    {
+      "id": "version-workflow-guards",
+      "title": "版本一致性与发布工作流守卫测试",
+      "initial": "test-run",
+      "direction": "LR",
+      "terminal_states": [
+        "package-fail",
+        "workflow-fail",
+        "binary-fail",
+        "asset-fail",
+        "pass"
+      ],
+      "state_count": 10,
+      "transition_count": 9,
+      "svg": {
+        "file": "version-workflow-guards.svg",
+        "bytes": 19029,
+        "sha256": "98bba0cf85015e7796be2429c1d777480ea4a3ea4be36a67a0dbd2504b2488d4",
+        "width": 2713,
+        "height": 940
+      },
+      "png": {
+        "file": "version-workflow-guards.png",
+        "bytes": 473583,
+        "sha256": "3d731b40e36c707ae1654d0ba4407876ca5d5954311ae11a9450670476d26f9b",
+        "width": 5426,
+        "height": 1880
+      },
+      "audience": "AI 提交者 / 人类验收者",
+      "summary": "tests/package.test.mjs 校验 package.json 与 src/version.ts、package-lock.json 版本一致并检查 publish.yml 触发、权限、版本校验、构建门与发布命令；tests/binary-targets.test.mjs 守卫 6 目标矩阵、ci.yml release 触发与资产校验顺序、README 二进制文档。"
+    }
+  ]
+}
