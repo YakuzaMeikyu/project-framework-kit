@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import YAML from 'yaml';
 import { VERSION } from '../src/version.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -65,12 +66,32 @@ test('package manifest is publishable as a scoped npm package and stays in sync'
   assert.equal(lock.version, VERSION);
   assert.equal(lock.packages[''].name, packageName);
   assert.equal(lock.packages[''].version, VERSION);
-  const workflow = readFileSync(join(root, '.github', 'workflows', 'publish.yml'), 'utf8');
-  assert.match(workflow, /tags:/);
-  assert.match(workflow, /v\*/);
-  assert.match(workflow, /id-token: write/);
-  assert.match(workflow, /npm publish --access public --provenance/);
-  assert.match(workflow, /NODE_AUTH_TOKEN/);
+  const workflow = YAML.parse(readFileSync(join(root, '.github', 'workflows', 'publish.yml'), 'utf8'));
+  assert.deepEqual(workflow.on.push.branches, ['main']);
+  assert.deepEqual(workflow.on.push.tags, ['v*']);
+  assert.equal(Object.hasOwn(workflow.on, 'workflow_dispatch'), true);
+  assert.equal(workflow.permissions.contents, 'read');
+  assert.equal(workflow.permissions['id-token'], 'write');
+  const steps = workflow.jobs.npm.steps;
+  const tagCheckIndex = steps.findIndex((step) => step.name === 'check tag matches package version');
+  const publishIndex = steps.findIndex((step) => step.name === 'publish to npm');
+  assert.ok(tagCheckIndex >= 0, '缺少版本校验步骤');
+  assert.ok(publishIndex > tagCheckIndex, '需要先校验版本再发布');
+  const tagCheck = steps[tagCheckIndex].run;
+  assert.match(tagCheck, /GITHUB_REF_TYPE/);
+  assert.match(tagCheck, /test "v\$version" = "\$GITHUB_REF_NAME"/);
+  assert.match(tagCheck, /GITHUB_REF" != "refs\/heads\/main"/);
+  const npmSteps = steps.slice(0, publishIndex).map((step) => step.run ?? '').join('\n');
+  for (const command of ['npm ci', 'npm run lint', 'npm run typecheck', 'npm test']) {
+    assert.ok(npmSteps.includes(command), '发布前缺少构建门: ' + command);
+  }
+  const publish = steps[publishIndex];
+  assert.equal(publish.env.NPM_TOKEN, '${{ secrets.NPM_TOKEN }}');
+  assert.equal(Object.hasOwn(publish.env, 'NODE_AUTH_TOKEN'), false);
+  assert.match(publish.run, /NODE_AUTH_TOKEN/);
+  assert.match(publish.run, /if \[ -n "\$NPM_TOKEN" \]/);
+  assert.match(publish.run, /npm view "\$spec" version/);
+  assert.match(publish.run, /npm publish --access public --provenance/);
   const readme = readFileSync(join(root, 'README.md'), 'utf8');
   assert.match(readme, /npm install -g @yakuzaryo\/project-framework-kit/);
   assert.match(readme, /npx @yakuzaryo\/project-framework-kit/);

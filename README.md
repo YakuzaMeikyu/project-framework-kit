@@ -421,12 +421,14 @@ npm run verify -- run --feature framework
 
 - `check`（ubuntu）：`npm ci` → `lint` → `typecheck` → `test` → `build:binary` → 安装 `xvfb`/`xdotool` → `npm run verify -- run --feature framework`；上传验证证据与状态机证据 artifact。
 - `binaries`（矩阵：ubuntu-latest → linux-x64、ubuntu-24.04-arm → linux-arm64、macos-15-intel → darwin-x64、macos-15 → darwin-arm64、windows-latest → win-x64、windows-11-arm → win-arm64）：分别在目标平台的原生运行器构建 `pfk-<target>`，用 `node scripts/smoke-binary.mjs --target <target>` 执行 `--version` 与 `skills list` 冒烟测试并上传 artifact。目标清单与运行器映射由 `scripts/binary-targets.mjs` 单点定义，`tests/binary-targets.test.mjs` 守卫矩阵与文档一致。
-- `release`（仅 `v*` tag）：汇总矩阵构建出的 6 个二进制，先运行 `node scripts/check-release-assets.mjs dist/release` 校验资产与目标清单完全一致，再 `gh release create` 发布 GitHub Release（如 `v0.3.0`）。
+- `release`（`v*` tag 或 `push` 到 `main`）：汇总矩阵构建出的 6 个二进制，按 `package.json` 版本解析 `v<version>`（tag 运行时校验 tag 与版本一致）；该版本 GitHub Release 已存在时跳过，否则先运行 `node scripts/check-release-assets.mjs dist/release` 校验资产与目标清单完全一致，再 `gh release create` 创建 `v<version>` tag 与 GitHub Release（如 `v0.3.0`）。合并带新版本号的 PR 到 `main` 后无需手工打 tag 即可发布 Release。
 
-`.github/workflows/publish.yml`（仅 `v*` tag）：
+`.github/workflows/publish.yml`（`push` 到 `main`、`v*` tag 与 `workflow_dispatch`）：
 
-- 校验 tag 与 `package.json` 版本一致，运行 `npm ci`、`npm run lint`、`npm run typecheck`、`npm test`；
-- `npm publish --access public --provenance` 发布 `@yakuzaryo/project-framework-kit`（使用 `NPM_TOKEN` secret 或 npm Trusted Publishing）；npm 上已存在同版本时跳过发布，便于 tag 重跑或手工发布后补 tag。
+- 从 `package.json` 解析版本；`v*` tag 运行时校验 tag 与版本一致，`workflow_dispatch` 只允许在 `main` 或 tag 上运行；
+- 运行 `npm ci`、`npm run lint`、`npm run typecheck`、`npm test`；
+- 版本尚未发布到 npm 时执行 `npm publish --access public --provenance` 发布 `@yakuzaryo/project-framework-kit`，npm 上已存在同版本时跳过，便于合并后重跑、tag 重跑或手工发布后补 tag；
+- 发布认证使用 `NPM_TOKEN` secret 或 npm Trusted Publishing（在 npmjs.com 为该包配置 GitHub Actions 受信发布：本仓库与 `publish.yml`）；二者都未配置时 npm 发布失败，需配置后重跑工作流。
 
 手工发布：同步 `package.json`、`src/version.ts` 与 `package-lock.json` 的版本，提交后执行 `npm pack --dry-run` 检查打包文件，再在已认证的 npm 会话中运行 `npm publish --access public --registry=https://registry.npmjs.org`；可用 `npm view @yakuzaryo/project-framework-kit version` 确认。
 
