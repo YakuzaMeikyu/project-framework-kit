@@ -444,7 +444,7 @@ npm run verify -- run --feature framework
 
 - `check`（ubuntu）：`npm ci` → `lint` → `typecheck` → `test` → `build:binary` → 安装 `xvfb`/`xdotool` → `npm run verify -- run --feature framework`；上传验证证据与状态机证据 artifact。
 - `binaries`（矩阵：ubuntu-latest → linux-x64、ubuntu-24.04-arm → linux-arm64、macos-15-intel → darwin-x64、macos-15 → darwin-arm64、windows-latest → win-x64、windows-11-arm → win-arm64）：分别在目标平台的原生运行器构建 `pfk-<target>` 启动器，用 `node scripts/smoke-binary.mjs --target <target>` 执行 `--version` 与 `skills list` 冒烟测试并上传 artifact。目标清单与运行器映射由 `scripts/binary-targets.mjs` 单点定义，`tests/binary-targets.test.mjs` 守卫矩阵与文档一致。
-- `release`（`v*` tag 或 `push` 到 `main`）：汇总矩阵构建出的 6 个启动器，按 `package.json` 版本解析 `v<version>`（tag 运行时校验 tag 与版本一致）；该版本 GitHub Release 已存在时跳过，否则先运行 `node scripts/check-release-assets.mjs dist/release` 校验资产与目标清单完全一致且每个资产不超过 0.3.0 Windows 二进制 120,248,136 bytes 的 1/100（1,202,481 bytes），再 `gh release create` 创建 `v<version>` tag 与 GitHub Release（如 `v0.3.1`）。合并带新版本号的 PR 到 `main` 后无需手工打 tag 即可发布 Release。
+- `release`（`v*` tag 或 `push` 到 `main`）：汇总矩阵构建出的 6 个启动器，按 `package.json` 版本解析 `v<version>`（tag 运行时校验 tag 与版本一致）；该版本 GitHub Release 已存在时跳过，否则先运行 `node scripts/check-release-assets.mjs dist/release` 校验资产与目标清单完全一致且每个资产不超过 0.3.0 Windows 二进制 120,248,136 bytes 的 1/100（1,202,481 bytes），再 `gh release create` 创建 `v<version>` tag 与 GitHub Release（如 `v0.3.1`），随后轮询 `npm view <name>@<version> version` 校验 npm 注册表版本与 Release 版本一致（最多 6 次、间隔 15s，超时或缺失则失败并报“与 Release v<version> 不一致”）。合并带新版本号的 PR 到 `main` 后无需手工打 tag 即可发布 Release。
 
 `.github/workflows/publish.yml`（`push` 到 `main`、`v*` tag 与 `workflow_dispatch`）：
 

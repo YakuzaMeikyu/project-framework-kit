@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "generator": {
+    "name": "state-machine-evidence",
+    "version": "0.3.2",
+    "png_scale": 2
+  },
+  "acceptance": {
+    "kind": "feature",
+    "id": "r0-roadmap",
+    "title": "ROADMAP R0：lint 覆盖、verify 信号/输出/收尾与发布链（v0.3.2）",
+    "ref": "PR 14"
+  },
+  "source": {
+    "file": "acceptance.yaml",
+    "bytes": 24752,
+    "sha256": "abec5baaad5a8f1dc7f1d9264fdf1ea09ab6fbc975a0ef009ef5ef2a91a04160"
+  },
+  "machines": [
+    {
+      "id": "lint-scan",
+      "title": "lint：脚本类型分发、注释 finding 与 shebang 例外",
+      "initial": "scan",
+      "direction": "LR",
+      "terminal_states": [
+        "pass",
+        "fail"
+      ],
+      "state_count": 11,
+      "transition_count": 18,
+      "svg": {
+        "file": "lint-scan.svg",
+        "bytes": 23447,
+        "sha256": "755872af3178d833fb9a1eefaef1a7fed3c13febcef0b48d1ae3e898eb80d5cc",
+        "width": 1958,
+        "height": 1374
+      },
+      "png": {
+        "file": "lint-scan.png",
+        "bytes": 597569,
+        "sha256": "bae25511c7cade7dc7dda7b71032a9fa2a2f0d2811ac2543dd42b5ce26ca979b",
+        "width": 3916,
+        "height": 2748
+      },
+      "audience": "AI 提交者 / 人类验收者",
+      "summary": "pfk lint 用 git ls-files 枚举跟踪与未忽略文件，按扩展名分发：.ts/.tsx/.js/.jsx/.mjs/.cjs/.mts/.cts 走 TypeScript AST，.css/.sh/.yaml/.yml 与哈希文件走各自扫描器；字符串与 JSX 文本中的 //、/* 不算注释，shell 首行 shebang 例外，有 finding 时 exit 1。"
+    },
+    {
+      "id": "verify-run",
+      "title": "verify run：doctor、check 顺序执行、超时/信号、artifacts、cleanup 与收尾复检",
+      "initial": "start",
+      "direction": "TB",
+      "terminal_states": [
+        "inconclusive",
+        "pass",
+        "fail",
+        "interrupted"
+      ],
+      "state_count": 15,
+      "transition_count": 22,
+      "svg": {
+        "file": "verify-run.svg",
+        "bytes": 30348,
+        "sha256": "0f689118ae3da79c414fa74737c59255cc35d5f019d7e143614f127f0c716793",
+        "width": 1396,
+        "height": 2344
+      },
+      "png": {
+        "file": "verify-run.png",
+        "bytes": 715403,
+        "sha256": "dedf4a1dbb3875ec095e235e6c85fd35967fe86ba7a7e59a293edf477679cc8f",
+        "width": 2792,
+        "height": 4688
+      },
+      "audience": "AI 提交者 / 人类验收者",
+      "summary": "runFeature 先跑 doctor；失败为 inconclusive（exit 2）。checks 顺序执行并写完整日志：超时走 SIGTERM→宽限期→SIGKILL 并以 check exit 124 失败；SIGINT/SIGTERM 终止进程树并以 130/143 失败；声明的 artifact 缺失、cleanup 后工作区不干净都会追加失败 check；全部通过才 verdict=pass。"
+    },
+    {
+      "id": "publish-chain",
+      "title": "发布链：ci Release、npm 发布与 npm/CLI 版本闭环",
+      "initial": "trigger",
+      "direction": "LR",
+      "terminal_states": [
+        "validate-fail",
+        "gate-fail",
+        "release-fail",
+        "release-parity-fail",
+        "npm-publish-fail",
+        "npm-verify-fail",
+        "success"
+      ],
+      "state_count": 16,
+      "transition_count": 19,
+      "svg": {
+        "file": "publish-chain.svg",
+        "bytes": 30004,
+        "sha256": "04637859d2092730a6973de7830c651abc23994cfe3e45c4481526f572120f51",
+        "width": 3340,
+        "height": 1108
+      },
+      "png": {
+        "file": "publish-chain.png",
+        "bytes": 743129,
+        "sha256": "820628b1d9608816e8e6a908c2f28b85c95324bad1aa337280839321e683aab0",
+        "width": 6680,
+        "height": 2216
+      },
+      "audience": "AI 提交者 / 人类验收者",
+      "summary": "push main 或 v* tag 触发 ci 与 publish：publish 校验版本/ref 与构建门后查询 npm，同版本已存在则跳过否则发布，随后轮询注册表版本并断言 npx pfk --version 输出 pfk <version>；ci 在 binaries 后创建 v<version> Release（已存在则跳过）并轮询 npm 版本与 Release 一致。"
+    }
+  ]
+}

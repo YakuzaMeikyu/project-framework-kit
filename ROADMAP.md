@@ -1,6 +1,6 @@
 # project-framework-kit 路线图
 
-> 文档状态：规划（基于消费方 `wechat-push` 当前使用情况扫描与 PFK 源码核对；路线图条目均未实施，实施后在对应条目记录 PR、版本与日期）。
+> 文档状态：实施中（基于消费方 `wechat-push` 当前使用情况扫描与 PFK 源码核对；R0 已实施，其余阶段仍为计划；实施进度在对应条目记录 PR、版本与日期）。
 >
 > 扫描基线：PFK `main` `bb351b8`（版本 0.3.1；npm 与 GitHub Release 最新均为 0.3.0）；消费方 `wechat-push` `main` `09c2669`；扫描日期 2027-01-01。
 
@@ -66,7 +66,7 @@
 
 ## 路线图
 
-状态标记：`计划中`（未实施）/ `进行中` / `已完成`。当前基线全部为 `计划中`。
+状态标记：`计划中`（未实施）/ `进行中` / `已完成`。当前 R0.1–R0.4 已完成，R0.5 仓库侧完成、发布待验证，R1 及之后为 `计划中`（其他工单在途）。
 
 ### R0：止血与发布链（P0）
 
@@ -74,11 +74,11 @@
 
 | 项 | 内容 | 验收 | 依赖/风险 |
 | --- | --- | --- | --- |
-| R0.1 `lint` 覆盖 `.tsx/.jsx/.mts/.cts` | 扩展 `src/lint/no-comments.ts` 的文件匹配与 TSX/JSX 解析，补最小测试（行注释/块注释），同步 `no-comment-lint` skill 与 README | 临时仓库中带注释的 `.tsx/.jsx/.mts/.cts` 均报 finding；PFK `npm run lint`、`npm test` 通过 | 修复后消费方现有 3 行 `.tsx` 注释会暴露，消费方需先清理再升级 |
-| R0.2 `init` 忽略 `.task/` 与收尾干净检查 | 在证据忽略规则中补 `.task/`（明确 `--no-evidence-ignore` 行为）并补测试；`run` 结束时重新检查工作区，脏工作区不得给 pass | 新仓库 `pfk init` → 提交 → `pfk verify run` 后 `git status` 干净且 doctor 仍 pass；运行中产生未忽略文件时 manifest 不出现 `pass` | 消费方已有 `.task/` 忽略规则；升级后自定义忽略规则保留 |
-| R0.3 信号与进程树清理 | 注册 SIGINT/SIGTERM：先 SIGTERM 进程组，宽限期（可配置，默认 10s）后 SIGKILL；Windows 终止进程树；可选 cleanup hook；超时日志记录终止过程 | e2e 启动长耗时子进程并发送 SIGINT/SIGTERM 后无残留，退出码 130/143；超时清理无残留 | 需在 CI 的 Linux 上验证；Windows 至少 smoke |
-| R0.4 输出保留与摘要 | 4MB 上限改为保留头尾并标注截断；失败 detail 取尾部与错误关键字行；默认按 check 输出摘要，`--verbose` 实时透传并写完整日志 | 尾部错误在 detail 中可见；完整日志落盘；终端输出显著缩短 | 与 R1/R3 的 digest 输出衔接 |
-| R0.5 发布链 | 同步 `package.json`、`src/version.ts`、`package-lock.json` 版本并打 tag，确认 npm 与 Release 资产一致；发布流程纳入必要校验 | `npm view` 与 GitHub Release 版本一致；消费方 CI 固定版本可对齐并断言 `pfk --version` | 打 tag 会触发发布工作流；需观察发布结果 |
+| R0.1 `lint` 覆盖 `.tsx/.jsx/.mts/.cts`（已完成 · PR #14 · v0.3.2 · 2027-01-01） | 扩展 `src/lint/no-comments.ts` 的文件匹配与 TSX/JSX 解析，补最小测试（行注释/块注释），同步 `no-comment-lint` skill 与 README | 临时仓库中带注释的 `.tsx/.jsx/.mts/.cts` 均报 finding；PFK `npm run lint`、`npm test` 通过 | 修复后消费方现有 3 行 `.tsx` 注释会暴露，消费方需先清理再升级 |
+| R0.2 `init` 忽略 `.task/` 与收尾干净检查（已完成 · PR #14 · v0.3.2 · 2027-01-01） | 在证据忽略规则中补 `.task/`（明确 `--no-evidence-ignore` 行为）并补测试；`run` 结束时重新检查工作区，脏工作区不得给 pass | 新仓库 `pfk init` → 提交 → `pfk verify run` 后 `git status` 干净且 doctor 仍 pass；运行中产生未忽略文件时 manifest 不出现 `pass` | 消费方已有 `.task/` 忽略规则；升级后自定义忽略规则保留 |
+| R0.3 信号与进程树清理（已完成 · PR #14 · v0.3.2 · 2027-01-01） | 注册 SIGINT/SIGTERM：先 SIGTERM 进程组，宽限期（可配置，默认 10s）后 SIGKILL；Windows 终止进程树；可选 cleanup hook；超时日志记录终止过程 | e2e 启动长耗时子进程并发送 SIGINT/SIGTERM 后无残留，退出码 130/143；超时清理无残留 | 需在 CI 的 Linux 上验证；Windows 至少 smoke |
+| R0.4 输出保留与摘要（已完成 · PR #14 · v0.3.2 · 2027-01-01） | 4MB 上限改为保留头尾并标注截断；失败 detail 取尾部与错误关键字行；默认按 check 输出摘要，`--verbose` 实时透传并写完整日志 | 尾部错误在 detail 中可见；完整日志落盘；终端输出显著缩短 | 与 R1/R3 的 digest 输出衔接 |
+| R0.5 发布链（进行中 · PR #14 · v0.3.2 · 2027-01-01：仓库侧版本同步与发布/Release 一致性校验已完成；npm 0.3.2 发布待 npmjs 配置 Trusted Publishing 或 `NPM_TOKEN` 后由 main 工作流完成并确认 `npm view` 与 Release 一致） | 同步 `package.json`、`src/version.ts`、`package-lock.json` 版本并打 tag，确认 npm 与 Release 资产一致；发布流程纳入必要校验 | `npm view` 与 GitHub Release 版本一致；消费方 CI 固定版本可对齐并断言 `pfk --version` | 打 tag 会触发发布工作流；需观察发布结果 |
 
 ### R1：verify 统一与 check 并行（P1）
 

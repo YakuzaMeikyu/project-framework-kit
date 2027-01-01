@@ -112,6 +112,12 @@ test('release verifies and publishes every target binary on v* tags and main pus
   assert.match(publish.run, /git ls-remote --exit-code --tags origin "refs\/tags\/\$tag"/);
   assert.match(publish.run, /--target "\$GITHUB_SHA"/);
   assert.match(publish.run, /release \$tag already exists/);
+  const parityIndex = release.steps.findIndex((step) => step.name === 'verify npm version matches release');
+  assert.ok(parityIndex > publishIndex, 'release 需要在创建 Release 后校验 npm 版本一致');
+  const parity = release.steps[parityIndex].run;
+  assert.match(parity, /npm view "\$spec" version/);
+  assert.match(parity, /"\$published" != "\$version"/);
+  assert.match(parity, /与 Release v\$version 不一致/);
   for (const entry of binaryTargets) {
     assert.ok(readme.includes('`' + binaryFileName(entry.target) + '`'), 'README 缺少平台启动器说明: ' + binaryFileName(entry.target));
   }
