@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "generator": {
+    "name": "state-machine-evidence",
+    "version": "0.4.0",
+    "png_scale": 2
+  },
+  "acceptance": {
+    "kind": "feature",
+    "id": "verify-r1",
+    "title": "ROADMAP R1：verify schema v2、DAG/并行/分组、stageReports、结构化 manifest 与 CLI（v0.4.0）",
+    "ref": "PR 16"
+  },
+  "source": {
+    "file": "acceptance.yaml",
+    "bytes": 20855,
+    "sha256": "af98a77e1f173998a542622748fbd66463e8f42ac20167bdd332928d8c2e6c29"
+  },
+  "machines": [
+    {
+      "id": "config-validation",
+      "title": "verify 配置校验：schema v1/v2、扩展字段、needs DAG 与路径安全",
+      "initial": "load",
+      "direction": "LR",
+      "terminal_states": [
+        "reject",
+        "normalized"
+      ],
+      "state_count": 9,
+      "transition_count": 13,
+      "svg": {
+        "file": "config-validation.svg",
+        "bytes": 17789,
+        "sha256": "747f29ee4457b2def9884ef60b85198eacddebbf6db868d136c528ffcd8bc8d7",
+        "width": 3129,
+        "height": 899
+      },
+      "png": {
+        "file": "config-validation.png",
+        "bytes": 434808,
+        "sha256": "61bbceb76f2891db59841344bb11bd31397a920ef6db7332ea3b5e53217eeba7",
+        "width": 6258,
+        "height": 1798
+      },
+      "audience": "AI 提交者 / 人类验收者",
+      "summary": "parseVerifyConfig 先用 zod 按 schemaVersion 选择 v1 或 v2 严格对象，再应用默认值并做跨字段校验；未知键、v1 中的 v2 专有字段、needs 未知/自依赖/重复/环、paths.rules 引用未声明 feature、非仓库内相对路径都被拒绝；合法配置返回归一化配置。"
+    },
+    {
+      "id": "verify-run",
+      "title": "verify run：doctor、DAG/并行/分组调度、失败跳过、中断、artifacts、cleanup、复检与落盘",
+      "initial": "select",
+      "direction": "TB",
+      "terminal_states": [
+        "rejected",
+        "done"
+      ],
+      "state_count": 13,
+      "transition_count": 21,
+      "svg": {
+        "file": "verify-run.svg",
+        "bytes": 25679,
+        "sha256": "c081b8c0ba057f3bdcb5e61c67eb4c0cb94c9c101372fc59cd64d8c9b9030623",
+        "width": 1992,
+        "height": 1881
+      },
+      "png": {
+        "file": "verify-run.png",
+        "bytes": 634895,
+        "sha256": "92be7999f64bb1a0a54d4d443528c837d8d6877442bf0069c5ab3064c0c707ff",
+        "width": 3984,
+        "height": 3762
+      },
+      "audience": "AI 提交者 / 人类验收者",
+      "summary": "runFeature 先运行 doctor（可跳过 lint），doctor 失败即 inconclusive exit 2；checks 按 needs DAG 就绪、同 group 互斥、maxParallel 上限并发，依赖失败或跳过会递归 skip 下游，failFast 控制是否停止启动新 check；SIGINT/SIGTERM 终止进程树并按 130/143 退出；artifacts 收集与缺失判定、cleanup、成功路径的工作区复检、manifest/summary/latest/decisions 落盘与 verdict 都由 finally 收尾。"
+    },
+    {
+      "id": "stages-and-evidence",
+      "title": "阶段报告与证据：stageReports 解析、终端阶段汇总、summary.md 阶段表、结构化 manifest 与 artifact 复制",
+      "initial": "check-done",
+      "direction": "TB",
+      "terminal_states": [
+        "manifest-write"
+      ],
+      "state_count": 12,
+      "transition_count": 16,
+      "svg": {
+        "file": "stages-and-evidence.svg",
+        "bytes": 21624,
+        "sha256": "33d239c20caa11ae6076de1242d2d4ee02a0db6ad7066910055c6dc4389ee156",
+        "width": 1180,
+        "height": 2267
+      },
+      "png": {
+        "file": "stages-and-evidence.png",
+        "bytes": 514217,
+        "sha256": "f4e59bd5044652d650e7e98cac2917241bfc56597a31dc4a723484e806153446",
+        "width": 2360,
+        "height": 4534
+      },
+      "audience": "AI 提交者 / 人类验收者",
+      "summary": "每个 check 结束后按 stageReports 声明顺序读取未被占用且 mtime 不早于 check 开始的报告，解析 steps 或 checks 格式并把 stages 写入该 check；终端打印阶段汇总与失败阶段，summary.md 输出阶段表。manifest 记录结构化字段与 artifact 的 evidence/size/bytes/sha256，缺失项记 missing:true 并使 run 失败。"
+    },
+    {
+      "id": "cli-and-output",
+      "title": "verify CLI 与输出模式：list、run --feature/--all/--changed、latest、json/ndjson 互斥与默认输出上限",
+      "initial": "parse",
+      "direction": "TB",
+      "terminal_states": [
+        "exit"
+      ],
+      "state_count": 10,
+      "transition_count": 14,
+      "svg": {
+        "file": "cli-and-output.svg",
+        "bytes": 19787,
+        "sha256": "dee17efdee401b96bd1dfe369eb3f3c55522a126e64eec80cd0eff10b1af776d",
+        "width": 1399,
+        "height": 1777
+      },
+      "png": {
+        "file": "cli-and-output.png",
+        "bytes": 483717,
+        "sha256": "42c09db082485eba25d773b1f6489ab77eba6ab9e3ac146c6c305ec05d428afc",
+        "width": 2798,
+        "height": 3554
+      },
+      "audience": "AI 提交者 / 人类验收者",
+      "summary": "CLI 解析 verify 子命令：list 支持文本与 --json；run 需要 --feature、--all、--changed 三选一，--changed 支持 --base、--head 与 --dry-run并按 paths 映射选择，未匹配或无映射保守回退全部，全部忽略或全不匹配时跳过 exit 0；latest 支持默认、--brief 与 --json；--json 与 --ndjson 互斥，NDJSON 依次输出 run_start、doctor_check、check_start、check_end、run_end；默认 stdout 不超过 4KB，--verbose 实时透传。"
+    }
+  ]
+}

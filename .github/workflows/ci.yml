@@ -120,7 +120,7 @@ jobs:
           version="$(node -p "require('./package.json').version")"
           spec="$name@$version"
           published=""
-          for attempt in 1 2 3 4 5 6; do
+          for attempt in $(seq 1 20); do
             published="$(npm view "$spec" version --registry=https://registry.npmjs.org 2>/dev/null || true)"
             if [ "$published" = "$version" ]; then
               break

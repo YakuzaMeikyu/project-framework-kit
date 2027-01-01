@@ -1,6 +1,6 @@
 # project-framework-kit 路线图
 
-> 文档状态：实施中（基于消费方 `wechat-push` 当前使用情况扫描与 PFK 源码核对；R0 已实施，其余阶段仍为计划；实施进度在对应条目记录 PR、版本与日期）。
+> 文档状态：实施中（基于消费方 `wechat-push` 当前使用情况扫描与 PFK 源码核对；R0 已实施，R1 已实现并发布 v0.4.0，wechat-push 的 R1 验收验证与迁移待 v0.4.0 发布到 npm 后执行；R2 及之后仍为计划；实施进度在对应条目记录 PR、版本与日期）。
 >
 > 扫描基线：PFK `main` `bb351b8`（版本 0.3.1；npm 与 GitHub Release 最新均为 0.3.0）；消费方 `wechat-push` `main` `09c2669`；扫描日期 2027-01-01。
 
@@ -66,7 +66,7 @@
 
 ## 路线图
 
-状态标记：`计划中`（未实施）/ `进行中` / `已完成`。当前 R0.1–R0.4 已完成，R0.5 仓库侧完成、发布待验证，R1 及之后为 `计划中`（其他工单在途）。
+状态标记：`计划中`（未实施）/ `进行中` / `已完成`。当前 R0.1–R0.4 已完成，R0.5 仓库侧完成、发布与 Release 验证进行中；R1 已实现（PR #16，v0.4.0），按用户要求 wechat-push 的验收验证与迁移待 v0.4.0 发布到 npm 后进行；R2 及之后为 `计划中`（其他工单在途）。
 
 ### R0：止血与发布链（P0）
 
@@ -86,11 +86,13 @@
 
 | 项 | 内容 | 验收 | 依赖/风险 |
 | --- | --- | --- | --- |
-| R1.1 `verify.config.json` schema v2（向后兼容 v1） | 正式支持 `stageReports`；增加 `paths`、check 级 `needs`/`group`、feature 级 `execution { maxParallel, failFast }`；可选 `doctor.lint=false` 或 `--no-lint`；保持 strict 校验未知字段 | 消费方现有配置通过 `pfk verify doctor`；v1 配置行为不变；未知键仍被拒绝；补测试 | 需明确 v1 默认串行、`failFast=true` 保持现有语义 |
-| R1.2 check DAG / 并发 / 分组 | 无依赖 check 按 `maxParallel` 并发；`needs` 构成 DAG，依赖失败时下游 skip；同 `group` 互斥；`failFast=false` 跑完所有可运行 check，整体 verdict 仍由任一失败决定 | e2e：两个无依赖 check 并行总时长接近较长者；依赖失败下游 skip；同组不重叠；`maxParallel` 生效 | 并发资源冲突（Docker/端口/CPU）需 opt-in；默认串行 |
-| R1.3 stageReports 内建 | 读取声明报告，输出每个 check 的阶段通过数与失败阶段名，并写入 manifest `checks[].stages` | fixture 报告在终端显示阶段汇总；失败阶段可在 manifest 与输出中定位 | 与消费方现有 `.task/.../report.json` 格式兼容 |
-| R1.4 结构化结果与 manifest | check 增加 `startedAt/durationMs/exitCode/signal/log/stages`；保留现有 `detail` 兼容；artifact 处理与 `summary.md` 对齐消费方需要；补 `verify list`、`run --all`、`run --changed [--base --head --dry-run]`、`latest --brief` / `--json` | 消费方删除 `scripts/verify.mjs` 后三个 feature 全部通过；`--changed` 选择结果与现有路径过滤逐项一致；`latest --brief` 输出精简摘要 | 涉及 manifest schema 兼容；消费方需同步升级断言 |
-| R1.5 流式/摘要输出与 NDJSON | 子进程输出 tee 到日志文件；默认终端只打印 check 起止与失败摘要（≤4KB），`--verbose` 实时输出；可选 NDJSON 事件流 | 默认输出受限且失败原因完整；`--verbose` 实时可见；日志不丢尾 | 与 R3.1 指标共用 |
+| R1.1 `verify.config.json` schema v2（已完成 · PR #16 · v0.4.0 · 2027-01-01）（向后兼容 v1） | 正式支持 `stageReports`；增加 `paths`、check 级 `needs`/`group`、feature 级 `execution { maxParallel, failFast }`；可选 `doctor.lint=false` 或 `--no-lint`；保持 strict 校验未知字段 | 消费方现有配置通过 `pfk verify doctor`；v1 配置行为不变；未知键仍被拒绝；补测试 | 需明确 v1 默认串行、`failFast=true` 保持现有语义 |
+| R1.2 check DAG / 并发 / 分组（已完成 · PR #16 · v0.4.0 · 2027-01-01） | 无依赖 check 按 `maxParallel` 并发；`needs` 构成 DAG，依赖失败时下游 skip；同 `group` 互斥；`failFast=false` 跑完所有可运行 check，整体 verdict 仍由任一失败决定 | e2e：两个无依赖 check 并行总时长接近较长者；依赖失败下游 skip；同组不重叠；`maxParallel` 生效 | 并发资源冲突（Docker/端口/CPU）需 opt-in；默认串行 |
+| R1.3 stageReports 内建（已完成 · PR #16 · v0.4.0 · 2027-01-01） | 读取声明报告，输出每个 check 的阶段通过数与失败阶段名，并写入 manifest `checks[].stages` | fixture 报告在终端显示阶段汇总；失败阶段可在 manifest 与输出中定位 | 与消费方现有 `.task/.../report.json` 格式兼容 |
+| R1.4 结构化结果与 manifest（已完成 · PR #16 · v0.4.0 · 2027-01-01） | check 增加 `startedAt/durationMs/exitCode/signal/log/stages`；保留现有 `detail` 兼容；artifact 处理与 `summary.md` 对齐消费方需要；补 `verify list`、`run --all`、`run --changed [--base --head --dry-run]`、`latest --brief` / `--json` | 消费方删除 `scripts/verify.mjs` 后三个 feature 全部通过；`--changed` 选择结果与现有路径过滤逐项一致；`latest --brief` 输出精简摘要 | 涉及 manifest schema 兼容；消费方需同步升级断言 |
+| R1.5 流式/摘要输出与 NDJSON（已完成 · PR #16 · v0.4.0 · 2027-01-01） | 子进程输出 tee 到日志文件；默认终端只打印 check 起止与失败摘要（≤4KB），`--verbose` 实时输出；可选 NDJSON 事件流 | 默认输出受限且失败原因完整；`--verbose` 实时可见；日志不丢尾 | 与 R3.1 指标共用 |
+
+R1 已由 PR #16（v0.4.0）实现并通过 PFK 侧单元测试、e2e 与 framework 验证；按用户要求，消费方 `wechat-push` 的 R1 验收验证（删除 `scripts/verify.mjs` 后三个 feature 通过、`--changed` 选择与现有路径过滤逐项一致）与迁移在 v0.4.0 发布到 npm 之后执行。
 
 ### R2：增量、路径选择与复用（P2）
 
