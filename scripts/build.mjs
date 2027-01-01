@@ -15,6 +15,9 @@ await build({
   platform: 'node',
   format: 'esm',
   target: 'node20',
+  charset: 'utf8',
+  minify: true,
+  legalComments: 'none',
   banner: { js: '#!/usr/bin/env node' },
   logLevel: 'warning',
 });

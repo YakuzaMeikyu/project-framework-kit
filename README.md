@@ -4,7 +4,7 @@
 
 把 `git-relay` 内部自用的开发框架——verification、no-comment lint、状态机图示渲染 CLI、配套 `AGENTS.md` 与 skills——整理成一个独立的开发框架，以 **源代码 + 内置 skills + AGENTS.md** 的形态维护，并用一个类似 OpenSpec 的独立可执行 CLI `pfk` 交付。
 
-`pfk` 以两种形态分发：npm 包 `@yakuzaryo/project-framework-kit`（`dist/cli.js` + 内置 skills、模板与渲染字体）与 GitHub Releases 的单一自包含可执行文件（Node.js Single Executable Application，SEA，内置 skills、模板、字体、`resvg` wasm、X11 客户端与 GIF 编码器全部嵌入，目标机器不需要安装 Node.js 或任何 npm 依赖）。两种形态都提供 `init`、`skills`、`verify`、`lint`、`state-machine`、`evidence` 全部子命令。
+`pfk` 以两种轻量形态分发：npm 包 `@yakuzaryo/project-framework-kit`（`dist/cli.js` + 内置 skills + 模板，依赖由 npm 安装）与 GitHub Releases 的极小启动器（Linux/macOS 为 POSIX shell，Windows 为 `.cmd`；首次运行通过 npm 安装并缓存对应版本的包后执行，不内置 Node 运行时）。两种形态都提供 `init`、`skills`、`verify`、`lint`、`state-machine`、`evidence` 全部子命令；状态机 PNG 渲染所需字体在缺少本地字体时按需下载并按 SHA-256 校验缓存。
 
 本仓库源码公开，采用 [MITNA-1.0](#许可证) 许可。
 
@@ -26,7 +26,7 @@ project-framework-kit/
 │   ├── evidence/                   真实窗口证据采集：X11 截图、xdotool 步骤、录制、指标、PNG/GIF 编码与进程回收
 │   ├── skills/                     内置 skills 安装
 │   ├── types/                      内部模块类型声明（x11 / gifenc）
-│   └── assets.ts                   源码模式读文件，二进制模式读 SEA 内嵌资产
+│   └── assets.ts                   读取仓库资源；字体缺失时按需下载、校验并缓存
 ├── .agents/skills/                 内置 skills（DSH 直接发现；pfk init 生成的唯一来源）
 │   ├── verify/SKILL.md
 │   ├── no-comment-lint/SKILL.md
@@ -39,17 +39,17 @@ project-framework-kit/
 │   ├── EVIDENCE_README.md          证据 README 模板
 │   ├── EVIDENCE_STEPS.json         真实输入/截图步骤模板
 │   └── EVIDENCE_SEED.mjs           假数据种子脚本模板
-├── assets/fonts/                   状态机 PNG 渲染内置字体（Noto Sans CJK SC 子集 + DejaVu Sans Mono）
+├── assets/fonts/                   状态机 PNG 渲染字体（仓库保留；npm 包不打包，首次渲染按需下载并校验缓存）
 ├── scripts/
 │   ├── build.mjs                   构建 npm 包入口 dist/cli.js（ESM bundle，依赖外置）
-│   ├── build-binary.mjs            构建 Node SEA 可执行文件 dist/bin/pfk-<os>-<arch>
-│   └── e2e.mjs                     独立二进制用户流程 e2e（skills / lint / state-machine / verify / evidence）
+│   ├── build-binary.mjs            生成轻量启动器 dist/bin/pfk-<os>-<arch>（Windows 为 .cmd）
+│   └── e2e.mjs                     启动器用户流程 e2e（skills / lint / state-machine / verify / evidence）
 ├── tests/                          单元与集成测试（node:test + tsx）
 ├── verify.config.json              本仓库自己的验证清单（feature: framework）
 ├── state-machine-evidence/         本仓库自己的状态机验收证据
 └── .github/
     ├── PULL_REQUEST_TEMPLATE.md    PR 内容模板（改动内容、Before/After 与性能指标、验证、证据、剩余限制）
-    ├── workflows/ci.yml            check + Linux/macOS/Windows x64/arm64 二进制构建 + tag 发布 Release
+    ├── workflows/ci.yml            check + Linux/macOS/Windows x64/arm64 启动器构建 + main/tag 发布 Release
     └── workflows/publish.yml       tag 校验、测试并发布 npm 包
 ```
 
@@ -66,11 +66,11 @@ pfk --version
 npx @yakuzaryo/project-framework-kit --version
 ```
 
-npm 包 `@yakuzaryo/project-framework-kit` 包含 `dist/cli.js`、内置 skills、模板与状态机渲染字体，以及声明的 npm 依赖；不附带平台二进制。
+npm 包 `@yakuzaryo/project-framework-kit` 包含 `dist/cli.js`、内置 skills、模板与声明的 npm 依赖；不再打包 12.7 MB 的状态机字体与平台二进制。首次 `state-machine render` 会把字体下载到缓存目录并校验 SHA-256，可用 `PFK_FONT_DIR` 指向本地字体目录离线使用，或用 `PFK_CACHE_DIR` 指定缓存位置。
 
-### 下载发布二进制
+### 下载发布启动器
 
-在 [Releases](https://github.com/YakuzaMeikyu/project-framework-kit/releases) 下载对应平台的文件：
+在 [Releases](https://github.com/YakuzaMeikyu/project-framework-kit/releases) 下载对应平台的极小启动器：
 
 | 平台 | 文件 | 来源 |
 |---|---|---|
@@ -78,8 +78,8 @@ npm 包 `@yakuzaryo/project-framework-kit` 包含 `dist/cli.js`、内置 skills�
 | Linux arm64 | `pfk-linux-arm64` | GitHub Release 自动构建（ubuntu-24.04-arm） |
 | macOS Apple Silicon | `pfk-darwin-arm64` | GitHub Release 自动构建（macos-15） |
 | macOS Intel | `pfk-darwin-x64` | GitHub Release 自动构建（macos-15-intel） |
-| Windows x64 | `pfk-win-x64.exe` | GitHub Release 自动构建（windows-latest） |
-| Windows arm64 | `pfk-win-arm64.exe` | GitHub Release 自动构建（windows-11-arm） |
+| Windows x64 | `pfk-win-x64.cmd` | GitHub Release 自动构建（windows-latest） |
+| Windows arm64 | `pfk-win-arm64.cmd` | GitHub Release 自动构建（windows-11-arm） |
 
 ```bash
 chmod +x pfk-linux-x64
@@ -87,19 +87,19 @@ mv pfk-linux-x64 ~/.local/bin/pfk
 pfk --version
 ```
 
-> Release 在原生 Linux、macOS、Windows 的 x64 与 arm64 GitHub Actions 运行器上自动构建全部 6 个目标的二进制，目标清单与运行器映射由 `scripts/binary-targets.mjs` 单点定义；Node SEA 只能在与目标平台一致的原生环境构建。
+> 启动器需要目标机器已安装 Node.js ≥ 20.12 与 npm：首次运行会把 `@yakuzaryo/project-framework-kit@<version>` 安装到缓存（默认 `~/.cache/pfk/cli/<version>` 或 `%LOCALAPPDATA%\pfk\cli\<version>`，可用 `PFK_CACHE_DIR` 覆盖），之后直接执行缓存中的 CLI。与 0.3.0 的 Node SEA 二进制（Linux x64 172,558,048 bytes、Windows x64 120,248,136 bytes）相比，启动器为 Linux 1200 bytes、Windows 1233 bytes，下载体积分别缩小约 14.4 万倍与 9.8 万倍。目标清单与运行器映射由 `scripts/binary-targets.mjs` 单点定义。
 
 ### 从源码构建
 
-需要 Node.js ≥ 20.12（二进制构建需要本机 Node 的 SEA 能力，当前用 Node 26 验证）：
+需要 Node.js ≥ 20.12：
 
 ```bash
 npm ci
-npm run build:binary      # 产出 dist/bin/pfk-<os>-<arch> 与 dist/bin/pfk
+npm run build:binary      # 产出 dist/bin/pfk-<os>-<arch> 与 dist/bin/pfk（Windows 为 .cmd）
 dist/bin/pfk --version
 ```
 
-也可以 `npm run build` 产出 ESM bundle `dist/cli.js`，或开发时直接 `npm run dev -- --help`。
+也可以 `npm run build` 产出压缩后的 ESM bundle `dist/cli.js`，或开发时直接 `npm run dev -- --help`。
 
 ## 快速开始（在目标项目中采用）
 
@@ -161,7 +161,7 @@ pfk verify run --feature <name>
 
 - 内置 skills 的唯一来源是本仓库的 `.agents/skills/`；`pfk init` 与 `pfk skills install` 只是把它们原样生成到目标项目的 `.agents/skills/`，**不支持也不生成用户自定义 skill**。
 - 目标目录固定为 `<target>/.agents/skills/<skill-name>/`（通用的项目级 skill 保存目录）。DSH 在项目根下会自动发现 `.agents/skills/*/SKILL.md`。
-- 二进制构建时把 `.agents/skills/**` 与 `templates/**` 嵌入 SEA 资产，所以修改内置 skills 或模板后必须重新 `npm run build:binary`。
+- 内置 skills 与模板随 npm 包发布，启动器首次运行会安装并缓存该包；修改内置 skills 或模板后必须重新 `npm run build`（`npm run build:binary` 也会重建 bundle）并重跑 `verify`。
 - `--force` 覆盖内容不同的已有 skill 文件；内容相同的文件永远是「未变化」。
 
 ## PR 模板与内容规范
@@ -184,18 +184,18 @@ pfk verify run --feature <name>
 - **要求做法**：需要 GIF 时，真实窗口像素 → 本地帧序列 → 本地编码 GIF；采集命令只输出一行摘要（路径、尺寸、帧数、时长、字节数）；模型自检最多查看一张本地拼好的联系表或最终 GIF 元数据；交付时直接附最终 GIF 文件/链接，而不是帧序列。
 - **证据不入 git、贴 PR 附件**：Before/After 截图与 GIF 不提交进 git，改为通过 PR 描述/评论附件上传（`gh pr create/comment --attach` 或网页粘贴；GitHub 托管，合并后 PR 记录仍可查）；仓库只保留 `docs/evidence/<evidence-id>/README.md`（场景、基线/改动提交、视口、主题、操作步骤、采集命令、动画性能指标与测量方式、GIF 尺寸/fps/时长/字节、每张图 SHA-256、PR 附件链接与限制）。`docs/evidence` 下的图片/GIF 由 `pfk init` 补进 `.gitignore`；历史已入库证据暂留、迁移另行处理。
 - **证据入库与自检清单**：详见 `.agents/skills/ui-evidence/SKILL.md`；`templates/AGENTS.md` 同步写入该要求，`pfk init` 生成到目标项目。
-- **内置采集命令**：`pfk evidence` 把真实窗口采集、录制、指标与 GIF 拼装收进 `pfk` 二进制（详见下节），`ui-evidence` skill 与 `AGENTS.md` 模板优先指引使用它。
+- **内置采集命令**：`pfk evidence` 把真实窗口采集、录制、指标与 GIF 拼装收进 `pfk` CLI（详见下节），`ui-evidence` skill 与 `AGENTS.md` 模板优先指引使用它。
 
 ## evidence：真实窗口 UI 证据采集（`pfk evidence`）
 
 `pfk evidence` 把以前散落在各任务临时目录里的前端证据采集脚本收进 `pfk`：在 Linux X11 上启动真实 Xvfb 虚拟屏与非 headless Chrome/Chromium `--app` 窗口，用 xdotool 执行真实输入，用 X11 `XGetImage` 截取窗口像素，在本地生成帧序列、动画性能指标 JSON 与 GIF，并按会话回收本次启动的 Chrome/Xvfb。它不引入 Playwright/Puppeteer/CDP/headless，也不要求 Python、Pillow 或 ffmpeg。
 
 - **前置条件**：Linux X11 环境需要系统安装 Xvfb、xdotool 与 Chrome/Chromium（非 headless）。`pfk evidence doctor` 会检查三者与 `/tmp/.X11-unix`；也可用 `--chrome`/`--xvfb`/`--xdotool` 或 `PFK_CHROME`/`PFK_XVFB`/`PFK_XDOTOOL` 指定可执行文件路径。CI 的 `check` job 会安装 `xvfb` 与 `xdotool`，使用 runner 自带的 Chrome。
-- **命令**：见上方「命令总览」中的 `pfk evidence` 条目；`pfk evidence help` 输出用法，`pfk evidence template readme|steps|seed` 输出证据 README、真实输入步骤与种子数据模板（模板随二进制内嵌）。
+- **命令**：见上方「命令总览」中的 `pfk evidence` 条目；`pfk evidence help` 输出用法，`pfk evidence template readme|steps|seed` 输出证据 README、真实输入步骤与种子数据模板（模板随 npm 包发布）。
 - **会话模型**：`start` 在 `--dir` 下写 `session.json`（display、Chrome/Xvfb PID、`profile/` 路径、窗口 id/几何、URL 与创建时间）并记录本会话专属 `--user-data-dir=<dir>/profile`；同一目录已有活动会话时拒绝重复启动，启动前清理过期会话；`stop` 只终止本次会话的进程组、该 profile 目录匹配的 Chrome 进程与该 display 匹配的 Xvfb，返回 `ok` 与 `remaining`，`ok=false` 表示仍有残留（exit 1）。
 - **真实输入步骤**：步骤文件是数组或 `{ "steps": [...] }`，支持 `move`/`click`/`key`/`type`/`scroll`/`wait`/`shot`，坐标相对窗口左上角；`shot` 可带 `crop: [x,y,w,h]` 与 `out`。`record` 模式用 `at`（秒）调度步骤并连续采样，不接受 `wait` 步骤；GIF 与指标直接从本地帧计算，逐帧图片不进入模型上下文。
 - **输出格式**：`shot` 返回 `{ path, width, height, bytes, sha256 }`；`record` 写 `frames/fNNN.png`、`frames.json`、`metrics.json` 并返回帧数/触发时间/指标；`metrics.json` 包含帧数、采样跨度与帧率、平均/最大帧间隔、长帧阈值与数量、触发到首个视觉变化、视觉变化持续、触发到稳定、稳定耗时、top_diffs 与阈值/缩略图参数；`gif` 返回尺寸、帧数、时长、字节数、SHA-256 与起止时间。所有 JSON 命令支持 `--json` 机读输出。
-- **工具选型（是否已有好用的现成库）**：调研后采用 npm 包 `x11`（纯 JS 的 X11 协议客户端，可直接 `QueryTree`/`GetGeometry`/`GetImage` 读取真实窗口像素，替代 Python `ctypes` 调 `libX11`）与 `gifenc`（纯 JS 的 GIF 量化/编码器，本地拼装 GIF，替代 Pillow）；二者都可随 esbuild 打进 Node SEA 单文件二进制与 npm 包，不需要原生编译。Xvfb、Chrome/Chromium 与 xdotool 仍作为系统前置工具由用户安装（`doctor` 检查），因为它们是真实显示服务、浏览器与真实输入注入工具，不适合打进通用 CLI。被否决的方案：Playwright/Puppeteer/Selenium/CDP/headless（违反真实窗口约束）、Python `ctypes`+Pillow（额外运行时依赖，原先散落脚本的方式）、`ffmpeg -f x11grab`/`scrot`/`xwd`/ImageMagick（额外外部依赖、对统一帧元数据与指标支持弱）、原生输入/截图模块（需要原生编译，破坏单文件二进制分发）。
+- **工具选型（是否已有好用的现成库）**：调研后采用 npm 包 `x11`（纯 JS 的 X11 协议客户端，可直接 `QueryTree`/`GetGeometry`/`GetImage` 读取真实窗口像素，替代 Python `ctypes` 调 `libX11`）与 `gifenc`（纯 JS 的 GIF 量化/编码器，本地拼装 GIF，替代 Pillow）；二者都作为 npm 依赖随包安装，不需要原生编译。Xvfb、Chrome/Chromium 与 xdotool 仍作为系统前置工具由用户安装（`doctor` 检查），因为它们是真实显示服务、浏览器与真实输入注入工具，不适合打进通用 CLI。被否决的方案：Playwright/Puppeteer/Selenium/CDP/headless（违反真实窗口约束）、Python `ctypes`+Pillow（额外运行时依赖，原先散落脚本的方式）、`ffmpeg -f x11grab`/`scrot`/`xwd`/ImageMagick（额外外部依赖、对统一帧元数据与指标支持弱）、原生输入/截图模块（需要原生编译，增加运行时依赖）。
 - **限制**：真实窗口采集目前仅支持 Linux X11；macOS/Windows 仍按 `ui-evidence` skill 使用本机工具采集。`record` 的帧率是目标值，实际帧率/间隔以 `metrics.json` 为准；窗口若被遮挡或页面在采样期间未触发可见变化，指标会如实反映（`changed_frames=0`）。
 
 ## verify：验证与证据 manifest
@@ -399,6 +399,18 @@ pfk state-machine view --port 4389
   - `bundle-pack-runtime`（12 状态 / 16 迁移，PNG 8406×2790，SHA-256 `cbad789ec139ba6387321e827bad79a6b9f173c580d4c919293ea5d6556d7944`；SVG SHA-256 `cfe87bd2bf8f1c21e666235a06295df4694c7e076b738a7d2bb5d1fc139b1e14`）：esbuild 外置依赖构建 `dist/cli.js`、`npm pack --dry-run` 文件清单白名单，以及无 SEA 资源下 version/skills/init/state-machine render 运行与失败分支。
   - `tag-publish-workflow`（11 状态 / 14 迁移，PNG 7290×2594，SHA-256 `156285b22b4efebd7821abf82615eb36edc00f568bc8dd896b243f91be25c05e`；SVG SHA-256 `c400d304f89dab863d75b70630d5b12eb531fab7b038ce029990f42ede95b6e1`）：`v*` tag 校验版本、lint/typecheck/test，npm 已存在同版本跳过，否则 `npm publish --access public --provenance`（NPM_TOKEN 或 Trusted Publishing）。
 
+0.3.1 将 npm 包与发布启动器体积缩小 100 倍以上（npm 包不再打包字体、压缩构建；发布资产改为轻量启动器），由 subagent 直接读取实现提交 `91dca53` 的源码、测试与 diff 后绘制，存于 `state-machine-evidence/acceptance/size-reduction/`（kind=feature，ref=`v0.3.1`；按 0.2.3 规则 PNG/SVG/HTML 不入库，通过 PR 附件展示）：
+
+- 定义：`state-machine-evidence/acceptance/size-reduction/acceptance.yaml`（29176 bytes，SHA-256 `811031688adb94ea928a294051e1d4759ca63bad8237f8952da7ac43514a8a9e`）
+- 证据记录：`state-machine-evidence/acceptance/size-reduction/evidence.json`（5158 bytes，SHA-256 `ff606e516d63eb5eb48c92b8dccfbee24116e9befe77ed3a76f0a20403b8f2ac`）
+- 说明与附件链接：`state-machine-evidence/acceptance/size-reduction/README.md`
+- PR 附件（PNG/SVG，GitHub 托管，不提交进 git）：[PR #13 证据评论](https://github.com/YakuzaMeikyu/project-framework-kit/pull/13#issuecomment-8279779578)
+- 4 张状态机图（PNG/SVG 贴 PR 附件，不提交进 git）：
+  - `npm-package-flow`（14 状态 / 18 迁移，PNG 3904×3200，SHA-256 `82b570a4ed7e86520a4c7df3bbd99c82919d19bd9151cb64f7eb254e7c2ac0ec`；SVG SHA-256 `d0bf1d17c549312219795e62b28d8381c1fde849d8f4bbe4419bd68f12894d25`）：压缩构建 `dist/cli.js`、`npm pack` 白名单（不含 `assets/` 字体）与 packed.size ≤ 110,721 bytes 守卫，以及打包清单/体积/构建门/发布失败分支和 publish.yml 自动发布。
+  - `font-on-demand`（11 状态 / 16 迁移，PNG 5712×2114，SHA-256 `5509c8690edb18e1b417159370e04a9e4cca0571da04dbef4d17701eb1cce3cb`；SVG SHA-256 `e453a85a24edac27e113819e891826ddd5d4c8cc41a04d5d16fe99540ac04c72`）：`PFK_FONT_DIR`/仓库字体直读、缓存命中与复用、缓存缺失/损坏下载、bytes 与 SHA-256 校验、HTTP/校验/目录缺失失败退出码。
+  - `release-launcher`（12 状态 / 16 迁移，PNG 5794×2270，SHA-256 `c4d3670fd0dc20b1b2ef338e112fdd2afae493899bc772578ca674e197dd2949`；SVG SHA-256 `1612a1adc85c4ae828be59a5c69638f34d21f0ea4dd45a212b483a735feddf81`）：`build-binary` 生成 POSIX/.cmd 启动器、本地 fast path/PFK_DEV_CLI、node/npm 缺失与安装失败、目标不匹配与缓存安装执行路径。
+  - `ci-release-assets`（12 状态 / 17 迁移，PNG 5794×2300，SHA-256 `420908b8d6004f970889cc8b27cdd0660ea965d964ba5a8e9de4bbd6a3745c`；SVG SHA-256 `194faac0d75a379c5322218fafef589b06cfc899016b10b8f9890a4cef10fa37`）：check→binaries 六目标→产物上传、v* tag 或 push main 解析版本与已存在 Release 跳过、资产缺失/意外/超过 1,202,481 bytes 失败、`gh release create` 成功/并发已存在/失败。
+
 ## 开发本仓库
 
 ```bash
@@ -407,12 +419,12 @@ npm run lint          # 禁止注释检查（= pfk lint）
 npm run typecheck     # tsc --noEmit
 npm test              # node:test 单元/集成测试（lint / skills / state-machine / verify / evidence / package）
 npm run build         # 构建 npm 包入口 dist/cli.js
-npm run build:binary  # Node SEA 独立二进制
+npm run build:binary  # 轻量启动器（POSIX shell / Windows cmd）
 npm run verify -- run --feature framework
 ```
 
-- 单元/集成测试覆盖：npm 包清单与发布工作流、多架构二进制目标清单与 CI 构建/发布矩阵及发布资产完整性守卫、打包文件清单与内置 bundle 的 init/状态机渲染、5 类注释扫描与 git ignore、内置 skills 校验/安装/冲突保护（含 `ui-evidence`、`state-machine-evidence` 与模板的 UI 证据/PR 内容规则：静态改动只需截图，仅动效/动画反馈改动要求 GIF 与动画性能指标，GUI 样式与动画效果更新不需要状态机证据，证据图片/GIF/HTML 不入 git、改为贴 PR 附件、README 记录链接与 SHA-256）、`templates/PULL_REQUEST_TEMPLATE.md` 与仓库 `.github/PULL_REQUEST_TEMPLATE.md` 逐字节一致、`pfk init` 补全 `.gitignore` 证据忽略规则（written/updated/unchanged/skipped）、状态机 schema/图结构/渲染/画廊/只读预览、verify 的 doctor/pass/fail/inconclusive/缺 artifact/超时/脱敏/配置校验、evidence 的步骤/尺寸/裁剪解析、PNG 编解码与裁剪/缩放/灰度缩略图、帧差与动画性能指标计算、GIF 帧选取/裁剪/编码、工具查找与 display/端口分配、会话进程回收。
-- 独立二进制用户流程由 `verify.config.json` 的 `framework` feature 驱动：`scripts/e2e.mjs` 分别在子进程驱动 `dist/bin/pfk` 的 `init`/`skills`、`lint`、`state-machine`（validate/render/重新渲染一致性/坏定义/越界/`view`）、`verify`（独立 git 仓库里的 pass/fail/inconclusive）与 `evidence`（真实 Xvfb + 非 headless Chrome + xdotool：doctor、start、shot/裁剪、act 真实输入、record 录制与指标、gif 本地编码、stop 回收无残留）。
+- 单元/集成测试覆盖：npm 包清单与发布工作流、npm 打包体积 ≤ 0.3.0 的 1/100、多架构启动器目标清单与 CI 构建/发布矩阵及发布资产完整性/体积上限守卫、打包文件清单（不再打包字体）与内置 bundle 的 init/状态机渲染、字体按需下载/SHA-256 校验/缓存复用与坏响应拒绝、5 类注释扫描与 git ignore、内置 skills 校验/安装/冲突保护（含 `ui-evidence`、`state-machine-evidence` 与模板的 UI 证据/PR 内容规则：静态改动只需截图，仅动效/动画反馈改动要求 GIF 与动画性能指标，GUI 样式与动画效果更新不需要状态机证据，证据图片/GIF/HTML 不入 git、改为贴 PR 附件、README 记录链接与 SHA-256）、`templates/PULL_REQUEST_TEMPLATE.md` 与仓库 `.github/PULL_REQUEST_TEMPLATE.md` 逐字节一致、`pfk init` 补全 `.gitignore` 证据忽略规则（written/updated/unchanged/skipped）、状态机 schema/图结构/渲染/画廊/只读预览、verify 的 doctor/pass/fail/inconclusive/缺 artifact/超时/脱敏/配置校验、evidence 的步骤/尺寸/裁剪解析、PNG 编解码与裁剪/缩放/灰度缩略图、帧差与动画性能指标计算、GIF 帧选取/裁剪/编码、工具查找与 display/端口分配、会话进程回收。
+- 启动器用户流程由 `verify.config.json` 的 `framework` feature 驱动：`scripts/e2e.mjs` 分别在子进程驱动 `dist/bin/pfk` 的 `init`/`skills`、`lint`、`state-machine`（validate/render/重新渲染一致性/坏定义/越界/`view`）、`verify`（独立 git 仓库里的 pass/fail/inconclusive）与 `evidence`（真实 Xvfb + 非 headless Chrome + xdotool：doctor、start、shot/裁剪、act 真实输入、record 录制与指标、gif 本地编码、stop 回收无残留）。
 - evidence 的 e2e 需要本机具备 Xvfb、xdotool 与 Chrome/Chromium；本地可用 `PFK_XVFB`/`PFK_CHROME`/`PFK_XDOTOOL` 指定，CI 的 `check` job 安装 `xvfb` 与 `xdotool`。
 - 完成门槛：提交后运行 `npm run verify -- run --feature framework`，取得 `.task/evidence/<run-id>/manifest.json` 的 `verdict=pass`（`git_sha` 为当前提交、工作区干净）；`manifest.artifacts` 登记构建出的 `dist/bin/pfk`、e2e 渲染与证据采集产物、生成到目标项目的 skill 与摘要文件。
 
@@ -421,8 +433,8 @@ npm run verify -- run --feature framework
 `.github/workflows/ci.yml`：
 
 - `check`（ubuntu）：`npm ci` → `lint` → `typecheck` → `test` → `build:binary` → 安装 `xvfb`/`xdotool` → `npm run verify -- run --feature framework`；上传验证证据与状态机证据 artifact。
-- `binaries`（矩阵：ubuntu-latest → linux-x64、ubuntu-24.04-arm → linux-arm64、macos-15-intel → darwin-x64、macos-15 → darwin-arm64、windows-latest → win-x64、windows-11-arm → win-arm64）：分别在目标平台的原生运行器构建 `pfk-<target>`，用 `node scripts/smoke-binary.mjs --target <target>` 执行 `--version` 与 `skills list` 冒烟测试并上传 artifact。目标清单与运行器映射由 `scripts/binary-targets.mjs` 单点定义，`tests/binary-targets.test.mjs` 守卫矩阵与文档一致。
-- `release`（`v*` tag 或 `push` 到 `main`）：汇总矩阵构建出的 6 个二进制，按 `package.json` 版本解析 `v<version>`（tag 运行时校验 tag 与版本一致）；该版本 GitHub Release 已存在时跳过，否则先运行 `node scripts/check-release-assets.mjs dist/release` 校验资产与目标清单完全一致，再 `gh release create` 创建 `v<version>` tag 与 GitHub Release（如 `v0.3.0`）。合并带新版本号的 PR 到 `main` 后无需手工打 tag 即可发布 Release。
+- `binaries`（矩阵：ubuntu-latest → linux-x64、ubuntu-24.04-arm → linux-arm64、macos-15-intel → darwin-x64、macos-15 → darwin-arm64、windows-latest → win-x64、windows-11-arm → win-arm64）：分别在目标平台的原生运行器构建 `pfk-<target>` 启动器，用 `node scripts/smoke-binary.mjs --target <target>` 执行 `--version` 与 `skills list` 冒烟测试并上传 artifact。目标清单与运行器映射由 `scripts/binary-targets.mjs` 单点定义，`tests/binary-targets.test.mjs` 守卫矩阵与文档一致。
+- `release`（`v*` tag 或 `push` 到 `main`）：汇总矩阵构建出的 6 个启动器，按 `package.json` 版本解析 `v<version>`（tag 运行时校验 tag 与版本一致）；该版本 GitHub Release 已存在时跳过，否则先运行 `node scripts/check-release-assets.mjs dist/release` 校验资产与目标清单完全一致且每个资产不超过 0.3.0 Windows 二进制 120,248,136 bytes 的 1/100（1,202,481 bytes），再 `gh release create` 创建 `v<version>` tag 与 GitHub Release（如 `v0.3.1`）。合并带新版本号的 PR 到 `main` 后无需手工打 tag 即可发布 Release。
 
 `.github/workflows/publish.yml`（`push` 到 `main`、`v*` tag 与 `workflow_dispatch`）：
 
@@ -435,15 +447,15 @@ npm run verify -- run --feature framework
 
 ## 边界与限制
 
-- `pfk` 是 Node SEA 单文件可执行程序，体积约 160 MB（含 Node 运行时、TypeScript 编译器、字体与 wasm）；这是为「零运行时依赖的单文件二进制」付出的代价。
-- 独立二进制由 Node SEA 构建，只能在目标平台一致的原生环境构建，当前覆盖 Linux、macOS、Windows 的 x64 与 arm64（`scripts/binary-targets.mjs`）；其他 CPU 架构或操作系统可使用 npm 包，或在目标平台自行执行 `npm ci && npm run build:binary`。
+- 0.3.1 起 `pfk` 不再发布 Node SEA 单文件二进制：npm 包打包体积由 0.3.0 的 11,072,161 bytes 降到约 78 KB（约 142 倍；解包体积 12,950,853 → 约 209 KB），字体移出 npm 包并按需下载；GitHub Release 改为启动器（Linux 1200 bytes、Windows 1233 bytes；0.3.0 Linux x64 172,558,048 bytes、Windows x64 120,248,136 bytes，下载体积缩小约 9.8 万至 14.4 万倍）。
+- 启动器需要目标机器已安装 Node.js ≥ 20.12 与 npm，且首次运行需要网络从 npm 安装对应版本的包；安装后的包缓存于 `PFK_CACHE_DIR`（默认 `~/.cache/pfk/cli/<version>` 或 `%LOCALAPPDATA%\pfk\cli\<version>`）。当前启动器覆盖 Linux、macOS、Windows 的 x64 与 arm64（`scripts/binary-targets.mjs`）；其他 CPU 架构或操作系统直接使用 npm 包。
 - `pfk verify` 要求工作目录是 git 仓库顶层；manifest 用 git SHA 绑定代码，工作区不干净时只能得到 `inconclusive`。
-- 状态机 PNG 使用内嵌的 Noto Sans CJK SC 子集（Latin、常用标点、全角符号与 U+4E00–U+9FFF 汉字）与 DejaVu Sans Mono；超出子集范围的字符（如日文假名、CJK 扩展 A 区、emoji）不会渲染；需要时替换 `assets/fonts/` 后重建二进制。
+- 状态机 PNG 使用 Noto Sans CJK SC 子集（Latin、常用标点、全角符号与 U+4E00–U+9FFF 汉字）与 DejaVu Sans Mono；超出子集范围的字符（如日文假名、CJK 扩展 A 区、emoji）不会渲染。字体保留在仓库 `assets/fonts/`，npm 包不再打包；首次渲染在缺少本地字体时从 `v<version>` tag 下载到 `<缓存>/fonts/<version>` 并校验 SHA-256，离线使用可用 `PFK_FONT_DIR` 指向本地字体目录或用 `PFK_CACHE_DIR` 预置缓存；替换字体时同步更新 `src/assets.ts` 的 SHA-256 与 bytes。
 - 检查命令通过系统 shell 执行，跨平台脚本需自行兼容（CI 的 `check` 只在 ubuntu 运行 `verify`）。
 - 状态机预览只绑定回环地址，不做鉴权；画廊是静态快照，不代替人类验收结论。
 - `pfk init` 只在目标已有 `package.json` 时补 npm scripts，不创建 `package.json`；不覆盖已存在的 `AGENTS.md`、`verify.config.json`、`.github/PULL_REQUEST_TEMPLATE.md` 与同名脚本；`.gitignore` 只追加缺失的证据忽略规则，保留已有内容（`--no-evidence-ignore` 跳过）。
-- 本仓库源码公开，采用 MITNA-1.0（MIT + NO ANTHROPIC）许可；同时以 npm 包 `@yakuzaryo/project-framework-kit` 与 GitHub Releases 的独立二进制分发。npm 包需要 Node.js ≥ 20.12 并安装声明的依赖；独立二进制不需要 Node.js。
-- `pfk evidence` 的真实窗口采集仅支持 Linux X11，且依赖系统安装的 Xvfb、Chrome/Chromium 与 xdotool（不会随二进制分发，`pfk evidence doctor` 给出缺失提示与安装建议）；macOS/Windows 仍按 `ui-evidence` skill 使用 `screencapture -V`、`ffmpeg -f avfoundation`/`-f gdigrab` 等本机工具采集并拼装 GIF。
+- 本仓库源码公开，采用 MITNA-1.0（MIT + NO ANTHROPIC）许可；同时以 npm 包 `@yakuzaryo/project-framework-kit` 与 GitHub Releases 的轻量启动器分发。npm 包与启动器都需要 Node.js ≥ 20.12，npm 包依赖由 npm 安装；启动器首次运行还需要 npm 与网络。
+- `pfk evidence` 的真实窗口采集仅支持 Linux X11，且依赖系统安装的 Xvfb、Chrome/Chromium 与 xdotool（不会随 npm 包或启动器分发，`pfk evidence doctor` 给出缺失提示与安装建议）；macOS/Windows 仍按 `ui-evidence` skill 使用 `screencapture -V`、`ffmpeg -f avfoundation`/`-f gdigrab` 等本机工具采集并拼装 GIF。
 - `pfk evidence` 每次采样与截图都是真实窗口像素与真实输入；它不判断验收是否通过，也不自动创建 PR 或上传附件，证据 README 与附件仍按 `ui-evidence` / `state-machine-evidence` skill 人工审阅流程执行。
 - 本次只新建并交付本框架仓库；`git-relay` 仓库本身未改动，它迁移到本框架（用 `pfk` / 内置 skills 替换自带的 `scripts/verify-git-relay.ts`、`scripts/lint-no-comments.mjs`、`state-machine-evidence/`）是后续独立工作。
 

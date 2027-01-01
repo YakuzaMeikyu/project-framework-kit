@@ -61,7 +61,7 @@ description: "当 UI 改动需要采集真实应用的 Before/After 证据时使
 
 ## 内置采集命令：`pfk evidence`
 
-`pfk evidence` 内置于 `pfk` 二进制（模板、X11 客户端与 GIF 编码器都随二进制发布，不需要 Python/Pillow 或 Playwright/Puppeteer），仅面向 Linux X11 真实窗口；依赖系统安装的 Xvfb、Chrome/Chromium（非 headless）与 xdotool。
+`pfk evidence` 随 `pfk` 发布（模板、X11 客户端与 GIF 编码器都是 npm 依赖，不需要 Python/Pillow 或 Playwright/Puppeteer），仅面向 Linux X11 真实窗口；依赖系统安装的 Xvfb、Chrome/Chromium（非 headless）与 xdotool。
 
 1. 前置检查：`pfk evidence doctor`（`--json` 可机读）检查 Chrome/Chromium、Xvfb、xdotool 与 X11 socket 目录；缺工具时按提示安装，或用 `--chrome`/`--xvfb`/`--xdotool` 或环境变量 `PFK_CHROME`/`PFK_XVFB`/`PFK_XDOTOOL` 指定路径。
 2. 启动会话：`pfk evidence start --url <url> --dir <dir> [--size 1400x1100] [--position 60,40] [--lang zh-CN] [--settle 1500] [--display <n>] [--json]`。自动挑选空闲 display（默认 :90–:199），创建本会话专属 `--user-data-dir`（`<dir>/profile`），以非 headless Chrome `--app=<url>` 打开窗口，写 `<dir>/session.json`；同一目录已有活动会话时拒绝启动，退出前清理过期会话。

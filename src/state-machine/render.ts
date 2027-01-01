@@ -355,8 +355,8 @@ let fontBuffers: Uint8Array[] = [];
 
 export async function initRenderer(): Promise<void> {
   if (!rendererReady) {
-    rendererReady = initWasm(loadResvgWasm()).then(() => {
-      fontBuffers = loadFontBuffers();
+    rendererReady = initWasm(loadResvgWasm()).then(async () => {
+      fontBuffers = await loadFontBuffers();
     });
   }
   await rendererReady;

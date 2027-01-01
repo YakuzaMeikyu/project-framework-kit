@@ -12,8 +12,9 @@ if (!binaryTargets.some((entry) => entry.target === target)) {
   process.exit(2);
 }
 const bin = join(root, 'dist', 'bin', binaryFileName(target));
+const shell = process.platform === 'win32' && /\.(cmd|bat)$/i.test(bin);
 for (const commandArgs of [['--version'], ['skills', 'list']]) {
-  const result = spawnSync(bin, commandArgs, { stdio: 'inherit' });
+  const result = spawnSync(bin, commandArgs, { stdio: 'inherit', shell });
   if (result.error) throw result.error;
   if (result.status !== 0) process.exit(result.status ?? 1);
 }

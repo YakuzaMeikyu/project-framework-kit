@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "generator": {
+    "name": "state-machine-evidence",
+    "version": "0.3.1",
+    "png_scale": 2
+  },
+  "acceptance": {
+    "kind": "feature",
+    "id": "size-reduction",
+    "title": "体积优化：npm 包 110,721 bytes 守卫、字体按需加载与轻量发布启动器（v0.3.1）",
+    "ref": "v0.3.1"
+  },
+  "source": {
+    "file": "acceptance.yaml",
+    "bytes": 29176,
+    "sha256": "811031688adb94ea928a294051e1d4759ca63bad8237f8952da7ac43514a8a9e"
+  },
+  "machines": [
+    {
+      "id": "npm-package-flow",
+      "title": "npm 包：压缩构建、白名单打包与 ≤ 110,721 bytes 体积守卫",
+      "initial": "source",
+      "direction": "LR",
+      "terminal_states": [
+        "guard-ok",
+        "npm-exists",
+        "npm-published"
+      ],
+      "state_count": 14,
+      "transition_count": 18,
+      "svg": {
+        "file": "npm-package-flow.svg",
+        "bytes": 25821,
+        "sha256": "d0bf1d17c549312219795e62b28d8381c1fde849d8f4bbe4419bd68f12894d25",
+        "width": 1952,
+        "height": 1600
+      },
+      "png": {
+        "file": "npm-package-flow.png",
+        "bytes": 644309,
+        "sha256": "82b570a4ed7e86520a4c7df3bbd99c82919d19bd9151cb64f7eb254e7c2ac0ec",
+        "width": 3904,
+        "height": 3200
+      },
+      "audience": "AI 提交者 / 验收者",
+      "summary": "build.mjs 用 esbuild 压缩生成 dist/cli.js；package.json 的 files 仅含 dist/cli.js、.agents/skills 与 templates（含字体 assets 不打包）；tests/package.test.mjs 先构建再 npm pack --dry-run 校验必含文件、排除目录与 packed.size × 100 ≤ 11,072,161，并覆盖体积超限与打包清单错误。publish.yml 仍按 push main、v* tag 或 workflow_dispatch 自动发布 npm。"
+    },
+    {
+      "id": "font-on-demand",
+      "title": "字体按需加载：本地字体、缓存校验、下载与失败分支",
+      "initial": "render-start",
+      "direction": "LR",
+      "terminal_states": [
+        "ready"
+      ],
+      "state_count": 11,
+      "transition_count": 16,
+      "svg": {
+        "file": "font-on-demand.svg",
+        "bytes": 21828,
+        "sha256": "e453a85a24edac27e113819e891826ddd5d4c8cc41a04d5d16fe99540ac04c72",
+        "width": 2856,
+        "height": 1057
+      },
+      "png": {
+        "file": "font-on-demand.png",
+        "bytes": 552741,
+        "sha256": "5509c8690edb18e1b417159370e04a9e4cca0571da04dbef4d17701eb1cce3cb",
+        "width": 5712,
+        "height": 2114
+      },
+      "audience": "AI 提交者 / 验收者",
+      "summary": "loadFontBuffers 先看 PFK_FONT_DIR，再看仓库 assets/fonts 是否三个文件齐全；否则进入 downloadFontBuffers 逐字体校验缓存，缓存缺失或损坏时下载并校验 bytes 与 SHA-256 后原子写入；任一失败让 state-machine render 以退出码 1 结束。"
+    },
+    {
+      "id": "release-launcher",
+      "title": "发布启动器：build-binary 生成 POSIX/.cmd 脚本与本机、缓存执行路径",
+      "initial": "build-request",
+      "direction": "LR",
+      "terminal_states": [
+        "fast-exec",
+        "exec-cli"
+      ],
+      "state_count": 12,
+      "transition_count": 16,
+      "svg": {
+        "file": "release-launcher.svg",
+        "bytes": 22539,
+        "sha256": "1612a1adc85c4ae828be59a5c69638f34d21f0ea4dd45a212b483a735feddf81",
+        "width": 2897,
+        "height": 1135
+      },
+      "png": {
+        "file": "release-launcher.png",
+        "bytes": 579676,
+        "sha256": "c4d3670fd0dc20b1b2ef338e112fdd2afae493899bc772578ca674e197dd2949",
+        "width": 5794,
+        "height": 2270
+      },
+      "audience": "AI 提交者 / 验收者",
+      "summary": "build-binary 校验目标后生成 POSIX shell 或 Windows .cmd 启动器；启动器按 PFK_DEV_CLI、本地仓库 cli.js、node/npm、版本缓存顺序分支，缓存缺失时 npm install 到缓存；非法或非本机目标 exit 2，缺 node/npm 与安装失败 exit 1，CLI 退出码透传。"
+    },
+    {
+      "id": "ci-release-assets",
+      "title": "CI 矩阵、发布资产校验与 main/tag 自动 Release（与 npm 发布独立）",
+      "initial": "push",
+      "direction": "LR",
+      "terminal_states": [
+        "release-skip",
+        "released"
+      ],
+      "state_count": 12,
+      "transition_count": 17,
+      "svg": {
+        "file": "ci-release-assets.svg",
+        "bytes": 24933,
+        "sha256": "194faac0d75a379c5322218fafef589b06cfc899016b10b8f9890a4cef10fa37",
+        "width": 2897,
+        "height": 1150
+      },
+      "png": {
+        "file": "ci-release-assets.png",
+        "bytes": 637351,
+        "sha256": "420908b8d6004f970889cc8b27cdd0660ea965dcc964ba5a8e9de4bbd6a3745c",
+        "width": 5794,
+        "height": 2300
+      },
+      "audience": "AI 提交者 / 验收者",
+      "summary": "ci.yml 在 push main / v* tag / PR 运行 check 与 binaries 六目标矩阵；release 在 v* tag 或 push main 解析 v<version>，Release 已存在则跳过，否则校验 6 个启动器资产（缺失、意外或超过 1,202,481 bytes 均失败）后创建 Release；npm 发布仍由独立 publish.yml 完成。"
+    }
+  ]
+}

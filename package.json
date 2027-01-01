@@ -21,8 +21,7 @@
   "files": [
     "dist/cli.js",
     ".agents/skills",
-    "templates",
-    "assets"
+    "templates"
   ],
   "publishConfig": {
     "access": "public",

@@ -1,0 +1,566 @@
+schema_version: 1
+acceptance:
+  kind: feature
+  id: size-reduction
+  title: "体积优化：npm 包 110,721 bytes 守卫、字体按需加载与轻量发布启动器（v0.3.1）"
+  ref: "v0.3.1"
+machines:
+  - id: npm-package-flow
+    title: "npm 包：压缩构建、白名单打包与 ≤ 110,721 bytes 体积守卫"
+    audience: "AI 提交者 / 验收者"
+    summary: "build.mjs 用 esbuild 压缩生成 dist/cli.js；package.json 的 files 仅含 dist/cli.js、.agents/skills 与 templates（含字体 assets 不打包）；tests/package.test.mjs 先构建再 npm pack --dry-run 校验必含文件、排除目录与 packed.size × 100 ≤ 11,072,161，并覆盖体积超限与打包清单错误。publish.yml 仍按 push main、v* tag 或 workflow_dispatch 自动发布 npm。"
+    direction: LR
+    initial: source
+    states:
+      - id: source
+        label: "源码与发布清单"
+        note: "package.json files 为 dist/cli.js、.agents/skills、templates；assets/ 字体与 tests、src、scripts、.github、state-machine-evidence 不打包；npm 自动附带 package.json、README.md、LICENSE"
+        tone: neutral
+      - id: built
+        label: "生成压缩 bundle"
+        note: "esbuild 打包 src/cli.ts：bundle、packages external、node20、esm、charset utf8、minify、legalComments none、保留 shebang；输出 dist/cli.js"
+        tone: info
+      - id: packed
+        label: "npm pack 收集白名单"
+        note: "npm pack --dry-run --json --ignore-scripts；列出 dist/cli.js、4 个内置 skills 的 SKILL.md 与 templates 三个文件"
+        tone: info
+      - id: guard-ok
+        label: "白名单与体积守卫通过"
+        note: "必含文件齐全、无排除目录，且 packed.size × 100 ≤ 11,072,161，即 packed.size ≤ 110,721 bytes；测试断言通过"
+        tone: success
+      - id: pack-bad
+        label: "打包清单错误"
+        note: "缺必含文件或混入 assets/、tests/、src/、scripts/、.github/ 等前缀时 assert 抛错，npm test 退出码非 0"
+        tone: danger
+      - id: oversize
+        label: "打包体积超限"
+        note: "packed.size > 110,721 bytes 时体积断言失败，npm test 退出码非 0"
+        tone: danger
+      - id: publish-trigger
+        label: "publish.yml 触发"
+        note: "push main、push v* tag 或 workflow_dispatch；本次改动未修改 publish.yml，PR #12 引入的 main/tag 自动发布保持不变"
+        tone: info
+      - id: publish-version
+        label: "校验 tag 与版本"
+        note: "version=package.json.version；tag 触发需 test v$version = GITHUB_REF_NAME；非 tag 需 GITHUB_REF = refs/heads/main，否则 exit 1"
+        tone: info
+      - id: publish-version-bad
+        label: "版本或引用不符"
+        note: "tag 与 package.json 版本不一致，或 workflow_dispatch 等非 tag 运行不在 refs/heads/main；步骤 exit 1，不进入构建门"
+        tone: danger
+      - id: publish-gate
+        label: "构建门与发布检查"
+        note: "npm ci、lint、typecheck、test 后在同一发布步骤内用 npm view 查询同版本；test 覆盖 bundle 构建、pack 白名单与 110,721 bytes 体积断言"
+        tone: info
+      - id: publish-gate-bad
+        label: "构建门失败"
+        note: "lint、typecheck 或 test 任一非 0；npm 发布步骤不执行，作业失败"
+        tone: danger
+      - id: npm-exists
+        label: "npm 已有同版本"
+        note: "npm view <name>@<version> version 成功：输出 already published 并跳过发布，支持重跑幂等"
+        tone: warning
+      - id: npm-published
+        label: "npm publish 成功"
+        note: "npm view 查不到版本时执行 npm publish --access public --provenance；NPM_TOKEN 存在则导出 NODE_AUTH_TOKEN，否则走 Trusted Publishing；npm publish 触发 prepack 重建 dist/cli.js"
+        tone: success
+      - id: npm-publish-fail
+        label: "npm publish 失败"
+        note: "npm view 未命中但 npm publish 非 0（如 NPM_TOKEN 与 Trusted Publishing 都未配置、权限或网络错误）；步骤失败，作业失败"
+        tone: danger
+    transitions:
+      - from: source
+        to: built
+        event: "npm run build 或 npm publish 的 prepack"
+        action: "build.mjs 以 esbuild 压缩生成 dist/cli.js"
+      - from: source
+        to: publish-trigger
+        event: "push main / v* tag 或 workflow_dispatch"
+        action: "触发独立 publish.yml 工作流"
+      - from: built
+        to: packed
+        event: "npm test 的 npm pack --dry-run"
+        action: "测试先 buildBundle 再检查文件清单"
+      - from: packed
+        to: guard-ok
+        event: "校验白名单与打包体积"
+        guard: "必含文件齐全、无排除目录且 packed.size ≤ 110,721"
+        action: "测试断言通过"
+      - from: packed
+        to: pack-bad
+        event: "校验打包清单"
+        guard: "缺必含文件或命中排除目录前缀"
+        action: "断言抛错，npm test 非 0"
+      - from: packed
+        to: oversize
+        event: "校验打包体积"
+        guard: "packed.size × 100 > 11,072,161"
+        action: "断言抛错，npm test 非 0"
+      - from: pack-bad
+        to: built
+        event: "修正 files、skills 或 templates 后重跑 npm test"
+        action: "重新构建并打包"
+      - from: oversize
+        to: built
+        event: "裁剪 bundle 或打包内容后重跑 npm test"
+        action: "重新构建并打包"
+      - from: publish-trigger
+        to: publish-version
+        event: "工作流启动"
+        action: "checkout 并 setup-node 26"
+      - from: publish-version
+        to: publish-version-bad
+        event: "校验 tag 或 ref"
+        guard: "tag 不等于 v<version> 或非 tag 且非 main"
+        action: "exit 1，作业失败"
+      - from: publish-version
+        to: publish-gate
+        event: "版本与引用通过"
+        guard: "tag 匹配或 refs/heads/main"
+        action: "npm ci 后执行 lint、typecheck、test"
+      - from: publish-gate
+        to: publish-gate-bad
+        event: "执行构建门"
+        guard: "lint、typecheck 或 test 非 0"
+        action: "作业失败，不发布 npm"
+      - from: publish-gate
+        to: npm-exists
+        event: "npm view 查询同版本"
+        guard: "版本已发布"
+        action: "输出 already published 并跳过"
+      - from: publish-gate
+        to: npm-published
+        event: "npm view 未命中且 npm publish 成功"
+        guard: "版本未发布且认证与发布 exit 0"
+        action: "npm publish --access public --provenance"
+      - from: publish-gate
+        to: npm-publish-fail
+        event: "npm view 未命中但 npm publish 失败"
+        guard: "npm publish 退出码非 0"
+        action: "作业失败"
+      - from: publish-version-bad
+        to: publish-trigger
+        event: "修正 package.json 版本或 tag 后重推"
+        action: "重新触发 publish.yml"
+      - from: publish-gate-bad
+        to: publish-trigger
+        event: "修复后重跑 workflow"
+        action: "重新触发 publish.yml"
+      - from: npm-publish-fail
+        to: publish-trigger
+        event: "配置 NPM_TOKEN 或 Trusted Publishing 后重跑"
+        action: "重新触发 publish.yml"
+    notes:
+      - "体积上限 = floor(11,072,161 / 100) = 110,721 bytes；断言写作 packed.size × 100 ≤ 11,072,161，基线为 v0.3.0 npm 打包体积。"
+      - "package.json 的 files 只有 dist/cli.js、.agents/skills、templates；assets/ 字体不入 npm 包，npm 自动附带 package.json、README.md、LICENSE。"
+      - "测试先 build.mjs 再 npm pack --dry-run --json --ignore-scripts；真实 npm publish 触发 prepack 重建 dist/cli.js。"
+      - "build.mjs：esbuild bundle、packages external、platform node、format esm、target node20、charset utf8、minify、legalComments none、banner 保留 shebang。"
+      - "publish.yml 本次未改动：push main / v* tag / workflow_dispatch 触发；tag 需等于 v<package.json version>，非 tag 必须是 refs/heads/main；模拟 PR #12 的自动发布保持不变。"
+      - "发布前构建门为 npm ci、lint、typecheck、test；npm view 命中同版本则跳过发布；认证用 NPM_TOKEN 或 npm Trusted Publishing（id-token write、--provenance）。"
+
+  - id: font-on-demand
+    title: "字体按需加载：本地字体、缓存校验、下载与失败分支"
+    audience: "AI 提交者 / 验收者"
+    summary: "loadFontBuffers 先看 PFK_FONT_DIR，再看仓库 assets/fonts 是否三个文件齐全；否则进入 downloadFontBuffers 逐字体校验缓存，缓存缺失或损坏时下载并校验 bytes 与 SHA-256 后原子写入；任一失败让 state-machine render 以退出码 1 结束。"
+    direction: LR
+    initial: render-start
+    states:
+      - id: render-start
+        label: "启动 state-machine render"
+        note: "render.ts 在 initRenderer 中先 initWasm，再 await loadFontBuffers()；字体未就绪不会开始排版"
+        tone: neutral
+      - id: font-dir
+        label: "PFK_FONT_DIR 覆盖"
+        note: "PFK_FONT_DIR 非空时优先走 readFontDir(override, false)：只检查三个字体文件存在，不校验 SHA-256"
+        tone: info
+      - id: repo-fonts
+        label: "仓库 assets/fonts 齐全"
+        note: "未设 PFK_FONT_DIR 且 sourceRoot/assets/fonts 三个文件都存在；readFontDir(local, false) 同样不校验 SHA-256"
+        tone: info
+      - id: cache-check
+        label: "检查字体下载缓存"
+        note: "未设覆盖且仓库字体不全（npm 包不含 assets/fonts）：downloadFontBuffers 对每个字体 readVerified，缓存目录为 <cacheRoot>/fonts/<VERSION>"
+        tone: info
+      - id: cache-hit
+        label: "缓存命中"
+        note: "bytes 与 SHA-256 都匹配；直接复用缓存，不发起 HTTP；离线二次渲染也走此路径"
+        tone: success
+      - id: cache-miss
+        label: "缓存缺失或损坏"
+        note: "文件不存在、字节数不符或 SHA-256 不符；只有未命中的字体会下载，其余命中直接复用"
+        tone: warning
+      - id: downloaded
+        label: "下载并写缓存"
+        note: "fetchFont 要求 HTTP 2xx 且 bytes 与 SHA-256 匹配；writeAtomic 写临时文件后 rename 到缓存路径"
+        tone: info
+      - id: ready
+        label: "字体就绪并渲染"
+        note: "三个字体缓冲全部就绪后由 resvg 渲染 SVG 与 2x PNG；render 命令输出文件与哈希"
+        tone: success
+      - id: fail-dir
+        label: "PFK_FONT_DIR 缺文件"
+        note: "readFontDir 在 existsSync 失败时抛“缺少状态机渲染字体”；错误列出缺失路径与需要的三个字体；render 退出码 1"
+        tone: danger
+      - id: fail-http
+        label: "HTTP 或网络失败"
+        note: "fetch 抛错或响应非 2xx；包装为“无法获取状态机渲染字体”，提示 PFK_FONT_DIR / PFK_FONT_BASE_URL 与缓存目录；render 退出码 1"
+        tone: danger
+      - id: fail-sha
+        label: "SHA-256 校验失败"
+        note: "下载响应 bytes 或 SHA-256 不匹配；该字体不写入缓存（writeAtomic 不执行），错误含 SHA-256 校验失败；render 退出码 1"
+        tone: danger
+    transitions:
+      - from: render-start
+        to: font-dir
+        event: "PFK_FONT_DIR 非空"
+        action: "readFontDir(override, false)"
+      - from: render-start
+        to: repo-fonts
+        event: "未设 PFK_FONT_DIR 且仓库三字体齐全"
+        action: "readFontDir(local, false)"
+      - from: render-start
+        to: cache-check
+        event: "未设 PFK_FONT_DIR 且仓库字体不全"
+        action: "downloadFontBuffers(baseUrl, cacheDir)"
+      - from: font-dir
+        to: ready
+        event: "三个字体文件都存在"
+        action: "直接读取字体缓冲"
+      - from: font-dir
+        to: fail-dir
+        event: "任一字体文件缺失"
+        action: "抛错，render 退出码 1"
+      - from: repo-fonts
+        to: ready
+        event: "三个字体文件齐全"
+        action: "直接读取字体缓冲"
+      - from: cache-check
+        to: cache-hit
+        event: "每个字体都命中缓存"
+        guard: "bytes 与 SHA-256 都匹配"
+        action: "复用缓存"
+      - from: cache-check
+        to: cache-miss
+        event: "任一字体未命中缓存"
+        guard: "缺失、字节数不符或 SHA-256 不符"
+      - from: cache-miss
+        to: downloaded
+        event: "fetch 成功"
+        guard: "HTTP 2xx 且 bytes 与 SHA-256 匹配"
+        action: "writeAtomic 原子写缓存"
+      - from: cache-miss
+        to: fail-http
+        event: "fetch 抛错或响应非 2xx"
+        guard: "网络异常或 HTTP 状态非 2xx"
+        action: "抛“无法获取状态机渲染字体”，render 退出码 1"
+      - from: cache-miss
+        to: fail-sha
+        event: "响应内容不匹配"
+        guard: "字节数或 SHA-256 不等于 FONT_ASSETS"
+        action: "不写入该字体缓存"
+      - from: downloaded
+        to: ready
+        event: "三个字体全部就绪"
+        action: "resvg 渲染 SVG 与 PNG"
+      - from: cache-hit
+        to: ready
+        event: "全部字体命中缓存"
+        action: "跳过 HTTP 直接渲染"
+      - from: fail-dir
+        to: render-start
+        event: "补全 PFK_FONT_DIR 后重跑"
+        action: "重新执行 render"
+      - from: fail-http
+        to: render-start
+        event: "修正 PFK_FONT_BASE_URL 或网络后重跑"
+        action: "已下载字体保留，重跑复用缓存"
+      - from: fail-sha
+        to: render-start
+        event: "更换字体源后重跑"
+        action: "重新下载该字体"
+    notes:
+      - "来源优先级：PFK_FONT_DIR > 仓库 assets/fonts（三文件齐全）> 按需下载缓存；仓库或覆盖目录有字体时不发起网络请求。"
+      - "PFK_FONT_DIR 与仓库字体只检查文件存在（readFontDir 的 verify=false），不校验 SHA-256；缓存命中与下载需同时匹配 bytes 与 SHA-256。"
+      - "缓存根：PFK_CACHE_DIR > XDG_CACHE_HOME/pfk > Windows LOCALAPPDATA/pfk > ~/.cache/pfk；字体目录 <cacheRoot>/fonts/<VERSION>。"
+      - "默认下载地址 raw.githubusercontent.com/YakuzaMeikyu/project-framework-kit/v<VERSION>/assets/fonts/，可用 PFK_FONT_BASE_URL 覆盖；每个字体独立判断缓存，全部完成后才渲染。"
+      - "失败均让 pfk state-machine render 退出码为 1；错误信息包含字体文件名、原因、缓存目录，并提示 PFK_FONT_DIR 或 PFK_FONT_BASE_URL。"
+      - "tests/package.test.mjs 覆盖首次下载 3 个字体、关闭服务器后离线二次渲染复用缓存、SHA-256 失败不落盘、npm 包缺字体时按需下载并渲染。"
+
+  - id: release-launcher
+    title: "发布启动器：build-binary 生成 POSIX/.cmd 脚本与本机、缓存执行路径"
+    audience: "AI 提交者 / 验收者"
+    summary: "build-binary 校验目标后生成 POSIX shell 或 Windows .cmd 启动器；启动器按 PFK_DEV_CLI、本地仓库 cli.js、node/npm、版本缓存顺序分支，缓存缺失时 npm install 到缓存；非法或非本机目标 exit 2，缺 node/npm 与安装失败 exit 1，CLI 退出码透传。"
+    direction: LR
+    initial: build-request
+    states:
+      - id: build-request
+        label: "运行 build-binary.mjs"
+        note: "默认 target=host 平台与架构，可用 --target 指定；supported 集合来自 scripts/binary-targets.mjs 的 6 个目标"
+        tone: neutral
+      - id: target-invalid
+        label: "目标不在六目标矩阵"
+        note: "stderr 打印不支持的目标与可用目标；process.exit(2)"
+        tone: danger
+      - id: target-nonhost
+        label: "目标不是本机平台"
+        note: "target 受支持但 target !== hostTarget；stderr 只能在目标平台本机构建；exit 2"
+        tone: danger
+      - id: built
+        label: "生成启动器文件"
+        note: "先 exec build.mjs 生成 dist/cli.js；再写 dist/bin/pfk-<target>（win 为 .cmd）并复制为 pfk / pfk.cmd；POSIX chmod 755"
+        tone: info
+      - id: launcher
+        label: "用户运行启动器"
+        note: "POSIX shell 或 Windows .cmd；执行顺序一致：PFK_DEV_CLI、本地仓库 fast path、node/npm、版本缓存"
+        tone: info
+      - id: fast-exec
+        label: "快速路径直接执行"
+        note: "PFK_DEV_CLI 优先 exec node；否则 script_dir/../cli.js 与 ../../package.json 匹配包名时执行本地 cli.js；退出码透传"
+        tone: success
+      - id: node-missing
+        label: "缺少 node 或 npm"
+        note: "无 fast path 时检查 command -v node / where node 与 npm；缺失输出提示并 exit 1"
+        tone: danger
+      - id: cache-lookup
+        label: "查询版本缓存"
+        note: "POSIX 缓存 <PFK_CACHE_DIR|XDG_CACHE_HOME/pfk|HOME/.cache/pfk>/cli/<VERSION>；Windows 默认 %LOCALAPPDATA%\\pfk\\cli\\<VERSION>；检查 node_modules/@yakuzaryo/project-framework-kit/dist/cli.js"
+        tone: info
+      - id: cache-hit
+        label: "缓存命中"
+        note: "缓存 cli.js 已存在；跳过 npm install；直接 node 执行"
+        tone: success
+      - id: install
+        label: "npm install 到缓存"
+        note: "mkdir -p 缓存目录；npm install --prefix <cache> --no-audit --no-fund --silent --ignore-scripts 包名加版本；安装日志走 stderr"
+        tone: info
+      - id: install-fail
+        label: "安装失败"
+        note: "npm install 退出码非 0；stderr 输出安装包名加版本失败；exit 1"
+        tone: danger
+      - id: exec-cli
+        label: "执行 CLI 并透传退出码"
+        note: "node cli.js 接收全部参数，启动器以 CLI 退出码退出；成功与失败由 CLI 决定"
+        tone: success
+    transitions:
+      - from: build-request
+        to: target-invalid
+        event: "target 不在受支持目标集合"
+        guard: "target 不在 binaryTargets"
+        action: "打印可用目标，exit 2"
+      - from: build-request
+        to: target-nonhost
+        event: "target 受支持但不是本机目标"
+        guard: "target !== hostTarget"
+        action: "提示只能在目标平台本机构建，exit 2"
+      - from: build-request
+        to: built
+        event: "目标校验通过"
+        action: "执行 build.mjs 并写启动器与本地副本"
+      - from: built
+        to: launcher
+        event: "生成完成"
+        action: "用户执行 dist/bin/pfk 或 pfk.cmd"
+      - from: launcher
+        to: fast-exec
+        event: "PFK_DEV_CLI 非空或本地 cli.js 与 package.json 匹配包名"
+        guard: "命中快速路径"
+        action: "exec node，参数与退出码透传"
+      - from: launcher
+        to: node-missing
+        event: "无 fast path 且缺 node 或 npm"
+        guard: "command -v 或 where 检查失败"
+        action: "输出提示，exit 1"
+      - from: launcher
+        to: cache-lookup
+        event: "无 fast path 且 node、npm 可用"
+        action: "解析缓存目录并检查 cli.js"
+      - from: cache-lookup
+        to: cache-hit
+        event: "缓存 cli.js 存在"
+        guard: "版本缓存中 node_modules 的 cli.js 存在"
+        action: "不执行 npm install"
+      - from: cache-lookup
+        to: install
+        event: "缓存 cli.js 不存在"
+        action: "mkdir -p 缓存目录"
+      - from: cache-hit
+        to: exec-cli
+        event: "node 执行缓存 cli.js"
+        action: "参数透传，退出码透传"
+      - from: install
+        to: install-fail
+        event: "npm install 失败"
+        guard: "npm install 退出码非 0"
+        action: "stderr 输出安装失败，exit 1"
+      - from: install
+        to: exec-cli
+        event: "npm install 成功"
+        action: "node 执行缓存 cli.js"
+      - from: install-fail
+        to: launcher
+        event: "修复 npm 或网络后重跑启动器"
+        action: "重新执行同一启动器"
+      - from: node-missing
+        to: launcher
+        event: "安装 Node.js 与 npm 后重跑"
+        action: "重新执行启动器"
+      - from: target-invalid
+        to: build-request
+        event: "改用受支持目标重跑"
+        action: "重新执行 build-binary.mjs"
+      - from: target-nonhost
+        to: build-request
+        event: "到目标平台本机重跑"
+        action: "重新执行 build-binary.mjs"
+    notes:
+      - "build-binary 先执行 scripts/build.mjs；输出 dist/bin/pfk-<os>-<arch>（Windows 追加 .cmd），同时复制为 pfk 或 pfk.cmd，POSIX 执行 chmod 755。"
+      - "启动顺序 POSIX 与 Windows 相同：PFK_DEV_CLI → 本地 cli.js 与 package.json 匹配包名 → node/npm 检查 → 缓存；快速路径直接 exec node，CLI 退出码原样返回。"
+      - "缺 node 或 npm、npm install 失败均 exit 1，错误走 stderr；build-binary 对不支持目标或非本机目标 exit 2；smoke-binary 对不支持目标 exit 2。"
+      - "缓存路径 <PFK_CACHE_DIR|XDG_CACHE_HOME/pfk|~/.cache/pfk>/cli/<version>；Windows 默认 %LOCALAPPDATA%\\pfk\\cli\\<version>；npm install 带 --ignore-scripts，首次需网络。"
+      - "tests/binary-targets.test.mjs 断言启动器 ≤ 1,202,481 bytes（0.3.0 Windows 二进制 120,248,136 bytes 的 1/100），并在源码外目录预装 npm 缓存后运行 --version。"
+      - "本次不再发布 Node SEA 单文件二进制，src/verify/runner.ts 的 doctor 移除 isSea() 标注；Windows 的 .cmd 在 e2e/smoke 中经 shell 启动。"
+
+  - id: ci-release-assets
+    title: "CI 矩阵、发布资产校验与 main/tag 自动 Release（与 npm 发布独立）"
+    audience: "AI 提交者 / 验收者"
+    summary: "ci.yml 在 push main / v* tag / PR 运行 check 与 binaries 六目标矩阵；release 在 v* tag 或 push main 解析 v<version>，Release 已存在则跳过，否则校验 6 个启动器资产（缺失、意外或超过 1,202,481 bytes 均失败）后创建 Release；npm 发布仍由独立 publish.yml 完成。"
+    direction: LR
+    initial: push
+    states:
+      - id: push
+        label: "push main 或 v* tag"
+        note: "ci.yml 也由 pull_request 触发，但 release.if 不满足，release 跳过（check 与 binaries 仍运行）"
+        tone: info
+      - id: check
+        label: "CI check"
+        note: "npm ci、npm run lint、npm run typecheck、npm test、npm run build:binary、npm run verify -- run --feature framework"
+        tone: neutral
+      - id: ci-fail
+        label: "CI 失败"
+        note: "check 或 binaries 任一步非 0，或 tag 触发的 release 解析版本不一致；后续 job 不运行，工作流失败"
+        tone: danger
+      - id: matrix
+        label: "binaries 六目标矩阵"
+        note: "6 个原生 runner 各自 npm ci、node scripts/build-binary.mjs --target <target>、node scripts/smoke-binary.mjs --target <target>（--version 与 skills list）；fail-fast false"
+        tone: info
+      - id: artifacts
+        label: "上传六个启动器 artifact"
+        note: "每个目标 upload-artifact name=pfk-<target>，path=dist/bin/pfk-<target>*；release 用 pattern pfk-*、merge-multiple true 下载到 dist/release"
+        tone: info
+      - id: release-resolve
+        label: "解析 v<version> 并查 Release"
+        note: "version=package.json.version，tag=v$version；GITHUB_REF_TYPE=tag 时 test v$version = GITHUB_REF_NAME；gh release view $tag 成功则 published=true"
+        tone: info
+      - id: release-skip
+        label: "Release 已存在，跳过"
+        note: "published=true：verify release assets 与 publish release 两个步骤的 if 均为 false，不重复上传资产"
+        tone: success
+      - id: assets-check
+        label: "校验 6 个发布资产"
+        note: "node scripts/check-release-assets.mjs dist/release：pfk-* 文件须与 binaryTargets 的 6 个文件名精确一致，且每个 ≤ 1,202,481 bytes"
+        tone: info
+      - id: assets-bad
+        label: "资产缺失、意外或超体积"
+        note: "缺任一目标、出现意外 pfk-* 文件或任一资产 > 1,202,481 bytes 时脚本 exit 1，release 作业失败"
+        tone: danger
+      - id: release-create
+        label: "gh release create"
+        note: "资产校验通过后创建 v<version> Release 并上传 6 个启动器；tag 不存在时先加 --target $GITHUB_SHA；创建失败则 gh release view 判断是否已存在"
+        tone: info
+      - id: released
+        label: "Release 已创建"
+        note: "gh release create 成功输出 published release $tag；或创建失败但 gh release view 成功时输出 release $tag already exists"
+        tone: success
+      - id: release-error
+        label: "创建失败且 Release 不存在"
+        note: "gh release create 失败且 gh release view 也失败：exit 1，release 作业失败"
+        tone: danger
+    transitions:
+      - from: push
+        to: check
+        event: "ci.yml 触发"
+        action: "check job 启动"
+      - from: check
+        to: ci-fail
+        event: "check 任一步失败"
+        guard: "lint、typecheck、test、build:binary 或 verify 非 0"
+        action: "check job 失败"
+      - from: check
+        to: matrix
+        event: "check 全部通过"
+        guard: "needs: check 满足"
+        action: "binaries 启动"
+      - from: matrix
+        to: ci-fail
+        event: "构建或冒烟失败"
+        guard: "build-binary 或 smoke-binary 非 0"
+        action: "binaries job 失败，release 不启动"
+      - from: matrix
+        to: artifacts
+        event: "六目标都冒烟通过"
+        guard: "六个 matrix 目标成功"
+        action: "每个目标上传 pfk-<target> artifact"
+      - from: artifacts
+        to: release-resolve
+        event: "release job 启动"
+        guard: "ref 为 v* tag 或 push main"
+        action: "下载 pfk-* artifact 到 dist/release"
+      - from: release-resolve
+        to: ci-fail
+        event: "tag 触发且版本不一致"
+        guard: "v<package.json version> 不等于 GITHUB_REF_NAME"
+        action: "resolve 步骤 exit 非 0"
+      - from: release-resolve
+        to: release-skip
+        event: "Release 已存在"
+        guard: "gh release view $tag 成功"
+        action: "published=true，跳过后续步骤"
+      - from: release-resolve
+        to: assets-check
+        event: "Release 不存在"
+        guard: "gh release view $tag 失败"
+        action: "published=false，进入资产校验"
+      - from: assets-check
+        to: assets-bad
+        event: "校验发布资产"
+        guard: "缺目标、意外 pfk-* 或任一资产 > 1,202,481 bytes"
+        action: "check-release-assets exit 1"
+      - from: assets-check
+        to: release-create
+        event: "资产齐全且不超限"
+        guard: "6 个资产齐全且每个 ≤ 1,202,481 bytes"
+        action: "进入 publish release 步骤"
+      - from: release-create
+        to: released
+        event: "gh release create 成功"
+        guard: "创建成功"
+        action: "上传 6 个启动器，打印 released"
+      - from: release-create
+        to: released
+        event: "create 失败但 Release 已存在"
+        guard: "gh release view 成功"
+        action: "打印 release $tag already exists"
+      - from: release-create
+        to: release-error
+        event: "create 失败且 Release 不存在"
+        guard: "gh release view 失败"
+        action: "exit 1，release 作业失败"
+      - from: ci-fail
+        to: check
+        event: "修复后重推或重跑 CI"
+        action: "重新触发 ci.yml"
+      - from: assets-bad
+        to: matrix
+        event: "修正启动器构建或资产后重跑"
+        action: "重新触发 ci.yml"
+      - from: release-error
+        to: release-create
+        event: "修复权限或网络后重跑 release 步骤"
+        action: "重新执行 gh release create"
+    notes:
+      - "release.if 同时放行 v* tag 与 push main（PR #12 引入）；pull_request 时 release 跳过；main push 无需手工打 tag。"
+      - "tag 触发时 resolve 步骤校验 v<package.json version> 与 GITHUB_REF_NAME 完全一致；Release 已存在（gh release view 成功）则 published=true，跳过资产校验与创建。"
+      - "资产守卫 check-release-assets.mjs 要求目录中的 pfk-* 资产与 6 个启动器名精确一致，缺失、意外或多出均 exit 1；每个资产 ≤ 1,202,481 bytes。"
+      - "6 个启动器资产：pfk-linux-x64、pfk-linux-arm64、pfk-darwin-x64、pfk-darwin-arm64、pfk-win-x64.cmd、pfk-win-arm64.cmd；由 binaries 矩阵在原生 runner 构建并冒烟后上传，release 用 pattern pfk-* 与 merge-multiple true 下载。"
+      - "体积上限 1,202,481 = floor(min(172,558,048; 120,248,136) / 100)，基线为 v0.3.0 Linux/Windows x64 SEA 二进制。"
+      - "与 npm 发布独立：ci.yml release 只创建 GitHub Release 与启动器资产；publish.yml 仍按 push main / v* tag / workflow_dispatch 发布 npm，本次未改，详见 npm-package-flow。"
