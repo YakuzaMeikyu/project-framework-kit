@@ -22,7 +22,11 @@
 
 ## PR 附件链接
 
-- 待主 agent 在 PR 中贴附件后补充链接
+- PR：https://github.com/YakuzaMeikyu/project-framework-kit/pull/12
+- After（改动 `009a970`，PFK 0.3.1）：
+  - `ci-release-main`：PNG https://github.com/user-attachments/assets/ad28981d-e7cf-4ca6-9333-0c1ad800cf29 ，SVG https://github.com/user-attachments/assets/f9bfd59f-3cf7-4a74-83fa-e50601a637d1
+  - `publish-npm`：PNG https://github.com/user-attachments/assets/68961e3c-cdef-4e25-aa16-4b133415527e ，SVG https://github.com/user-attachments/assets/b73f6538-ca4a-4e85-8fef-ecac905a887c
+  - `version-workflow-guards`：PNG https://github.com/user-attachments/assets/b52c1f87-2fb1-40b8-989b-3404b0af6881 ，SVG https://github.com/user-attachments/assets/e2638428-9b67-448f-858e-0def6c7414f2
 
 PNG/SVG 图片不提交进 git，通过上述 PR 附件展示（GitHub 托管，合并后仍可查）；哈希以 `evidence.json` 为准。
 
