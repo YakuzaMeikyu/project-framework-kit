@@ -81,7 +81,7 @@ description: "当需要按 verify.config.json 运行项目验证、写 finish co
    - `.task/verify/latest.json`：最近一次运行的 manifest 摘要（含 `summary` 与 `at`）。
    - `.task/decisions.tsv`：每次运行自动追加一行（`run_id`、`feature`、`git_sha`、`verdict`、`manifest`、`note`），不要手改表头。
    - 每个 check 的完整输出在 `.task/evidence/<run-id>/checks/`，并自动登记为 artifacts；声明的 artifacts 复制到 `.task/evidence/<run-id>/artifacts/`。
-   - 默认终端输出 check 起止（`▶`/`PASS`/`FAIL`/`SKIP`）、失败摘要、阶段汇总与最终 manifest 行，stdout 总量上限 4KB；失败 detail 取输出尾部与错误关键字行。加 `--verbose` 时实时透传检查输出；`--json` 时只输出 manifest JSON（`--all`/`--changed` 为数组）；`--ndjson` 输出逐行事件流（`run_start`、`doctor_check`、`check_start`、`check_end`、`run_end`）。完整日志始终落盘；内存摘要只保留头尾（可用 `PFK_VERIFY_HEAD_BYTES`/`PFK_VERIFY_TAIL_BYTES` 调整，默认各 2MB），超出时在 detail 与摘要标注省略字节数。
+   - 默认终端输出省 Token 的 x/y 摘要：`▶` 起止行、`doctor: x/y 通过`（只额外打印失败项）、失败项单行 `FAIL <name> — exit N/超时 Ns: <错误行> @ <位置> [log: ...]`、`SKIP` 行、阶段汇总与最终 `checks: x/y 通过 · A 失败 · B 跳过; artifacts: N`（不含 doctor，含 artifacts 与运行后工作区检查），stdout 总量上限 4KB；失败行优先最后一个带位置的错误行并附可打开的日志路径，manifest 的失败 detail 仍保留输出尾部与错误关键字行。加 `--verbose` 时实时透传检查输出并逐项打印 `PASS`/`FAIL` 详情；`--json` 时只输出 manifest JSON（`--all`/`--changed` 为数组）；`--ndjson` 输出逐行事件流（`run_start`、`doctor_check`、`check_start`、`check_end`、`run_end`）。完整日志始终落盘；内存摘要只保留头尾（可用 `PFK_VERIFY_HEAD_BYTES`/`PFK_VERIFY_TAIL_BYTES` 调整，默认各 2MB），超出时在 detail 与摘要标注省略字节数。
    - `pfk verify latest` 看默认详情，`pfk verify latest --brief` 看精简摘要，`pfk verify latest --json` 取机读结果。
 5. 裁决：exit 0=pass、1=fail、2=inconclusive（被信号中断为 130/143 且 verdict=fail）。`fail` 修一次再测或回退；`inconclusive` 先补观测、排环境，不许猜、不算完成。
 6. 完成门槛：pass manifest 的 `git_sha` 必须是最终提交，工作区必须干净；提交或修改后重新运行。回复附 `.task/verify/latest.json` 指向的 manifest 路径、命令与关键 check。

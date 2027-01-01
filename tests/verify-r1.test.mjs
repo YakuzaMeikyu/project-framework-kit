@@ -662,7 +662,14 @@ test('default terminal output stays within 4KB while failure reasons remain visi
   assert.ok(Buffer.byteLength(burst.stdout, 'utf8') <= 4096, 'burst stdout bytes ' + Buffer.byteLength(burst.stdout, 'utf8'));
   assert.match(burst.stdout, /Error: budget tail marker/);
   assert.match(burst.stdout, /▶ first:/);
+  assert.match(burst.stdout, /doctor: \d+\/\d+ 通过/);
+  assert.match(burst.stdout, /FAIL first — exit 2: Error: budget tail marker \[log: \.task\/evidence\/[^\]]+\]/);
+  assert.match(burst.stdout, /checks: 0\/1 通过 · 1 失败 · 0 跳过/);
+  assert.ok(!burst.stdout.includes('PASS first'));
   const many = await spawnPfk(['verify', 'run', '--feature', 'many'], { cwd: root });
   assert.equal(many.code, 0, many.stderr);
   assert.ok(Buffer.byteLength(many.stdout, 'utf8') <= 4096, 'many stdout bytes ' + Buffer.byteLength(many.stdout, 'utf8'));
+  assert.match(many.stdout, /doctor: \d+\/\d+ 通过/);
+  assert.match(many.stdout, /checks: \d+\/\d+ 通过 · 0 失败 · 0 跳过/);
+  assert.ok(!many.stdout.includes('PASS check-0'));
 });
