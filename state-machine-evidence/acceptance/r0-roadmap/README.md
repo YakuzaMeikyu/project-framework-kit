@@ -2,8 +2,8 @@
 
 - 验收 id：`r0-roadmap`
 - 验收类型：`feature`
-- 基线提交：`65fca26`
-- 改动提交：`fe84f42`（最终工作区另有未提交调整：`.github/workflows/ci.yml` 的 Release 后 npm 版本一致性校验、`tests/binary-targets.test.mjs` 对应断言，以及 `ROADMAP.md`/`AGENTS.md`/`README.md`/`verify.config.json` 同步；本证据按最终工作区源码与 diff 绘制）
+- 基线提交：`1eb31bd`（PR #13 体积优化合并后的 main；本 PR 已 rebase 到该基线）
+- 改动提交：`a6d9a20`（含 `.github/workflows/ci.yml` 的 Release 后 npm 版本一致性校验、`tests/binary-targets.test.mjs` 对应断言，以及 `ROADMAP.md`/`AGENTS.md`/`README.md`/`verify.config.json` 同步；本证据按该最终源码与 diff 绘制）
 - 定义：`state-machine-evidence/acceptance/r0-roadmap/acceptance.yaml`
 - 记录：`state-machine-evidence/acceptance/r0-roadmap/evidence.json`
 
@@ -23,10 +23,11 @@
 ## PR 附件链接
 
 - PR：https://github.com/YakuzaMeikyu/project-framework-kit/pull/14
-- 附件（待主 agent 上传后补链接）：
-  - `lint-scan`：PNG 待贴附件，SVG 待贴附件
-  - `verify-run`：PNG 待贴附件，SVG 待贴附件
-  - `publish-chain`：PNG 待贴附件，SVG 待贴附件
+- PR 附件评论：https://github.com/YakuzaMeikyu/project-framework-kit/pull/14#issuecomment-8280082715
+- 附件：
+  - `lint-scan`：PNG https://github.com/user-attachments/assets/254efd3c-1571-4740-acad-0be5f9a1e963 ，SVG https://github.com/user-attachments/assets/d4a60202-dd5a-4f32-9c6a-c2abe1973876
+  - `verify-run`：PNG https://github.com/user-attachments/assets/6a3c4134-0559-42c7-9700-e615aab573d7 ，SVG https://github.com/user-attachments/assets/c0a0c0c9-f897-43f6-b246-4a7efb1945b2
+  - `publish-chain`：PNG https://github.com/user-attachments/assets/f07fb515-a9a4-4887-83bd-a9ab80827882 ，SVG https://github.com/user-attachments/assets/cb24363a-b453-4aab-b6a8-5bd36b79ac11
 
 PNG/SVG 图片不提交进 git，通过上述 PR 附件展示（GitHub 托管，合并后仍可查）；哈希以 `evidence.json` 为准。
 
@@ -48,5 +49,5 @@ PNG/SVG 图片不提交进 git，通过上述 PR 附件展示（GitHub 托管，
 - Windows 进程树终止（`taskkill /T`）与信号分支未在本机实测；`tests/verify.test.mjs` 与 `scripts/e2e.mjs` 的信号用例在 `win32` 跳过，Linux e2e 覆盖 SIGINT/SIGTERM 退出 130/143 与子进程回收。
 - 超时分支：check 日志与 detail 记 `exit 124`，`verify run` 的 manifest `exit_code` 仍为 1（verdict=fail）；图中按此实现绘制。
 - `cleanup` 是可选的；其非 0 退出或抛错只告警，不单独使 run 失败。失败/超时/中断路径在 `finally` 执行 cleanup 后不再做收尾工作区复检。
-- 改动提交 `fe84f42` 之外还有未提交的最终调整（`ci.yml`、`tests/binary-targets.test.mjs`、`ROADMAP.md`、`AGENTS.md`、`README.md`、`verify.config.json`）；本证据按最终工作区绘制，主 agent 提交前需把这批调整与证据一并提交，否则 `evidence.json` 记录的源码与实际提交不一致。
+- 本分支已 rebase 到 `1eb31bd`（PR #13 体积优化合并后的 main）；证据按 rebase 后的最终源码与 diff 绘制，`ci.yml` 的 Release 后 npm 版本一致性校验与 `tests/binary-targets.test.mjs` 断言包含在改动提交 `a6d9a20` 中；本 README 的附件链接在随后的 docs 提交中更新。
 - `init` 的证据忽略行为与 `--no-evidence-ignore` 在 `publish-chain` 的 notes 中体现，未单独成图。
