@@ -550,4 +550,23 @@ test('failure summary prefers the error line and keeps a one-line location', () 
     failureSummary('[2026-01-01 12:34:56] File "/tmp/check.py", line 7, in <module>\n[2026-01-01 12:34:56] ZeroDivisionError: division by zero\n'),
     '[2026-01-01 12:34:56] ZeroDivisionError: division by zero @ "/tmp/check.py", line 7, in <module>',
   );
+  assert.equal(
+    failureSummary('/tmp/a.js\n  1:1  error  Unexpected var  no-var\n\n✖ 1 problem (1 error, 0 warnings)\n'),
+    '1:1 error Unexpected var no-var @ /tmp/a.js:1:1',
+  );
+  assert.equal(
+    failureSummary("src/a.ts:10:5 - error TS2304: Cannot find name 'x'.\n\nFound 1 error in src/a.ts:10:5\n"),
+    "src/a.ts:10:5 - error TS2304: Cannot find name 'x'.",
+  );
+  const inlineLong = failureSummary('Error: ' + 'x'.repeat(300) + ' (/tmp/a.js:1:1)');
+  assert.ok(inlineLong.length <= 240);
+  assert.ok(inlineLong.endsWith(' @ /tmp/a.js:1:1'));
+  assert.equal(
+    failureSummary('npm error Missing script: "nonexistent"\nnpm error\nnpm error To see a list of scripts, run:\nnpm error A complete log of this run can be found in: /home/x/_logs/debug.log\n'),
+    'npm error Missing script: "nonexistent"',
+  );
+  assert.equal(
+    failureSummary('npm error code ENOENT\nnpm error syscall open\nnpm error path /tmp/package.json\nnpm error enoent Could not read package.json\nnpm error A complete log of this run can be found in: /home/x/_logs/debug.log\n'),
+    'npm error enoent Could not read package.json',
+  );
 });

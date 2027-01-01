@@ -247,7 +247,7 @@ pfk verify run --feature <name>
 - `doctor`（v2，可选）：`lint=false` 时 doctor 与 run 跳过 `no-comment lint` 检查；`--no-lint` 可对单次命令覆盖。
 - `artifacts`（可选）：声明必须存在的证据文件或目录（仓库内相对路径）；缺失则 fail 并在 `artifacts` 记录 `{ path, missing: true }`；存在的文件复制到 `.task/evidence/<run-id>/artifacts/<path>`，按 `path`、`sha256`、`bytes`、`size`、`evidence` 写入 manifest（目录展开为其中每个文件）。
 - `env`（可选）：追加给 checks 的环境变量。runner 额外注入 `PFK_VERIFY_RUN_ID`、`PFK_VERIFY_FEATURE`、`PFK_VERIFY_ROOT`、`PFK_VERIFY_EVIDENCE_DIR`。
-- `redact`（可选）：日志、check detail、错误与 manifest 中出现这些字面量时替换为 `***`。不要把秘密写进配置，检查脚本应自行脱敏。
+- `redact`（可选）：日志、check detail、错误、阶段名称/明细与 manifest 中出现这些字面量时替换为 `***`。不要把秘密写进配置，检查脚本应自行脱敏。
 - `cleanup`（可选）：一次运行结束（pass、fail、超时或收到信号）后执行的 shell 清理钩子，用于释放临时资源；超时由 `PFK_VERIFY_CLEANUP_TIMEOUT_SECONDS` 控制（默认 30s），输出写入 `cleanup.log` 并登记为 artifact；非 0 退出只告警，不改变 verdict。
 - `features` 可以为空（`pfk init` 写入的骨架），此时 `run` 会提示需要先写 feature；未知字段在 v1 与 v2 中都拒绝。
 
@@ -256,7 +256,7 @@ pfk verify run --feature <name>
 `pfk verify run` 的额外语义：
 
 - 运行结束前重新执行 `git status --porcelain`；检查过程留下未忽略的改动时追加 `工作区干净（运行后）` 失败 check，manifest 不会是 pass（`.task/` 由 `pfk init` 写入 `.gitignore`，证据与日志不会弄脏工作区）。
-- 默认输出省 Token 的 x/y 摘要（`stdout` 总量上限 4KB，超出截断）：开始时输出 `▶ <check>: <命令>`，doctor 只输出失败项与 `doctor: x/y 通过`，检查通过只计入最终 `checks: x/y 通过 · A 失败 · B 跳过; artifacts: N`（不含 doctor 项，含声明的 artifacts 与运行后工作区检查）；失败项各输出一行 `FAIL <name> — exit N/超时 Ns: <错误行> @ <同错误上下文栈/位置> [log: .task/evidence/...]`（优先最后一个带位置的错误行，过滤 npm/Yarn 包装行与 URL，超长位置保留尾部），跳过项输出 `SKIP <name> — <原因>`，阶段摘要仍输出 `阶段：x/y 通过；失败阶段：...`；manifest 的失败 `detail` 仍保留尾部与错误关键字行（完整 4KB 内摘要），完整日志始终写入 `checks/*.log`。`--verbose` 实时透传检查输出并逐项打印 `PASS`/`FAIL` 详情（不受 4KB 摘要上限限制）；`--json` 时 stdout 只输出 manifest JSON（`--all`/`--changed` 输出数组）；`--ndjson` 输出逐行 JSON 事件流（`run_start`、`doctor_check`、`check_start`、`check_end`、`run_end`，与 `--json` 互斥）。内存预览保留头尾（`PFK_VERIFY_HEAD_BYTES`/`PFK_VERIFY_TAIL_BYTES`，默认各 2MB），超过时在 detail、终端摘要与 manifest `checks[]` 的 `truncated`/`omittedBytes` 标注省略字节数。
+- 默认输出省 Token 的 x/y 摘要（`stdout` 总量上限 4KB，在运行结束时按优先级输出：失败/跳过/阶段/artifacts/收尾摘要优先，进度行按剩余预算填充，超出时省略较早进度行并打印省略提示）：`▶ <check>: <命令截断>`，doctor 只输出失败项单行与 `doctor: x/y 通过`，检查通过只计入最终 `checks: x/y 通过 · A 失败 · B 跳过; artifacts: N`（不含 doctor 项，`y` 仅统计已产出结果的 feature checks——`failFast` 或中断时未启动的 check 不记入，含已执行的 artifacts 与运行后工作区检查）；失败项各输出一行 `FAIL <name> — exit N/超时 Ns/被信号中断: <错误行> @ <同错误上下文栈/位置> [log: .task/evidence/...]`（优先最后一个带位置的错误行，过滤 npm/Yarn 包装行与汇总行，位置提取时忽略 URL，ESLint `行:列` 行回溯最近文件路径，超长位置保留尾部；doctor/artifacts/运行后工作区失败在默认摘要中折叠为单行），跳过项输出 `SKIP <name> — <原因>`，阶段摘要仍输出 `阶段：x/y 通过；失败阶段：...`；manifest 的失败 `detail` 仍保留尾部与错误关键字行（最多 800 字符摘要，完整输出在 `checks/*.log`）。`--verbose` 实时透传检查输出并逐项打印 `PASS`/`FAIL` 详情与截断提示（不受 4KB 摘要上限限制）；`--json` 时 stdout 只输出 manifest JSON（`--all`/`--changed` 输出数组）；`--ndjson` 输出逐行 JSON 事件流（`run_start`、`doctor_check`、`check_start`、`check_end`、`run_end`，与 `--json` 互斥）。内存预览保留头尾（`PFK_VERIFY_HEAD_BYTES`/`PFK_VERIFY_TAIL_BYTES`，默认各 2MB），超过时在 detail 与 manifest `checks[]` 的 `truncated`/`omittedBytes` 标注省略字节数。
 - 收到 SIGINT/SIGTERM 时终止当前检查的进程树（先 SIGTERM，宽限期后 SIGKILL；Windows 用 `taskkill /T`），执行 `cleanup` 钩子并写入 fail manifest，分别以 130/143 退出；第二次信号立即结束进程。超时同样走 SIGTERM → 宽限期 → SIGKILL，并在日志记录终止过程。
 - `pfk verify list` 默认每行 `<feature>\t<finishCondition>`（与 `wechat-push` 原 runner 一致），`--json` 输出 `{ schema_version, features: [{ name, description, finish_condition, checks, execution, paths, stage_reports }] }`。
 - `pfk verify latest` 默认输出 run、finish condition 与全部 checks；`--brief` 输出 run、verdict、git_sha、manifest 与 pass/fail/skip 计数及非通过 check 摘要；`--json` 输出 latest 元数据加 checks。
@@ -264,14 +264,15 @@ pfk verify run --feature <name>
 默认终端摘要示例：
 
 ```
-▶ 真实流程: node scripts/e2e.mjs
 doctor: 6/6 通过
+▶ 真实流程: node scripts/e2e.mjs
 FAIL 真实流程 — exit 1: AssertionError: expected ok @ flow.mjs:12:5 [log: .task/evidence/<run-id>/checks/02-real-flow.log]
+  阶段：1/2 通过；失败阶段：部署
 SKIP 清理 — 依赖未通过: 真实流程
- 阶段：1/2 通过；失败阶段：部署
-checks: 1/3 通过 · 1 失败 · 1 跳过; artifacts: 4
+✘ 检查失败: 真实流程
 manifest: .task/evidence/<run-id>/manifest.json
 verdict: fail (exit 1)
+checks: 1/3 通过 · 1 失败 · 1 跳过; artifacts: 4
 ```
 
 ### 一次 `verify run` 写出什么
@@ -474,6 +475,20 @@ pfk state-machine view --port 4389
   - `font-on-demand`（11 状态 / 16 迁移，PNG 5712×2114，SHA-256 `5509c8690edb18e1b417159370e04a9e4cca0571da04dbef4d17701eb1cce3cb`；SVG SHA-256 `e453a85a24edac27e113819e891826ddd5d4c8cc41a04d5d16fe99540ac04c72`）：`PFK_FONT_DIR`/仓库字体直读、缓存命中与复用、缓存缺失/损坏下载、bytes 与 SHA-256 校验、HTTP/校验/目录缺失失败退出码。
   - `release-launcher`（12 状态 / 16 迁移，PNG 5794×2270，SHA-256 `c4d3670fd0dc20b1b2ef338e112fdd2afae493899bc772578ca674e197dd2949`；SVG SHA-256 `1612a1adc85c4ae828be59a5c69638f34d21f0ea4dd45a212b483a735feddf81`）：`build-binary` 生成 POSIX/.cmd 启动器、本地 fast path/PFK_DEV_CLI、node/npm 缺失与安装失败、目标不匹配与缓存安装执行路径。
   - `ci-release-assets`（12 状态 / 17 迁移，PNG 5794×2300，SHA-256 `420908b8d6004f970889cc8b27cdd0660ea965d964ba5a8e9de4bbd6a3745c`；SVG SHA-256 `194faac0d75a379c5322218fafef589b06cfc899016b10b8f9890a4cef10fa37`）：check→binaries 六目标→产物上传、v* tag 或 push main 解析版本与已存在 Release 跳过、资产缺失/意外/超过 1,202,481 bytes 失败、`gh release create` 成功/并发已存在/失败。
+
+0.4.1 把 `pfk verify` 默认终端输出改为省 Token 的 x/y 摘要与失败项单行错误/位置/日志定位（`failureSummary`、doctor 摘要、check 通过/跳过 x/y 计数、失败行 `[log: ...]`、`--verbose` 保留逐项输出、`--json`/`--ndjson` 与 `latest --brief` 不变），由 subagent 直接读取实现提交 `0c3aad8` 的源码、测试与 diff 后绘制，存于 `state-machine-evidence/acceptance/verify-digest/`（kind=feature，ref=`v0.4.1`；按 0.2.3 规则 PNG/SVG/HTML 不入库，通过 PR 附件展示）：
+
+- 定义：`state-machine-evidence/acceptance/verify-digest/acceptance.yaml`（26490 bytes，SHA-256 `31d71abd0e410e8d4f725d467116a37a01731f0cd7219d848bd49d05a02f6bd7`）
+- 证据记录：`state-machine-evidence/acceptance/verify-digest/evidence.json`（7008 bytes，SHA-256 `0b784f25ca735b19a3894c89a1a2ac55fa791ba4f803370e9eeebfc97c19181d`）
+- 说明与附件链接：`state-machine-evidence/acceptance/verify-digest/README.md`
+- PR 附件（PNG/SVG，GitHub 托管，不提交进 git）：待创建
+- 6 张状态机图（PNG/SVG 贴 PR 附件，不提交进 git）：
+  - `output-modes`（7 状态 / 10 迁移，PNG 2716×2026，SHA-256 `d17c5b87da4a2e02d80a69320f388bb5b52d3a7de57bd5bdd5b127cddb1cff1a`；SVG SHA-256 `1f49c759b7766314ad7f00255bbff168975464a20533e3fd073a18d05f50d5ee`）：默认摘要、`--verbose`、`--json` 与 `--ndjson` 的输出分支与静默规则。
+  - `doctor-digest`（9 状态 / 12 迁移，PNG 4744×1982，SHA-256 `dd9dd5bb670fe5a74eea34c21c60ec6842560e20f4b794da880413e0c3cb623f`；SVG SHA-256 `44f3919a64616c594a9c6709b5b69d79ebd168ba7a771222f61387864f324378`）：配置/feature 前置、doctor 全通过摘要、失败项单行与 inconclusive 阻断。
+  - `check-outcomes`（8 状态 / 13 迁移，PNG 3904×1982，SHA-256 `6cda93a55d27784038c40b59424a932b16ffd42cc842da675e2825eba9137cf4`；SVG SHA-256 `823fdd8253511cbb60494d251f30d6f0519c9df4a11a3d3285b3248357ddb674`）：check pass/fail/超时/中断/skip、failFast 与阶段摘要。
+  - `failure-summary`（9 状态 / 12 迁移，PNG 7204×1646，SHA-256 `4479289cf6898c7862a5fc16d94ebf6f55b18e340a6c5f66dc5bdddea022dc81`；SVG SHA-256 `7d5518a489873c94c67a5e6e46a5e4a74436376ef29243a335bb871fa38b3020`）：错误行优先、位置提取、包装行/URL 过滤、同错误上下文与超长位置尾部裁剪。
+  - `run-finalize`（8 状态 / 10 迁移，PNG 6530×1654，SHA-256 `9db22d44d6e68cd3d6b2a5995d830df9cb8e1572ec82fb1224ad2e2d5b409620`；SVG SHA-256 `a749964c1d874bfddb69b9e060ff35791e01c5115b4e36604fa72080ae1042f6`）：artifacts 检查、cleanup、运行后工作区检查、最终 x/y 摘要与 manifest/退出码。
+  - `latest-compat`（8 状态 / 12 迁移，PNG 2716×2182，SHA-256 `261763ffc50f452410c48b0b54d9eb64161d5790cf088c3412b51ead32de4ca3`；SVG SHA-256 `766af3aa8e5752c6c87ed5a732fd69d6ef7d23477540dba0f7d1f373a359bb3b`）：未改动入口 `verify doctor`、`latest` 默认/`--brief`/`--json` 与退出码兼容。
 
 ## 开发本仓库
 
