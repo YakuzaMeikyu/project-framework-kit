@@ -87,7 +87,7 @@ mv pfk-linux-x64 ~/.local/bin/pfk
 pfk --version
 ```
 
-> 启动器需要目标机器已安装 Node.js ≥ 20.12 与 npm：首次运行会把 `@yakuzaryo/project-framework-kit@<version>` 安装到缓存（默认 `~/.cache/pfk/cli/<version>` 或 `%LOCALAPPDATA%\pfk\cli\<version>`，可用 `PFK_CACHE_DIR` 覆盖），之后直接执行缓存中的 CLI。与 0.3.0 的 Node SEA 二进制（Linux x64 172,558,048 bytes、Windows x64 120,248,136 bytes）相比，启动器约 1.2 KB，下载体积缩小 10 万倍以上。目标清单与运行器映射由 `scripts/binary-targets.mjs` 单点定义。
+> 启动器需要目标机器已安装 Node.js ≥ 20.12 与 npm：首次运行会把 `@yakuzaryo/project-framework-kit@<version>` 安装到缓存（默认 `~/.cache/pfk/cli/<version>` 或 `%LOCALAPPDATA%\pfk\cli\<version>`，可用 `PFK_CACHE_DIR` 覆盖），之后直接执行缓存中的 CLI。与 0.3.0 的 Node SEA 二进制（Linux x64 172,558,048 bytes、Windows x64 120,248,136 bytes）相比，启动器为 Linux 1200 bytes、Windows 1233 bytes，下载体积分别缩小约 14.4 万倍与 9.8 万倍。目标清单与运行器映射由 `scripts/binary-targets.mjs` 单点定义。
 
 ### 从源码构建
 
@@ -447,7 +447,7 @@ npm run verify -- run --feature framework
 
 ## 边界与限制
 
-- 0.3.1 起 `pfk` 不再发布 Node SEA 单文件二进制：npm 包打包体积由 0.3.0 的 11,072,161 bytes 降到约 78 KB（约 142 倍；解包体积 12,950,853 → 约 209 KB），字体移出 npm 包并按需下载；GitHub Release 改为约 1.2 KB 的启动器（0.3.0 Linux x64 172,558,048 bytes、Windows x64 120,248,136 bytes，下载体积缩小 10 万倍以上）。
+- 0.3.1 起 `pfk` 不再发布 Node SEA 单文件二进制：npm 包打包体积由 0.3.0 的 11,072,161 bytes 降到约 78 KB（约 142 倍；解包体积 12,950,853 → 约 209 KB），字体移出 npm 包并按需下载；GitHub Release 改为启动器（Linux 1200 bytes、Windows 1233 bytes；0.3.0 Linux x64 172,558,048 bytes、Windows x64 120,248,136 bytes，下载体积缩小约 9.8 万至 14.4 万倍）。
 - 启动器需要目标机器已安装 Node.js ≥ 20.12 与 npm，且首次运行需要网络从 npm 安装对应版本的包；安装后的包缓存于 `PFK_CACHE_DIR`（默认 `~/.cache/pfk/cli/<version>` 或 `%LOCALAPPDATA%\pfk\cli\<version>`）。当前启动器覆盖 Linux、macOS、Windows 的 x64 与 arm64（`scripts/binary-targets.mjs`）；其他 CPU 架构或操作系统直接使用 npm 包。
 - `pfk verify` 要求工作目录是 git 仓库顶层；manifest 用 git SHA 绑定代码，工作区不干净时只能得到 `inconclusive`。
 - 状态机 PNG 使用 Noto Sans CJK SC 子集（Latin、常用标点、全角符号与 U+4E00–U+9FFF 汉字）与 DejaVu Sans Mono；超出子集范围的字符（如日文假名、CJK 扩展 A 区、emoji）不会渲染。字体保留在仓库 `assets/fonts/`，npm 包不再打包；首次渲染在缺少本地字体时从 `v<version>` tag 下载到 `<缓存>/fonts/<version>` 并校验 SHA-256，离线使用可用 `PFK_FONT_DIR` 指向本地字体目录或用 `PFK_CACHE_DIR` 预置缓存；替换字体时同步更新 `src/assets.ts` 的 SHA-256 与 bytes。
