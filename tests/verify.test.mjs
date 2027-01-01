@@ -51,10 +51,19 @@ async function waitForPidFile(file, timeoutMs = 15000) {
 function processAlive(pid) {
   try {
     process.kill(pid, 0);
-    return true;
   } catch (error) {
     return error && error.code === 'EPERM';
   }
+  if (existsSync('/proc/' + pid + '/stat')) {
+    try {
+      const stat = readFileSync('/proc/' + pid + '/stat', 'utf8');
+      const close = stat.lastIndexOf(')');
+      if (close >= 0 && stat.slice(close + 2).startsWith('Z')) return false;
+    } catch {
+      return false;
+    }
+  }
+  return true;
 }
 
 function git(root, ...args) {
