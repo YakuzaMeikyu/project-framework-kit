@@ -1,0 +1,323 @@
+schema_version: 1
+acceptance:
+  kind: feature
+  id: auto-publish-main
+  title: "合并到 main 后按 package.json 版本自动发布 npm 与 GitHub Release（0.3.1）"
+machines:
+  - id: ci-release-main
+    title: "CI release：push main 解析版本，校验资产后创建 tag 与 Release"
+    audience: "AI 提交者 / 人类验收者"
+    summary: "ci.yml 在 push main 或 v* tag 时运行 check → binaries → release：release.if 放行 main push，按 package.json 解析 v<version>，tag 触发时校验 tag 与版本一致，已有 Release 则跳过，否则先校验 6 个资产再 gh release create（tag 不存在时用 --target GITHUB_SHA），并保留跳过与失败分支。"
+    direction: LR
+    initial: trigger
+    states:
+      - id: trigger
+        label: "推送触发 CI"
+        note: "ci.yml on.push: branches [main]、tags ['v*']；pull_request 时 release.if 不满足，release 跳过（check/binaries 仍运行）"
+        tone: info
+      - id: gates
+        label: "check 与 binaries 通过"
+        note: "check：npm ci、lint、typecheck、test、build:binary、verify framework；binaries：6 目标原生运行器构建、smoke-binary 并上传 artifact（needs.check）"
+        tone: neutral
+      - id: gates-fail
+        label: "check 或 binaries 失败"
+        note: "check 失败或任一二进制目标构建/冒烟失败；binaries fail-fast:false，release.needs=binaries 因此不运行"
+        tone: danger
+      - id: resolve
+        label: "解析 v<version> 并查 Release"
+        note: "version=package.json.version；tag=v$version；GITHUB_REF_TYPE=tag 时 test v$version = GITHUB_REF_NAME；gh release view $tag 命中则 published=true"
+        tone: info
+      - id: resolve-fail
+        label: "tag 校验失败"
+        note: "v* tag 与 package.json 版本不一致时 resolve release tag 步骤 exit 非 0，release 作业失败"
+        tone: danger
+      - id: skip
+        label: "Release 已存在，跳过"
+        note: "published=true：verify release assets 与 publish release 的 if 均为 false，不重复上传资产"
+        tone: success
+      - id: verify
+        label: "校验 6 个发布资产"
+        note: "published=false 时运行 node scripts/check-release-assets.mjs dist/release：资产须与 binaryTargets 精确一致"
+        tone: info
+      - id: verify-fail
+        label: "发布资产缺失或意外"
+        note: "缺少或多出 pfk-* 资产时校验脚本 exit 1，release 作业失败"
+        tone: danger
+      - id: create
+        label: "gh release create 发布"
+        note: "tag 不存在时加 --target $GITHUB_SHA；用 dist/release/pfk-* 作为资产，标题与 notes 为 project-framework-kit $tag"
+        tone: info
+      - id: created
+        label: "Release 创建成功"
+        note: "gh release create 成功：echo published release $tag"
+        tone: success
+      - id: race
+        label: "已存在，跳过"
+        note: "gh release create 失败但 gh release view $tag 成功：echo release $tag already exists"
+        tone: success
+      - id: create-fail
+        label: "创建失败且 Release 不存在"
+        note: "gh release create 失败且 gh release view 也失败：exit 1，release 作业失败"
+        tone: danger
+    transitions:
+      - from: trigger
+        to: gates
+        event: "push 且检查通过"
+        guard: "release.if 为真"
+        action: "release 作业启动（needs: binaries）"
+      - from: trigger
+        to: gates-fail
+        event: "check/binaries 失败"
+        guard: "needs 未满足"
+        action: "release 不运行（needs 未满足）"
+      - from: gates
+        to: resolve
+        event: "release job 启动"
+        guard: "binaries 成功"
+        action: "checkout 并下载 pfk-* artifact 到 dist/release"
+      - from: resolve
+        to: resolve-fail
+        event: "tag 触发且版本不符"
+        guard: "REF_TYPE=tag"
+        action: "test 失败，步骤 exit 非 0"
+      - from: resolve
+        to: skip
+        event: "Release 已存在"
+        guard: "published=true"
+        action: "写出 published=true 输出"
+      - from: resolve
+        to: verify
+        event: "Release 不存在"
+        guard: "published=false"
+        action: "写出 published=false 输出"
+      - from: verify
+        to: verify-fail
+        event: "资产缺失或意外"
+        guard: "校验 exit 1"
+        action: "release 作业失败"
+      - from: verify
+        to: create
+        event: "6 资产齐全"
+        guard: "校验通过"
+        action: "进入 publish release 步骤"
+      - from: create
+        to: created
+        event: "gh release 成功"
+        guard: "创建成功"
+        action: "打印 published release $tag"
+      - from: create
+        to: race
+        event: "create 失败但已存在"
+        guard: "release view 成功"
+        action: "打印 release $tag already exists"
+      - from: create
+        to: create-fail
+        event: "create 失败且不存在"
+        guard: "release view 失败"
+        action: "exit 1，release 作业失败"
+    notes:
+      - "main push：release.if 的第二个条件 github.event_name == 'push' && github.ref == 'refs/heads/main' 放行，无需手工打 tag。"
+      - "v* tag：release.if 的第一个条件放行，resolve 步骤额外要求 v$version 与 GITHUB_REF_NAME 完全一致。"
+      - "Release 已存在：published=true，校验资产与创建 Release 两个步骤均被 if 跳过，重复运行幂等。"
+      - "6 个资产由 binaries 矩阵 artifact 汇总（pattern pfk-*，merge-multiple true），check-release-assets.mjs 拒绝缺失与意外文件。"
+      - "创建 tag 与 Release：tag 不存在时使用 --target $GITHUB_SHA 指向本次提交；tag 已存在时直接关联该 tag。"
+      - "失败路径均让 release 作业失败：tag 不一致、资产不齐、创建失败且 Release 不存在。"
+  - id: publish-npm
+    title: "publish：push main、v* tag 与 workflow_dispatch 校验后发布 npm"
+    audience: "AI 提交者 / 人类验收者"
+    summary: "publish.yml 在 push main、push v* tag 与 workflow_dispatch 触发：先校验 tag 与 package.json 版本（非 tag 仅允许 refs/heads/main），再跑 npm ci/lint/typecheck/test，最后 npm view 查询同版本，已存在则跳过，否则 npm publish --access public --provenance。"
+    direction: LR
+    initial: trigger
+    states:
+      - id: trigger
+        label: "触发 publish 工作流"
+        note: "on.push.branches [main]、on.push.tags ['v*']、workflow_dispatch；permissions: contents read、id-token write"
+        tone: info
+      - id: verify
+        label: "校验引用与版本"
+        note: "version=package.json.version；tag 触发 test v$version = GITHUB_REF_NAME；非 tag 必须 GITHUB_REF = refs/heads/main，否则 exit 1"
+        tone: neutral
+      - id: verify-fail
+        label: "版本或引用校验失败"
+        note: "tag 与版本不一致，或 workflow_dispatch 等非 tag 运行不在 refs/heads/main 时步骤 exit 1"
+        tone: danger
+      - id: gates
+        label: "执行构建门"
+        note: "npm ci --no-audit --no-fund → npm run lint → npm run typecheck → npm test"
+        tone: neutral
+      - id: gates-fail
+        label: "构建门失败"
+        note: "任一命令 exit 非 0，npm 发布步骤不执行"
+        tone: danger
+      - id: lookup
+        label: "查询 npm 已发布版本"
+        note: "spec = name@version；npm view $spec version --registry=https://registry.npmjs.org"
+        tone: info
+      - id: skip
+        label: "同版本已发布，跳过"
+        note: "npm view 成功：echo $spec already published，不执行 npm publish"
+        tone: success
+      - id: publish
+        label: "发布到 npm"
+        note: "NPM_TOKEN 存在时导出 NODE_AUTH_TOKEN；执行 npm publish --access public --provenance --registry=https://registry.npmjs.org"
+        tone: info
+      - id: published
+        label: "npm 发布成功"
+        note: "npm publish exit 0；Trusted Publishing 通过 id-token: write 认证"
+        tone: success
+      - id: publish-fail
+        label: "npm 发布失败"
+        note: "NPM_TOKEN 与 Trusted Publishing 均未配置或发布出错时步骤 exit 非 0"
+        tone: danger
+    transitions:
+      - from: trigger
+        to: verify
+        event: "push / dispatch 触发"
+        guard: "工作流触发"
+        action: "checkout 与 setup-node（node 26）"
+      - from: verify
+        to: verify-fail
+        event: "tag 不符或非 main"
+        guard: "版本校验 exit 1"
+        action: "exit 1，作业失败"
+      - from: verify
+        to: gates
+        event: "版本与引用通过"
+        guard: "校验 exit 0"
+        action: "npm ci --no-audit --no-fund"
+      - from: gates
+        to: gates-fail
+        event: "构建门失败"
+        guard: "命令 exit 非 0"
+        action: "作业失败，不进入发布"
+      - from: gates
+        to: lookup
+        event: "构建门全部通过"
+        guard: "命令 exit 0"
+        action: "读取 package.json 的 name 与 version 拼接 spec"
+      - from: lookup
+        to: skip
+        event: "npm view 命中"
+        guard: "同版本存在"
+        action: "打印 already published"
+      - from: lookup
+        to: publish
+        event: "npm view 未命中"
+        guard: "同版本不存在"
+        action: "执行 npm publish"
+      - from: publish
+        to: published
+        event: "npm publish 成功"
+        guard: "认证与发布成功"
+        action: "步骤 exit 0，作业完成"
+      - from: publish
+        to: publish-fail
+        event: "npm publish 失败"
+        guard: "未认证或出错"
+        action: "步骤 exit 非 0，作业失败"
+    notes:
+      - "push main：PR 10 已把 package.json 升到 0.3.1 但未打 v0.3.1 tag；合并到 main 的 push 会触发本工作流。"
+      - "v* tag：保留原 tag 发布路径，但 tag 必须等于 v<package.json version>。"
+      - "workflow_dispatch：只有运行在 refs/heads/main 或 v* tag 上才通过版本校验，其他分支 exit 1。"
+      - "已发布跳过：npm view 命中同版本时打印 already published；该检查在构建门之后，便于重跑而不重复发布。"
+      - "认证：NPM_TOKEN secret 存在时导出 NODE_AUTH_TOKEN；否则依赖 npm Trusted Publishing（permissions.id-token: write）。"
+      - "失败路径：版本或引用不符、构建门失败、发布失败都会让 npm job 失败。"
+  - id: version-workflow-guards
+    title: "版本一致性与发布工作流守卫测试"
+    audience: "AI 提交者 / 人类验收者"
+    summary: "tests/package.test.mjs 校验 package.json 与 src/version.ts、package-lock.json 版本一致并检查 publish.yml 触发、权限、版本校验、构建门与发布命令；tests/binary-targets.test.mjs 守卫 6 目标矩阵、ci.yml release 触发与资产校验顺序、README 二进制文档。"
+    direction: LR
+    initial: test-run
+    states:
+      - id: test-run
+        label: "运行守卫测试"
+        note: "npm test 执行 tests/package.test.mjs 与 tests/binary-targets.test.mjs 的 node:test 用例"
+        tone: info
+      - id: package-guard
+        label: "包清单与版本/lock 同步"
+        note: "pkg.name、version=VERSION、无 private、bin pfk 指向 dist/cli.js、files 四项、prepack、publishConfig、repository/homepage/bugs/license/engines；lock 的 name/version 与 packages 根条目同步"
+        tone: neutral
+      - id: package-fail
+        label: "包清单或 lock 断言失败"
+        note: "assert.equal/deepEqual 抛错，node --test 非 0 退出"
+        tone: danger
+      - id: workflow-guard
+        label: "publish 工作流与 README 守卫"
+        note: "断言 on.push main 与 v*、workflow_dispatch、permissions contents=read/id-token=write、版本校验先于发布、npm ci/lint/typecheck/test 构建门、NPM_TOKEN 与 npm view/npm publish 命令"
+        tone: neutral
+      - id: workflow-fail
+        label: "publish 工作流或 README 断言失败"
+        note: "工作流结构、步骤顺序、环境变量或 README 安装说明不匹配时断言失败"
+        tone: danger
+      - id: binary-guard
+        label: "二进制目标与 release 守卫"
+        note: "6 目标清单与原生运行器、命名、binaries 构建/冒烟/artifact、release.if 含 main push、resolve 步骤、资产校验先于 gh release create、README 6 个二进制名"
+        tone: neutral
+      - id: binary-fail
+        label: "目标矩阵或 release 断言失败"
+        note: "目标、运行器、工作流步骤或 README 任一断言失败，测试非 0 退出"
+        tone: danger
+      - id: asset-test
+        label: "发布资产守卫脚本测试"
+        note: "scripts/check-release-assets.mjs：缺资产 exit 1、齐全 exit 0、额外 pfk-freebsd-x64 exit 1；smoke-binary 未知目标 exit 2"
+        tone: neutral
+      - id: asset-fail
+        label: "资产守卫或未知目标断言失败"
+        note: "check-release-assets.mjs 或 smoke-binary.mjs 的退出码/输出与预期不符"
+        tone: danger
+      - id: pass
+        label: "全部守卫通过"
+        note: "两个测试文件全部用例通过，版本与工作流守卫成立"
+        tone: success
+    transitions:
+      - from: test-run
+        to: package-guard
+        event: "运行 package 测试"
+        action: "读取 package.json、package-lock.json、publish.yml 与 README"
+      - from: package-guard
+        to: package-fail
+        event: "清单/版本断言失败"
+        guard: "任一 assert 抛错"
+        action: "测试失败"
+      - from: package-guard
+        to: workflow-guard
+        event: "清单与版本一致"
+        guard: "断言通过"
+        action: "继续校验 publish.yml 与 README"
+      - from: workflow-guard
+        to: workflow-fail
+        event: "工作流或 README 失败"
+        guard: "断言抛错"
+        action: "测试失败"
+      - from: workflow-guard
+        to: binary-guard
+        event: "工作流守卫通过"
+        guard: "断言通过"
+        action: "执行 binary-targets 测试"
+      - from: binary-guard
+        to: binary-fail
+        event: "矩阵/release 失败"
+        guard: "断言抛错"
+        action: "测试失败"
+      - from: binary-guard
+        to: asset-test
+        event: "CI/release 守卫通过"
+        guard: "断言通过"
+        action: "运行 check-release-assets 与 smoke-binary 子进程"
+      - from: asset-test
+        to: asset-fail
+        event: "退出码或输出不符"
+        guard: "断言失败"
+        action: "测试失败"
+      - from: asset-test
+        to: pass
+        event: "退出码与输出符合"
+        guard: "断言通过"
+        action: "全部用例通过"
+    notes:
+      - "版本一致性：package.json.version、src/version.ts 的 VERSION、package-lock.json 的 version 与 packages 根条目 version 必须相等。"
+      - "publish 工作流守卫：package.test.mjs 同时守卫触发、权限、版本校验步骤先于发布、构建门前置与 README 安装命令。"
+      - "CI release 守卫：binary-targets.test.mjs 校验 release.if 同时允许 v* tag 与 push main，resolve 步骤查询 gh release view，资产校验先于 gh release create。"
+      - "资产守卫：check-release-assets.mjs 精确匹配 6 个目标文件名，缺失或意外文件均 exit 1。"
+      - "目标清单单点：scripts/binary-targets.mjs 定义 6 个目标与原生运行器，测试同时核对 README 中的 6 个二进制名。"
+      - "失败即非 0：任一断言失败或脚本退出码不符都会让 npm test 或 npm run verify 失败。"

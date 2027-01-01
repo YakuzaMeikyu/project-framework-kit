@@ -2,8 +2,11 @@ name: publish
 
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v*'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -20,15 +23,25 @@ jobs:
           registry-url: https://registry.npmjs.org
           cache: npm
       - name: check tag matches package version
-        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            test "v$version" = "$GITHUB_REF_NAME"
+          elif [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "publish 只能从 main 或 v* tag 运行" >&2
+            exit 1
+          fi
       - run: npm ci --no-audit --no-fund
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
       - name: publish to npm
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
+          if [ -n "$NPM_TOKEN" ]; then
+            export NODE_AUTH_TOKEN="$NPM_TOKEN"
+          fi
           spec="$(node -p "const pkg = JSON.parse(require('node:fs').readFileSync('package.json', 'utf8')); pkg.name + '@' + pkg.version")"
           if npm view "$spec" version --registry=https://registry.npmjs.org >/dev/null 2>&1; then
             echo "$spec already published"

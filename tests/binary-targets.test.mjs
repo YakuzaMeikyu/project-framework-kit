@@ -42,21 +42,36 @@ test('CI builds, smoke tests and uploads every target binary on its own runner',
   assert.equal(upload.with.path, 'dist/bin/pfk-${{ matrix.target }}*');
 });
 
-test('release verifies and publishes every target binary on v* tags', () => {
+test('release verifies and publishes every target binary on v* tags and main pushes', () => {
   const release = workflow.jobs.release;
-  assert.equal(release.if, "startsWith(github.ref, 'refs/tags/v')");
+  assert.match(release.if, /startsWith\(github\.ref, 'refs\/tags\/v'\)/);
+  assert.match(release.if, /github\.event_name == 'push'/);
+  assert.match(release.if, /github\.ref == 'refs\/heads\/main'/);
   assert.equal(release.needs, 'binaries');
+  const resolveIndex = release.steps.findIndex((step) => step.id === 'release');
+  assert.ok(resolveIndex >= 0, 'release 需要解析 package.json 版本并检查已有 Release');
+  const resolve = release.steps[resolveIndex];
+  assert.match(resolve.run, /require\('\.\/package\.json'\)\.version/);
+  assert.match(resolve.run, /tag="v\$version"/);
+  assert.match(resolve.run, /GITHUB_REF_TYPE" == "tag"/);
+  assert.match(resolve.run, /gh release view "\$tag"/);
   const downloadIndex = release.steps.findIndex((step) => String(step.uses ?? '').startsWith('actions/download-artifact@'));
   assert.ok(downloadIndex >= 0, 'release 需要下载 binaries 产出的 artifact');
   assert.equal(release.steps[downloadIndex].with.pattern, 'pfk-*');
   assert.equal(release.steps[downloadIndex].with.path, 'dist/release');
   assert.equal(release.steps[downloadIndex].with['merge-multiple'], true);
-  const runs = release.steps.map((step) => step.run ?? '');
-  const checkIndex = runs.findIndex((run) => run.includes('node scripts/check-release-assets.mjs dist/release'));
-  const publishIndex = runs.findIndex((run) => run.includes('gh release create'));
+  const checkIndex = release.steps.findIndex((step) => (step.run ?? '').includes('node scripts/check-release-assets.mjs dist/release'));
+  const publishIndex = release.steps.findIndex((step) => (step.run ?? '').includes('gh release create'));
   assert.ok(checkIndex >= 0, 'release 需要校验资产齐全');
   assert.ok(publishIndex > checkIndex, 'release 需要先校验再发布');
-  assert.match(runs[publishIndex], /dist\/release\/pfk-\*/);
+  assert.equal(release.steps[checkIndex].if, "steps.release.outputs.published == 'false'");
+  assert.equal(release.steps[publishIndex].if, "steps.release.outputs.published == 'false'");
+  const publish = release.steps[publishIndex];
+  assert.match(publish.run, /dist\/release\/pfk-\*/);
+  assert.match(publish.run, /tag="\${{ steps\.release\.outputs\.tag }}"/);
+  assert.match(publish.run, /git ls-remote --exit-code --tags origin "refs\/tags\/\$tag"/);
+  assert.match(publish.run, /--target "\$GITHUB_SHA"/);
+  assert.match(publish.run, /release \$tag already exists/);
   for (const entry of binaryTargets) {
     assert.ok(readme.includes('`' + binaryFileName(entry.target) + '`'), 'README 缺少平台二进制说明: ' + binaryFileName(entry.target));
   }
