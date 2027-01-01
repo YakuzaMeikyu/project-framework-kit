@@ -481,7 +481,7 @@ pfk state-machine view --port 4389
 - 定义：`state-machine-evidence/acceptance/verify-digest/acceptance.yaml`（32827 bytes，SHA-256 `b3eebf95a6b136bc12ff3ce58705bfd5668fe1a13f8be1ff7e2530f96b458f12`）
 - 证据记录：`state-machine-evidence/acceptance/verify-digest/evidence.json`（7978 bytes，SHA-256 `3ddfc4e029410f0eaf1fa129e0010b2825b0c00bb606ecc7927f7207026dbc6a`）
 - 说明与附件链接：`state-machine-evidence/acceptance/verify-digest/README.md`
-- PR 附件（PNG/SVG，GitHub 托管，不提交进 git）：待创建
+- PR 附件（PNG/SVG，GitHub 托管，不提交进 git）：[PR #15 证据评论](https://github.com/YakuzaMeikyu/project-framework-kit/pull/15#issuecomment-8281525427)
 - 6 张状态机图（PNG/SVG 贴 PR 附件，不提交进 git）：
   - `output-modes`（12 状态 / 16 迁移，PNG 6936×2164，SHA-256 `0fbe1e618f3d579e672333609f49db8b68ce82321bbdb6988752b932106456fc`；SVG SHA-256 `99a2f105ada5d864a612c8a596b3cd031cd8d300b5f551594f93a24a499817de`）：默认 DigestOutput 缓冲与 4KB 优先级输出、`▶` 截断、`--verbose`、`--json` 与 `--ndjson` 的分支与静默规则。
   - `doctor-digest`（9 状态 / 12 迁移，PNG 4744×2022，SHA-256 `a3ebdd7dc2c32180d9263d1c12eeeb66d645e27e1957da8115040565e8210d02`；SVG SHA-256 `9326d56fec5031f67c2ced40393f45757d17e3025805ab90c4431c388dc8ebe5`）：配置/feature 前置、doctor 全通过摘要、失败项折叠单行与 inconclusive 阻断。
