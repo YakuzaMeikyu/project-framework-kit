@@ -476,19 +476,19 @@ pfk state-machine view --port 4389
   - `release-launcher`（12 状态 / 16 迁移，PNG 5794×2270，SHA-256 `c4d3670fd0dc20b1b2ef338e112fdd2afae493899bc772578ca674e197dd2949`；SVG SHA-256 `1612a1adc85c4ae828be59a5c69638f34d21f0ea4dd45a212b483a735feddf81`）：`build-binary` 生成 POSIX/.cmd 启动器、本地 fast path/PFK_DEV_CLI、node/npm 缺失与安装失败、目标不匹配与缓存安装执行路径。
   - `ci-release-assets`（12 状态 / 17 迁移，PNG 5794×2300，SHA-256 `420908b8d6004f970889cc8b27cdd0660ea965d964ba5a8e9de4bbd6a3745c`；SVG SHA-256 `194faac0d75a379c5322218fafef589b06cfc899016b10b8f9890a4cef10fa37`）：check→binaries 六目标→产物上传、v* tag 或 push main 解析版本与已存在 Release 跳过、资产缺失/意外/超过 1,202,481 bytes 失败、`gh release create` 成功/并发已存在/失败。
 
-0.4.1 把 `pfk verify` 默认终端输出改为省 Token 的 x/y 摘要与失败项单行错误/位置/日志定位（`failureSummary`、doctor 摘要、check 通过/跳过 x/y 计数、失败行 `[log: ...]`、`--verbose` 保留逐项输出、`--json`/`--ndjson` 与 `latest --brief` 不变），由 subagent 直接读取实现提交 `0c3aad8` 的源码、测试与 diff 后绘制，存于 `state-machine-evidence/acceptance/verify-digest/`（kind=feature，ref=`v0.4.1`；按 0.2.3 规则 PNG/SVG/HTML 不入库，通过 PR 附件展示）：
+0.4.1 把 `pfk verify` 默认终端输出改为省 Token 的 x/y 摘要与失败项单行错误/位置/日志定位（`DigestOutput` 按 closing/诊断/进度优先级在 4KB 内保留收尾行与失败项、`failureSummary`、doctor 摘要、check 通过/跳过 x/y 计数、失败行 `[log: ...]`、`--verbose` 保留逐项输出、`--json`/`--ndjson` 与 `latest --brief` 不变），由 subagent 直接读取实现提交 `c23d2a9` 的源码、测试与 diff 后绘制，存于 `state-machine-evidence/acceptance/verify-digest/`（kind=feature，ref=`v0.4.1`；按 0.2.3 规则 PNG/SVG/HTML 不入库，通过 PR 附件展示）：
 
-- 定义：`state-machine-evidence/acceptance/verify-digest/acceptance.yaml`（26490 bytes，SHA-256 `31d71abd0e410e8d4f725d467116a37a01731f0cd7219d848bd49d05a02f6bd7`）
-- 证据记录：`state-machine-evidence/acceptance/verify-digest/evidence.json`（7008 bytes，SHA-256 `0b784f25ca735b19a3894c89a1a2ac55fa791ba4f803370e9eeebfc97c19181d`）
+- 定义：`state-machine-evidence/acceptance/verify-digest/acceptance.yaml`（32827 bytes，SHA-256 `b3eebf95a6b136bc12ff3ce58705bfd5668fe1a13f8be1ff7e2530f96b458f12`）
+- 证据记录：`state-machine-evidence/acceptance/verify-digest/evidence.json`（7978 bytes，SHA-256 `3ddfc4e029410f0eaf1fa129e0010b2825b0c00bb606ecc7927f7207026dbc6a`）
 - 说明与附件链接：`state-machine-evidence/acceptance/verify-digest/README.md`
 - PR 附件（PNG/SVG，GitHub 托管，不提交进 git）：待创建
 - 6 张状态机图（PNG/SVG 贴 PR 附件，不提交进 git）：
-  - `output-modes`（7 状态 / 10 迁移，PNG 2716×2026，SHA-256 `d17c5b87da4a2e02d80a69320f388bb5b52d3a7de57bd5bdd5b127cddb1cff1a`；SVG SHA-256 `1f49c759b7766314ad7f00255bbff168975464a20533e3fd073a18d05f50d5ee`）：默认摘要、`--verbose`、`--json` 与 `--ndjson` 的输出分支与静默规则。
-  - `doctor-digest`（9 状态 / 12 迁移，PNG 4744×1982，SHA-256 `dd9dd5bb670fe5a74eea34c21c60ec6842560e20f4b794da880413e0c3cb623f`；SVG SHA-256 `44f3919a64616c594a9c6709b5b69d79ebd168ba7a771222f61387864f324378`）：配置/feature 前置、doctor 全通过摘要、失败项单行与 inconclusive 阻断。
-  - `check-outcomes`（8 状态 / 13 迁移，PNG 3904×1982，SHA-256 `6cda93a55d27784038c40b59424a932b16ffd42cc842da675e2825eba9137cf4`；SVG SHA-256 `823fdd8253511cbb60494d251f30d6f0519c9df4a11a3d3285b3248357ddb674`）：check pass/fail/超时/中断/skip、failFast 与阶段摘要。
-  - `failure-summary`（9 状态 / 12 迁移，PNG 7204×1646，SHA-256 `4479289cf6898c7862a5fc16d94ebf6f55b18e340a6c5f66dc5bdddea022dc81`；SVG SHA-256 `7d5518a489873c94c67a5e6e46a5e4a74436376ef29243a335bb871fa38b3020`）：错误行优先、位置提取、包装行/URL 过滤、同错误上下文与超长位置尾部裁剪。
-  - `run-finalize`（8 状态 / 10 迁移，PNG 6530×1654，SHA-256 `9db22d44d6e68cd3d6b2a5995d830df9cb8e1572ec82fb1224ad2e2d5b409620`；SVG SHA-256 `a749964c1d874bfddb69b9e060ff35791e01c5115b4e36604fa72080ae1042f6`）：artifacts 检查、cleanup、运行后工作区检查、最终 x/y 摘要与 manifest/退出码。
-  - `latest-compat`（8 状态 / 12 迁移，PNG 2716×2182，SHA-256 `261763ffc50f452410c48b0b54d9eb64161d5790cf088c3412b51ead32de4ca3`；SVG SHA-256 `766af3aa8e5752c6c87ed5a732fd69d6ef7d23477540dba0f7d1f373a359bb3b`）：未改动入口 `verify doctor`、`latest` 默认/`--brief`/`--json` 与退出码兼容。
+  - `output-modes`（12 状态 / 16 迁移，PNG 6936×2164，SHA-256 `0fbe1e618f3d579e672333609f49db8b68ce82321bbdb6988752b932106456fc`；SVG SHA-256 `99a2f105ada5d864a612c8a596b3cd031cd8d300b5f551594f93a24a499817de`）：默认 DigestOutput 缓冲与 4KB 优先级输出、`▶` 截断、`--verbose`、`--json` 与 `--ndjson` 的分支与静默规则。
+  - `doctor-digest`（9 状态 / 12 迁移，PNG 4744×2022，SHA-256 `a3ebdd7dc2c32180d9263d1c12eeeb66d645e27e1957da8115040565e8210d02`；SVG SHA-256 `9326d56fec5031f67c2ced40393f45757d17e3025805ab90c4431c388dc8ebe5`）：配置/feature 前置、doctor 全通过摘要、失败项折叠单行与 inconclusive 阻断。
+  - `check-outcomes`（8 状态 / 13 迁移，PNG 3904×2022，SHA-256 `597bc6dcb71a90f27b6b31205fe215d83075af23a6a06289ceb8893330054050`；SVG SHA-256 `2a958f218f15a32b33ab05d94eec5716d408615f134e7b213ba2f03a048178af`）：check pass/fail/超时/中断/skip、failFast、阶段摘要与缓冲。
+  - `failure-summary`（11 状态 / 13 迁移，PNG 8920×1722，SHA-256 `870a79183fba752d42916457d2950521b94f271c1d21e940ad2ab8a9caa4131a`；SVG SHA-256 `18c08efaccd4bb3f356abb6b9d7ed7a3e2697b32b5cda617b120c290fb4c9f47`）：错误行优先、包装/汇总行与 npm 噪声过滤、ESLint 文件回溯、位置提取、同错误上下文与超长位置尾部裁剪。
+  - `run-finalize`（9 状态 / 12 迁移，PNG 7292×1644，SHA-256 `a9a2cd4a1b0a80ecc44cbab326b0089c9c3a214386101e494607f25a4d31a3ca`；SVG SHA-256 `d656b53b0a7c5e1a7e3bceb729bd785bb0ce7a5e908ea040e15004400f21cc06`）：artifacts/clean 检查、cleanup、最终 x/y 摘要与 closing flush。
+  - `latest-compat`（8 状态 / 12 迁移，PNG 2716×2222，SHA-256 `fdd162ab93908fc2744294b100f8c97fa0ad43af7ada673d636bc2eb2d973ce2`；SVG SHA-256 `77c268ace5d064c7bc755c560d9304896a8946e6b1e2afe924ae6dbcd067bb88`）：未改动入口 `verify doctor`、`latest` 默认/`--brief`/`--json` 与退出码兼容。
 
 ## 开发本仓库
 
