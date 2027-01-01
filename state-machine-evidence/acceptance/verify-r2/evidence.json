@@ -1,0 +1,142 @@
+{
+  "schema_version": 1,
+  "generator": {
+    "name": "state-machine-evidence",
+    "version": "0.5.0",
+    "png_scale": 2
+  },
+  "acceptance": {
+    "kind": "feature",
+    "id": "verify-r2",
+    "title": "ROADMAP R2：verify 路径计划、内容寻址缓存、证据复用与 CI 缓存目录（v0.5.0）",
+    "ref": "d471c7d"
+  },
+  "source": {
+    "file": "acceptance.yaml",
+    "bytes": 37614,
+    "sha256": "d9c989539da4f07460fa147d68e8e17faa08ac2172c446bc26c30812a4e173dc"
+  },
+  "machines": [
+    {
+      "id": "plan-drift",
+      "title": "verify plan：paths 映射、--changed 范围、指纹、未映射 feature、drift 与 --check 退出码",
+      "initial": "parse",
+      "direction": "LR",
+      "terminal_states": [
+        "usage-error",
+        "config-error",
+        "range-error",
+        "exit0",
+        "exit1"
+      ],
+      "state_count": 15,
+      "transition_count": 17,
+      "svg": {
+        "file": "plan-drift.svg",
+        "bytes": 27091,
+        "sha256": "94498797c4a57b78473bced6fff7ccd371035082d620aff3288fe4bdedc062cc",
+        "width": 4672,
+        "height": 950
+      },
+      "png": {
+        "file": "plan-drift.png",
+        "bytes": 835706,
+        "sha256": "8f238c7b4cd1c8271529e86ca3a12b03b616015ec0821359936df2f1b9c4dfe3",
+        "width": 9344,
+        "height": 1900
+      },
+      "audience": "AI 提交者 / 人类验收者",
+      "summary": "verify plan 先校验参数并加载 verify.config.json，计算 config_sha256 与 source_tree_sha，展开 paths.rules 与 feature.paths 并列出未映射 feature；--changed 通过 --base/--head 或 baseRefs 解析 merge-base..head 改动，paths.ignore 命中的路径不触发 feature，未匹配路径或无任何映射时保守回退全部 feature，无法确定基线同样回退全部；再读取最近 manifest 对比配置指纹，--check 在缺可比较 manifest、配置漂移、未映射 feature、回退或未匹配路径时 exit 1；坏 base、非法参数与配置加载失败 exit 2。"
+    },
+    {
+      "id": "cache-flow",
+      "title": "verify run --cache：内容寻址 key、来源校验、命中复用、cached 门禁与只缓存 pass",
+      "initial": "cli",
+      "direction": "TB",
+      "terminal_states": [
+        "early-exit2",
+        "pass",
+        "inconclusive",
+        "fail"
+      ],
+      "state_count": 16,
+      "transition_count": 23,
+      "svg": {
+        "file": "cache-flow.svg",
+        "bytes": 33279,
+        "sha256": "690d366fdce89eea1ab1d2cb1cd40714c25b8ab8b7851b036f39865707283e99",
+        "width": 1309,
+        "height": 2389
+      },
+      "png": {
+        "file": "cache-flow.png",
+        "bytes": 773841,
+        "sha256": "85689c8be103366f348d145d1e6efee78d88030da38e8d93674d3000150a7ec0",
+        "width": 2618,
+        "height": 4778
+      },
+      "audience": "AI 提交者 / 人类验收者",
+      "summary": "run --cache 过 doctor 后汇总 check 定义、feature env、platform/arch/Node/pfk、config_sha256、inputs globs 命中摘要（默认全部受跟踪文件，排除 .task/**）与 lockfile，key=sha256(stableStringify(components))；校验 .task/cache/v1/<key>.json 的来源 manifest 为未缓存 pass、config_sha256/run_id 一致且声明 artifact 存在，日志可复制才命中并跳过执行；命中未 --allow-cached 写 inconclusive exit 2，传了才 pass；普通 run 不用缓存；仅真实 pass 未命中时写条目。"
+    },
+    {
+      "id": "reuse-gate",
+      "title": "verify run --reuse：源树与配置指纹匹配才复用、cached 门禁与文档/证据提交",
+      "initial": "cli",
+      "direction": "TB",
+      "terminal_states": [
+        "early-exit2",
+        "pass",
+        "inconclusive",
+        "fail"
+      ],
+      "state_count": 13,
+      "transition_count": 17,
+      "svg": {
+        "file": "reuse-gate.svg",
+        "bytes": 27080,
+        "sha256": "55b5b08ba6af7b940bd692aa884d6a5fb4d597d54b162b388809fa58a57c0f00",
+        "width": 1198,
+        "height": 2202
+      },
+      "png": {
+        "file": "reuse-gate.png",
+        "bytes": 652669,
+        "sha256": "a4b31519300f05bbc200ce0fbe3794e35e5bb75408ccd2471399c3751f46a523",
+        "width": 2396,
+        "height": 4404
+      },
+      "audience": "AI 提交者 / 人类验收者",
+      "summary": "run --reuse doctor 后算 source_tree_sha（忽略 .task/**、docs/**、state-machine-evidence/**、README.md、paths.ignore）与 config_sha256，扫描 .task/evidence/*/manifest.json，找同 feature、verdict=pass、cached≠true、worktreeClean≠false、指纹一致候选；仅补被忽略文档/证据时 git_sha 变而 source_tree_sha 不变，复制日志、checks 标 cached:true、引用来源 manifest；源码/配置变化 miss 重跑；命中未 --allow-cached 则 inconclusive exit 2。"
+    },
+    {
+      "id": "init-ci-cache",
+      "title": "pfk init 补 .task/cache/ 忽略规则与 CI actions/cache 持久化（不污染工作区）",
+      "initial": "entry",
+      "direction": "LR",
+      "terminal_states": [
+        "usage-exit2",
+        "init-exit1",
+        "init-exit0",
+        "ci-end"
+      ],
+      "state_count": 15,
+      "transition_count": 16,
+      "svg": {
+        "file": "init-ci-cache.svg",
+        "bytes": 25274,
+        "sha256": "9207a8bde01ac9f9f1e93baf556ddecccdc3bace28c5c7d06656dbfea62e4d33",
+        "width": 3236,
+        "height": 942
+      },
+      "png": {
+        "file": "init-ci-cache.png",
+        "bytes": 588300,
+        "sha256": "b8f2c08fea13cabaa63bab463cf217490d78ec7e739f52eef4f07a7825a859bd",
+        "width": 6472,
+        "height": 1884
+      },
+      "audience": "AI 提交者 / 人类验收者",
+      "summary": "pfk init 的 ensureEvidenceIgnore 默认把 .task/、.task/cache/ 与证据忽略规则补进 .gitignore：已有行保留、缺哪条补哪条、齐全则 unchanged、--no-evidence-ignore 全部 skipped；其余产物与 skills 冲突决定 exit 0/1，多目标参数 exit 2。CI check job 在 build:binary 后以 actions/cache@v4 恢复 .task/cache（key 含 runner.os 与 package-lock.json/verify.config.json 哈希，restore-keys 前缀），verify 结束后置步骤保存；.task/cache 已忽略，工作区保持干净。"
+    }
+  ]
+}
