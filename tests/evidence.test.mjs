@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { runEvidence } from '../src/commands/evidence.ts';
 import { encodeAnimatedGif } from '../src/evidence/gif.ts';
 import { cropRgb, grayThumb, parseCrop, resizeRgb, rgbToRgba } from '../src/evidence/image.ts';
 import { analyzeFramesDir, computeMetrics } from '../src/evidence/metrics.ts';
@@ -28,6 +29,22 @@ function fakeTool(dir, name, version) {
   writeFileSync(file, '#!/bin/sh\necho "' + version + '"\n');
   chmodSync(file, 0o755);
   return file;
+}
+
+async function runEvidenceCaptured(args) {
+  const logs = [];
+  const errors = [];
+  const originalLog = console.log;
+  const originalError = console.error;
+  console.log = (...parts) => logs.push(parts.join(' '));
+  console.error = (...parts) => errors.push(parts.join(' '));
+  try {
+    const code = await runEvidence([...args]);
+    return { code, stdout: logs.join('\n'), stderr: errors.join('\n') };
+  } finally {
+    console.log = originalLog;
+    console.error = originalError;
+  }
 }
 
 test('evidence parses size, position, crop and steps', () => {
@@ -312,4 +329,110 @@ test('evidence reaps detached session processes', { skip: process.platform !== '
   assert.deepEqual(result.remaining, []);
   await Promise.race([exited, new Promise((_, reject) => setTimeout(() => reject(new Error('child 未被回收')), 2000))]);
   assert.equal(isProcessAlive(pid), false);
+});
+
+test('evidence capture validates flags and documents its options', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'pfk-evidence-capture-'));
+  try {
+    const dir = join(root, 'session');
+    const base = ['capture', '--url', 'http://127.0.0.1:1/', '--dir', dir];
+    let result = await runEvidenceCaptured(['capture']);
+    assert.equal(result.code, 2);
+    assert.match(result.stderr, /capture 需要 --url/);
+    result = await runEvidenceCaptured(['capture', '--url', 'http://127.0.0.1:1/']);
+    assert.equal(result.code, 2);
+    assert.match(result.stderr, /capture 需要 --dir/);
+    result = await runEvidenceCaptured(['capture', '--url', 'http://127.0.0.1:1/', '--dir', dir, '--gif', join(root, 'out.gif')]);
+    assert.equal(result.code, 2);
+    assert.match(result.stderr, /--gif 需要同时提供 --record/);
+    result = await runEvidenceCaptured([...base, '--fps', '25']);
+    assert.equal(result.code, 2);
+    assert.match(result.stderr, /--record/);
+    result = await runEvidenceCaptured([...base, '--record-steps', join(root, 'steps.json')]);
+    assert.equal(result.code, 2);
+    assert.match(result.stderr, /--record/);
+    result = await runEvidenceCaptured([...base, '--record', '1', '--gif-fps', '10']);
+    assert.equal(result.code, 2);
+    assert.match(result.stderr, /--gif/);
+    result = await runEvidenceCaptured([...base, '--record', '1', '--gif-width', '700']);
+    assert.equal(result.code, 2);
+    assert.match(result.stderr, /--gif/);
+    result = await runEvidenceCaptured([...base, '--record', '1', '--gif-colors', '128']);
+    assert.equal(result.code, 2);
+    assert.match(result.stderr, /--gif/);
+    result = await runEvidenceCaptured([...base, '--crop', '0,0,10,10']);
+    assert.equal(result.code, 2);
+    assert.match(result.stderr, /--crop 需要同时提供 --shot/);
+    result = await runEvidenceCaptured([...base, '--bogus']);
+    assert.equal(result.code, 2);
+    assert.match(result.stderr, /不接受额外参数/);
+    assert.equal(existsSync(join(dir, 'session.json')), false);
+    assert.equal(existsSync(join(dir, 'profile')), false);
+    const help = await runEvidenceCaptured(['capture', '--help']);
+    assert.equal(help.code, 0);
+    assert.match(help.stdout, /--record-steps/);
+    assert.match(help.stdout, /--gif-colors/);
+    assert.match(help.stdout, /--clean-profile/);
+    const usage = await runEvidenceCaptured(['help']);
+    assert.equal(usage.code, 0);
+    assert.match(usage.stdout, /pfk evidence capture --url <url> --dir <dir>/);
+    assert.match(usage.stdout, /pfk evidence stop <session\.json> \[--json\] \[--clean-profile\]/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('evidence stop cleans the session profile only when requested', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'pfk-evidence-stop-'));
+  try {
+    const profileDir = join(root, 'profile');
+    mkdirSync(join(profileDir, 'Default'), { recursive: true });
+    writeFileSync(join(profileDir, 'Default', 'Preferences'), '{}\n');
+    writeFileSync(join(profileDir, 'SingletonLock'), 'lock');
+    const sessionFile = join(root, 'session.json');
+    const session = {
+      version: 1,
+      dir: root,
+      display: ':65000',
+      displayNumber: 65000,
+      xvfbPid: 4194305,
+      chromePid: 4194305,
+      chromeBin: '/bin/false',
+      xvfbBin: '/bin/false',
+      xdotoolBin: null,
+      profileDir,
+      windowId: 1,
+      window: { x: 0, y: 0, width: 800, height: 600 },
+      screen: { width: 816, height: 616 },
+      url: 'http://127.0.0.1:1/',
+      lang: 'zh-CN',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    writeFileSync(sessionFile, JSON.stringify(session, null, 2) + '\n');
+    const human = await runEvidenceCaptured(['stop', sessionFile]);
+    assert.equal(human.code, 0);
+    assert.match(human.stdout, /clean=true remaining=0 profile_removed=false/);
+    assert.equal(existsSync(profileDir), true);
+    const kept = await runEvidenceCaptured(['stop', sessionFile, '--json']);
+    assert.equal(kept.code, 0);
+    const keptResult = JSON.parse(kept.stdout);
+    assert.equal(keptResult.ok, true);
+    assert.deepEqual(keptResult.remaining, []);
+    assert.equal(keptResult.profile_removed, false);
+    assert.equal(existsSync(profileDir), true);
+    const removed = await runEvidenceCaptured(['stop', sessionFile, '--json', '--clean-profile']);
+    assert.equal(removed.code, 0);
+    const removedResult = JSON.parse(removed.stdout);
+    assert.equal(removedResult.ok, true);
+    assert.deepEqual(removedResult.remaining, []);
+    assert.equal(removedResult.profile_removed, true);
+    assert.equal(existsSync(profileDir), false);
+    const stored = JSON.parse(readFileSync(sessionFile, 'utf8'));
+    assert.equal(typeof stored.stoppedAt, 'string');
+    const afterClean = await runEvidenceCaptured(['stop', sessionFile, '--clean-profile']);
+    assert.equal(afterClean.code, 0);
+    assert.match(afterClean.stdout, /profile_removed=true/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

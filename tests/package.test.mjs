@@ -181,9 +181,13 @@ test('npm pack ships only the CLI bundle, builtin skills and templates and is 10
     'README.md',
     'LICENSE',
     '.agents/skills/verify/SKILL.md',
+    '.agents/skills/verify/references/verify-detail.md',
     '.agents/skills/no-comment-lint/SKILL.md',
+    '.agents/skills/no-comment-lint/references/scan-rules.md',
     '.agents/skills/state-machine-evidence/SKILL.md',
+    '.agents/skills/state-machine-evidence/references/contract.md',
     '.agents/skills/ui-evidence/SKILL.md',
+    '.agents/skills/ui-evidence/references/evidence-cli.md',
     'templates/AGENTS.md',
     'templates/verify.config.json',
     'templates/PULL_REQUEST_TEMPLATE.md',
@@ -208,7 +212,7 @@ test('built dist/cli.js runs from source checkout and renders with repo fonts an
   t.after(() => rmSync(temp, { recursive: true, force: true }));
   const project = join(temp, 'proj');
   const init = JSON.parse(expectOk(run(process.execPath, [bundledCli, 'init', project, '--json']), 'bundle init').stdout);
-  assert.equal(init.skills.written.length, 4);
+  assert.equal(init.skills.written.length, 8);
   assert.equal(init.agents, 'written');
   assert.equal(init.verifyConfig, 'written');
   assert.equal(init.prTemplate, 'written');

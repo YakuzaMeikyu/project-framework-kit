@@ -131,8 +131,14 @@ test('run writes a pass manifest, logs, artifacts, latest and decisions row', as
   assert.equal(manifest.exit_code, 0);
   assert.equal(manifest.git_sha, head);
   assert.equal(manifest.feature, 'demo');
-  assert.equal(manifest.finish_condition, passConfig.features.demo.finishCondition);
+  assert.equal(manifest.schema_version, 2);
+  assert.equal(manifest.finish_condition, undefined);
+  assert.equal(manifest.finish_condition_sha256, sha256(passConfig.features.demo.finishCondition));
+  assert.equal(manifest.finish_condition_ref, 'verify.config.json#features.demo.finishCondition');
   assert.equal(manifest.command, 'pfk verify run --feature demo');
+  const passCheck = manifest.checks.find((check) => check.name === 'one');
+  assert.deepEqual(Object.keys(passCheck).sort(), ['durationMs', 'name', 'status']);
+  assert.ok(manifest.artifact_policy);
   assert.equal(manifest.checks.some((check) => check.status === 'fail'), false);
   const outArtifact = manifest.artifacts.find((artifact) => artifact.path === '.task/out.txt');
   assert.ok(outArtifact);
@@ -181,7 +187,10 @@ test('run stops at the first failing check and writes a fail manifest', async (t
   assert.ok(manifest.error.includes('boom'));
   const boom = manifest.checks.find((check) => check.name === 'boom');
   assert.equal(boom.status, 'fail');
-  assert.match(boom.detail, /exit 3: bad/);
+  assert.equal(boom.exitCode, 3);
+  assert.match(boom.excerpt, /exit 3: bad/);
+  assert.ok(boom.log);
+  assert.ok(existsSync(join(root, boom.log)));
   assert.equal(manifest.checks.some((check) => check.name === 'later'), false);
   assert.equal(existsSync(join(root, '.task', 'later.txt')), false);
   assert.ok(manifest.artifacts.some((artifact) => artifact.path.endsWith('-boom.log')));
@@ -227,7 +236,7 @@ test('missing declared artifacts fail the run', async (t) => {
   assert.equal(outcome.manifest.verdict, 'fail');
   const artifactCheck = outcome.manifest.checks.find((check) => check.name.startsWith('artifacts:'));
   assert.equal(artifactCheck.status, 'fail');
-  assert.match(artifactCheck.detail, /\.task\/missing\.txt/);
+  assert.match(artifactCheck.excerpt, /\.task\/missing\.txt/);
   assert.ok(outcome.manifest.error.includes('.task/missing.txt'));
 });
 
@@ -305,7 +314,7 @@ test('check timeout fails with an explicit timeout detail', async (t) => {
   assert.equal(outcome.exitCode, 1);
   const check = outcome.manifest.checks.find((item) => item.name === 'sleepy');
   assert.equal(check.status, 'fail');
-  assert.match(check.detail, /超时 1s/);
+  assert.match(check.excerpt, /超时 1s/);
   assert.ok(Date.now() - started < 4000);
 });
 
@@ -325,7 +334,7 @@ test('run rechecks the worktree and refuses pass when a check leaves unignored f
   const clean = outcome.manifest.checks.find((check) => check.name === '工作区干净（运行后）');
   assert.ok(clean);
   assert.equal(clean.status, 'fail');
-  assert.match(clean.detail, /leak\.txt/);
+  assert.match(clean.excerpt, /leak\.txt/);
   assert.match(outcome.manifest.error, /工作区不干净/);
   rmSync(join(root, 'leak.txt'), { force: true });
 });
@@ -339,7 +348,7 @@ test('failure detail uses tail and error keyword lines, truncates previews and k
         checks: [
           {
             name: 'noisy-fail',
-            run: "node -e \"for (let i = 0; i < 400; i++) console.log('noise ' + i + ' HEADMARK'); console.log('Error: tail failure marker'); console.log('last line context'); process.exit(2)\"",
+            run: "node -e \"for (let i = 0; i < 400; i++) console.log('noise ' + i + ' HEADMARK'); console.log('Error: tail failure marker'); console.log('last line context'); process.exitCode = 2\"",
           },
         ],
       },
@@ -349,10 +358,10 @@ test('failure detail uses tail and error keyword lines, truncates previews and k
   assert.equal(outcome.exitCode, 1);
   const check = outcome.manifest.checks.find((item) => item.name === 'noisy-fail');
   assert.equal(check.status, 'fail');
-  assert.match(check.detail, /^exit 2: /);
-  assert.match(check.detail, /Error: tail failure marker/);
-  assert.match(check.detail, /last line context/);
-  assert.ok(!check.detail.includes('noise 0'));
+  assert.match(check.excerpt, /^exit 2: /);
+  assert.match(check.excerpt, /Error: tail failure marker/);
+  assert.match(check.excerpt, /last line context/);
+  assert.ok(!check.excerpt.includes('noise 0'));
   assert.ok(check.log);
   const log = readFileSync(join(root, check.log), 'utf8');
   assert.ok(log.includes('noise 0 HEADMARK'));
@@ -369,7 +378,7 @@ test('oversized output keeps head and tail previews with truncation marker while
         checks: [
           {
             name: 'huge',
-            run: "node -e \"process.stdout.write('HEADMARK:'); process.stdout.write('x'.repeat(5000)); process.stdout.write(':TAILMARK-ERROR'); process.exit(3)\"",
+            run: "node -e \"process.stdout.write('HEADMARK:'); process.stdout.write('x'.repeat(5000)); process.stdout.write(':TAILMARK-ERROR'); process.exitCode = 3\"",
             timeoutSeconds: 30,
           },
         ],
@@ -385,11 +394,11 @@ test('oversized output keeps head and tail previews with truncation marker while
     assert.equal(outcome.exitCode, 1);
     const check = outcome.manifest.checks.find((item) => item.name === 'huge');
     assert.equal(check.status, 'fail');
-    assert.equal(check.truncated, true);
-    assert.ok(check.omittedBytes > 4000);
-    assert.match(check.detail, /TAILMARK-ERROR/);
-    assert.match(check.detail, /输出已截断/);
-    assert.ok(!check.detail.includes('HEADMARK'));
+    assert.equal(check.truncated, undefined);
+    assert.ok(check.log);
+    assert.match(check.excerpt, /TAILMARK-ERROR/);
+    assert.match(check.excerpt, /输出已截断/);
+    assert.ok(!check.excerpt.includes('HEADMARK'));
     const log = readFileSync(join(root, check.log), 'utf8');
     assert.ok(log.includes('HEADMARK:'));
     assert.ok(log.includes('x'.repeat(5000)));
@@ -421,9 +430,9 @@ test('timeout escalates from SIGTERM to SIGKILL after the grace period and recor
     assert.equal(outcome.exitCode, 1);
     const check = outcome.manifest.checks.find((item) => item.name === 'stubborn');
     assert.equal(check.status, 'fail');
-    assert.match(check.detail, /超时 1s/);
-    assert.match(check.detail, /SIGTERM/);
-    assert.match(check.detail, /SIGKILL/);
+    assert.match(check.excerpt, /超时 1s/);
+    assert.match(check.excerpt, /SIGTERM/);
+    assert.match(check.excerpt, /SIGKILL/);
     assert.ok(elapsed >= 1100 && elapsed < 6000);
     const log = readFileSync(join(root, check.log), 'utf8');
     assert.match(log, /宽限期 300ms 内未退出/);

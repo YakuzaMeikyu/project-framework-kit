@@ -47,6 +47,7 @@ const FeatureV2Schema = z.object({
   checks: z.array(CheckV2Schema).min(1).max(100),
   paths: z.array(z.string().trim().min(1).max(300)).max(200).optional(),
   execution: ExecutionSchema.optional(),
+  logArtifacts: z.boolean().optional(),
 }).strict();
 
 const PathRuleSchema = z.object({
@@ -64,6 +65,12 @@ const DoctorSchema = z.object({
   lint: z.boolean().optional(),
 }).strict();
 
+const BudgetsSchema = z.object({
+  agents: z.number().int().min(1).max(10_000_000).optional(),
+  skills: z.number().int().min(1).max(10_000_000).optional(),
+  readme: z.number().int().min(1).max(10_000_000).optional(),
+}).strict();
+
 const VerifyConfigV1Schema = z.object({
   schemaVersion: z.literal(1),
   features: z.record(z.string(), FeatureV1Schema),
@@ -73,6 +80,7 @@ const VerifyConfigV2Schema = z.object({
   schemaVersion: z.literal(2),
   doctor: DoctorSchema.optional(),
   paths: PathsSchema.optional(),
+  budgets: BudgetsSchema.optional(),
   features: z.record(z.string(), FeatureV2Schema),
 }).strict();
 
@@ -100,6 +108,13 @@ export interface VerifyFeature {
   stageReports: string[];
   paths: string[];
   execution: VerifyExecution;
+  logArtifacts: boolean;
+}
+
+export interface VerifyBudgets {
+  agents?: number;
+  skills?: number;
+  readme?: number;
 }
 
 export interface VerifyPathRule {
@@ -117,6 +132,7 @@ export interface VerifyConfig {
   schemaVersion: 1 | 2;
   doctor: { lint: boolean };
   paths: VerifyPaths;
+  budgets: VerifyBudgets;
   features: Record<string, VerifyFeature>;
 }
 
@@ -262,6 +278,7 @@ export function parseVerifyConfig(text: string, source = VERIFY_CONFIG_FILE): Ve
       schemaVersion: 1,
       doctor: { lint: true },
       paths: { ignore: [], rules: [], baseRefs: [...DEFAULT_BASE_REFS] },
+      budgets: {},
       features,
     };
   }
@@ -295,6 +312,7 @@ export function parseVerifyConfig(text: string, source = VERIFY_CONFIG_FILE): Ve
       rules: parsed.data.paths?.rules ?? [],
       baseRefs: parsed.data.paths?.baseRefs ?? [...DEFAULT_BASE_REFS],
     },
+    budgets: { ...(parsed.data.budgets ?? {}) },
     features,
   };
 }
@@ -321,6 +339,7 @@ function normalizeFeature(feature: VerifyFeatureInput, version: 1 | 2): VerifyFe
     execution: version === 2
       ? { maxParallel: extended.execution?.maxParallel ?? 1, failFast: extended.execution?.failFast ?? true }
       : { maxParallel: 1, failFast: true },
+    logArtifacts: version === 2 ? (extended.logArtifacts ?? true) : true,
   };
 }
 
