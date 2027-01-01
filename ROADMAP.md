@@ -1,6 +1,6 @@
 # project-framework-kit 路线图
 
-> 文档状态：实施中（基于消费方 `wechat-push` 当前使用情况扫描与 PFK 源码核对；R0 已实施，R1 已实现并发布 v0.4.0，wechat-push 的 R1 验收验证与迁移待 v0.4.0 发布到 npm 后执行；R2 及之后仍为计划；实施进度在对应条目记录 PR、版本与日期）。
+> 文档状态：实施中（基于消费方 `wechat-push` 当前使用情况扫描与 PFK 源码核对；R0、R1 已完成，npm 0.3.2、0.4.0 与 GitHub Release v0.4.0 已发布；wechat-push 的 R1 验收验证与迁移进行中（PR #113）；R2 及之后仍为计划；实施进度在对应条目记录 PR、版本与日期）。
 >
 > 扫描基线：PFK `main` `bb351b8`（版本 0.3.1；npm 与 GitHub Release 最新均为 0.3.0）；消费方 `wechat-push` `main` `09c2669`；扫描日期 2027-01-01。
 
@@ -66,7 +66,7 @@
 
 ## 路线图
 
-状态标记：`计划中`（未实施）/ `进行中` / `已完成`。当前 R0.1–R0.4 已完成，R0.5 仓库侧完成、发布与 Release 验证进行中；R1 已实现（PR #16，v0.4.0），按用户要求 wechat-push 的验收验证与迁移待 v0.4.0 发布到 npm 后进行；R2 及之后为 `计划中`（其他工单在途）。
+状态标记：`计划中`（未实施）/ `进行中` / `已完成`。当前 R0.1–R0.5 已完成（npm 0.3.2、0.4.0 已发布，GitHub Release v0.4.0 已创建并与 npm 版本一致）；R1 已实现并发布（PR #16，v0.4.0）；按用户要求，wechat-push 的验收验证与迁移在 v0.4.0 发布到 npm 后进行，当前进行中（PR #113）；R2 及之后为 `计划中`（其他工单在途）。
 
 ### R0：止血与发布链（P0）
 
@@ -78,7 +78,7 @@
 | R0.2 `init` 忽略 `.task/` 与收尾干净检查（已完成 · PR #14 · v0.3.2 · 2027-01-01） | 在证据忽略规则中补 `.task/`（明确 `--no-evidence-ignore` 行为）并补测试；`run` 结束时重新检查工作区，脏工作区不得给 pass | 新仓库 `pfk init` → 提交 → `pfk verify run` 后 `git status` 干净且 doctor 仍 pass；运行中产生未忽略文件时 manifest 不出现 `pass` | 消费方已有 `.task/` 忽略规则；升级后自定义忽略规则保留 |
 | R0.3 信号与进程树清理（已完成 · PR #14 · v0.3.2 · 2027-01-01） | 注册 SIGINT/SIGTERM：先 SIGTERM 进程组，宽限期（可配置，默认 10s）后 SIGKILL；Windows 终止进程树；可选 cleanup hook；超时日志记录终止过程 | e2e 启动长耗时子进程并发送 SIGINT/SIGTERM 后无残留，退出码 130/143；超时清理无残留 | 需在 CI 的 Linux 上验证；Windows 至少 smoke |
 | R0.4 输出保留与摘要（已完成 · PR #14 · v0.3.2 · 2027-01-01） | 4MB 上限改为保留头尾并标注截断；失败 detail 取尾部与错误关键字行；默认按 check 输出摘要，`--verbose` 实时透传并写完整日志 | 尾部错误在 detail 中可见；完整日志落盘；终端输出显著缩短 | 与 R1/R3 的 digest 输出衔接 |
-| R0.5 发布链（进行中 · PR #14 · v0.3.2 · 2027-01-01：仓库侧版本同步与发布/Release 一致性校验已完成；npm 0.3.2 发布待 npmjs 配置 Trusted Publishing 或 `NPM_TOKEN` 后由 main 工作流完成并确认 `npm view` 与 Release 一致） | 同步 `package.json`、`src/version.ts`、`package-lock.json` 版本并打 tag，确认 npm 与 Release 资产一致；发布流程纳入必要校验 | `npm view` 与 GitHub Release 版本一致；消费方 CI 固定版本可对齐并断言 `pfk --version` | 打 tag 会触发发布工作流；需观察发布结果 |
+| R0.5 发布链（已完成 · PR #14 · v0.3.2/v0.4.0 · 2027-01-01：npm Trusted Publisher 配置后 `0.3.2` 与 `0.4.0` 已发布到 npm，GitHub Release `v0.4.0` 已创建且与 npm 版本一致；发布后 npm 版本轮询窗口与 `npx pfk --version` 临时目录校验在 PR #16 增强） | 同步 `package.json`、`src/version.ts`、`package-lock.json` 版本并打 tag，确认 npm 与 Release 资产一致；发布流程纳入必要校验 | `npm view` 与 GitHub Release 版本一致；消费方 CI 固定版本可对齐并断言 `pfk --version` | 打 tag 会触发发布工作流；需观察发布结果 |
 
 ### R1：verify 统一与 check 并行（P1）
 
@@ -92,7 +92,7 @@
 | R1.4 结构化结果与 manifest（已完成 · PR #16 · v0.4.0 · 2027-01-01） | check 增加 `startedAt/durationMs/exitCode/signal/log/stages`；保留现有 `detail` 兼容；artifact 处理与 `summary.md` 对齐消费方需要；补 `verify list`、`run --all`、`run --changed [--base --head --dry-run]`、`latest --brief` / `--json` | 消费方删除 `scripts/verify.mjs` 后三个 feature 全部通过；`--changed` 选择结果与现有路径过滤逐项一致；`latest --brief` 输出精简摘要 | 涉及 manifest schema 兼容；消费方需同步升级断言 |
 | R1.5 流式/摘要输出与 NDJSON（已完成 · PR #16 · v0.4.0 · 2027-01-01） | 子进程输出 tee 到日志文件；默认终端只打印 check 起止与失败摘要（≤4KB），`--verbose` 实时输出；可选 NDJSON 事件流 | 默认输出受限且失败原因完整；`--verbose` 实时可见；日志不丢尾 | 与 R3.1 指标共用 |
 
-R1 已由 PR #16（v0.4.0）实现并通过 PFK 侧单元测试、e2e 与 framework 验证；按用户要求，消费方 `wechat-push` 的 R1 验收验证（删除 `scripts/verify.mjs` 后三个 feature 通过、`--changed` 选择与现有路径过滤逐项一致）与迁移在 v0.4.0 发布到 npm 之后执行。
+R1 已由 PR #16（v0.4.0）实现并通过 PFK 侧单元测试、e2e 与 framework 验证，v0.4.0 已发布到 npm 且 Release v0.4.0 已创建；按用户要求，v0.4.0 发布后执行消费方 `wechat-push` 的 R1 验收验证（删除 `scripts/verify.mjs` 后三个 feature 通过、`--changed` 选择与现有路径过滤逐项一致）与迁移，当前在 PR #113 进行。
 
 ### R2：增量、路径选择与复用（P2）
 
