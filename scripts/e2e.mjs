@@ -441,7 +441,7 @@ async function e2eVerify() {
       },
       tailfail: {
         finishCondition: '失败 detail 显示尾部错误关键字行',
-        checks: [{ name: '尾部失败', run: 'node -e "for (let i=0;i<500;i++) console.log(\'noise-line-\'+i); console.error(\'Error: e2e tail marker\'); process.exit(2)"' }],
+        checks: [{ name: '尾部失败', run: 'node -e "for (let i=0;i<500;i++) console.log(\'noise-line-\'+i); console.error(\'Error: e2e tail marker\'); process.exitCode = 2"' }],
       },
       slow: {
         finishCondition: '收到 SIGTERM/SIGINT 时终止进程树并以 143/130 退出',
