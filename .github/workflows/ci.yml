@@ -20,6 +20,12 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build:binary
+      - uses: actions/cache@v4
+        with:
+          path: .task/cache
+          key: pfk-verify-${{ runner.os }}-${{ hashFiles('package-lock.json', 'verify.config.json') }}
+          restore-keys: |
+            pfk-verify-${{ runner.os }}-
       - run: sudo apt-get update && sudo apt-get install -y xvfb xdotool
       - run: npm run verify -- run --feature framework
       - uses: actions/upload-artifact@v4

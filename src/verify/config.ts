@@ -46,6 +46,7 @@ const FeatureV2Schema = z.object({
   ...featureBaseFields,
   checks: z.array(CheckV2Schema).min(1).max(100),
   paths: z.array(z.string().trim().min(1).max(300)).max(200).optional(),
+  inputs: z.array(z.string().trim().min(1).max(300)).max(200).optional(),
   execution: ExecutionSchema.optional(),
   logArtifacts: z.boolean().optional(),
 }).strict();
@@ -107,6 +108,7 @@ export interface VerifyFeature {
   cleanup?: string;
   stageReports: string[];
   paths: string[];
+  inputs: string[];
   execution: VerifyExecution;
   logArtifacts: boolean;
 }
@@ -244,6 +246,12 @@ function validateFeatures(
         addIssue(['features', featureName, 'stageReports', index], 'stageReport 必须是仓库内的相对路径: ' + report);
       }
     });
+    const extended = feature as RawFeatureShape & { inputs?: string[] };
+    (extended.inputs ?? []).forEach((pattern, index) => {
+      if (!isSafeRelative(pattern)) {
+        addIssue(['features', featureName, 'inputs', index], 'inputs 必须是仓库内的相对 glob: ' + pattern);
+      }
+    });
   }
 }
 
@@ -336,6 +344,7 @@ function normalizeFeature(feature: VerifyFeatureInput, version: 1 | 2): VerifyFe
     cleanup: v1Extended.cleanup,
     stageReports: [...(v1Extended.stageReports ?? [])],
     paths: version === 2 ? [...(extended.paths ?? [])] : [],
+    inputs: version === 2 ? [...(extended.inputs ?? [])] : [],
     execution: version === 2
       ? { maxParallel: extended.execution?.maxParallel ?? 1, failFast: extended.execution?.failFast ?? true }
       : { maxParallel: 1, failFast: true },

@@ -4,7 +4,7 @@
 
 ## `verify.config.json`
 
-`schemaVersion` 支持 `1` 与 `2`（v2 向后兼容 v1）。v1 仍接受 `stageReports`；`paths`、check 级 `needs`/`group`、feature 级 `execution`/`logArtifacts`、`doctor`、`budgets` 仅 v2 允许。未知字段在 v1 与 v2 中都拒绝。
+`schemaVersion` 支持 `1` 与 `2`（v2 向后兼容 v1）。v1 仍接受 `stageReports`；`paths`、`inputs`、check 级 `needs`/`group`、feature 级 `execution`/`logArtifacts`、`doctor`、`budgets` 仅 v2 允许。未知字段在 v1 与 v2 中都拒绝。
 
 ```json
 {
@@ -28,6 +28,7 @@
       ],
       "execution": { "maxParallel": 2, "failFast": false },
       "paths": ["src/**", "scripts/**"],
+      "inputs": ["src/**", "scripts/**", "package-lock.json"],
       "stageReports": [".task/flow/report.json"],
       "artifacts": ["dist/app.js", ".task/flow/report.json"],
       "env": { "APP_BASE": "http://127.0.0.1:8091" },
@@ -45,7 +46,7 @@
 | `schemaVersion` | v1/v2 | `1` 或 `2`，必填。 |
 | `doctor` | v2 | `lint=false` 时 doctor 与 run 跳过 `no-comment lint`；单次命令可用 `--no-lint` 覆盖。 |
 | `budgets` | v2 | `agents`/`skills`/`readme`（字节）分别限制 `AGENTS.md`、全部 `SKILL.md` 合计、`README.md`；配置后 doctor 增加 `文档字节预算` 检查。 |
-| `paths` | v2 | `--changed` 的路径映射：`ignore` 不触发 feature；`rules[].pattern` 映射到已声明 feature；feature 级 `paths` 等价于映射到该 feature；任一非忽略路径未匹配时保守回退全部 feature；未配置任何映射时同样回退全部。`baseRefs` 是未传 `--base` 时依次尝试的基线（默认 `wechat/main`、`origin/main`、`main`）。通配符为 `**`、`*`、`?`。 |
+| `paths` | v2 | `--changed`/`verify plan --changed` 的路径映射：`ignore` 不触发 feature 且参与 `source_tree_sha` 忽略；`rules[].pattern` 映射到已声明 feature；feature 级 `paths` 等价于映射到该 feature；任一非忽略路径未匹配时保守回退全部 feature；未配置任何映射时同样回退全部。`baseRefs` 是未传 `--base` 时依次尝试的基线（默认 `wechat/main`、`origin/main`、`main`）。通配符为 `**`、`*`、`?`。 |
 | `features` | v1/v2 | 可以为空（`pfk init` 写入骨架），此时 `run` 提示先写 feature。 |
 
 ### feature 字段
@@ -93,6 +94,10 @@ manifest 的 `artifact_policy` 记录：`max_files_per_directory`、`max_bytes_p
   "schema_version": 2,
   "run_id": "20261223-015308-framework",
   "git_sha": "<提交 SHA>",
+  "source_tree_sha": "<忽略证据/文档路径后的源码树 SHA-256>",
+  "config_sha256": "<verify.config.json 原文 SHA-256>",
+  "cached": false,
+  "doctor_check_count": 6,
   "branch": "agent/example",
   "worktreeClean": true,
   "feature": "framework",
@@ -135,6 +140,32 @@ manifest 的 `artifact_policy` 记录：`max_files_per_directory`、`max_bytes_p
 - 收到 SIGINT/SIGTERM 时终止检查进程树并写入 fail manifest，退出码 130/143；manifest 保留 `git_sha` 与 `error`。
 - 完成门槛：`manifest.git_sha` 必须等于当前提交且工作区干净；没有 `verdict=pass` 的 manifest 不得报完成。
 
+## 路径计划、缓存与复用（R2）
+
+### `pfk verify plan`
+
+```bash
+pfk verify plan --changed --base origin/main --head HEAD --json
+pfk verify plan --check
+```
+
+与 `run --changed` 共用 `paths` 映射和保守回退（未匹配路径回退全部 feature、未配置映射同样回退全部）。输出 `changed`、`base`/`head`、`paths`、`features`、`fallbackAll`、`ignored`、`unmatched`、`config_sha256`、`source_tree_sha`、`unmappedFeatures`（未被任何 `rules` 或 feature `paths` 映射的 feature）、`rules`、`drift`（相对最近 manifest 的 `config_changed`/`source_changed`）与 `problems`。`--check` 在配置漂移、存在未映射 feature、未匹配路径回退或没有可比较 manifest 时 exit 1；坏 `--base`、`--base` 未与 `--changed` 同用或多余参数 exit 2。
+
+指纹：`source_tree_sha` 按 HEAD 树计算并忽略 `.task/**`、`docs/**`、`state-machine-evidence/**`、`README.md` 与 `paths.ignore`；`config_sha256` 是 `verify.config.json` 原文 SHA-256。manifest 同时记录当前 `git_sha`、`source_tree_sha` 与 `config_sha256`。
+
+### `--cache` 与 `inputs`
+
+- feature 级 `"inputs"`（v2 可选）声明影响检查结果的仓库内相对 globs；未声明时保守使用全部受跟踪文件（排除 `.task/**`）；声明后匹配不到文件则跳过缓存并真实运行。
+- cache key 与 manifest 的 `cache.components` 含：feature、检查定义摘要（`run`/`timeoutSeconds`/`needs`/`group`）、feature `env` 摘要、`platform`/`arch`/`node`/`pfk` 版本、`config_sha256`、`inputs_globs`/`inputs_digest` 与 lockfile 摘要（`package-lock.json`、`pnpm-lock.yaml`、`yarn.lock`、`bun.lockb`、`Cargo.lock` 等）。
+- 只缓存 pass 条目到 `.task/cache/v1/<key>.json`（引用来源 manifest）；命中时校验来源 manifest 为未缓存 pass、`config_sha256`/`run_id` 匹配且来源日志与声明 artifact 存在，否则 miss 重跑。任一输入、env、lockfile、artifact 或来源 manifest 变化即 miss。普通 `pfk verify run` 永不使用缓存。
+- 命中时复用来源 feature checks（checks 标 `cached: true`，日志复制进新证据目录并登记 artifact），manifest 顶层 `cached: true` 并带 `cache.mode`/`hit`/`key`/`source_manifest`/`source_run_id`/`source_git_sha`/`components` 便于核对命中原因。
+
+### `--reuse` 与 cached 完成门槛
+
+- `--reuse` 扫描既有无缓存 pass manifest，要求 `source_tree_sha` 与 `config_sha256` 均与当前一致。仅补 `.task/**`、`docs/**`、`state-machine-evidence/**`、`README.md` 或 `paths.ignore` 时可复用，manifest 的 `git_sha` 是新提交、`source_tree_sha` 不变，并引用来源 manifest；源码或配置变化必须重跑。
+- cached 命中（`--cache` 或 `--reuse`）但未传 `--allow-cached` 时写 `cached: true`、`verdict: inconclusive`（exit 2）；显式 `--allow-cached` 才得到 `verdict: pass`。`--cache` 与 `--reuse` 互斥，`--allow-cached` 只能与二者之一同用。最终交付的完成证据仍应使用不带缓存/复用的真实非 cached `verdict=pass`。
+- `pfk init` 默认把 `.task/cache/` 加入 `.gitignore`；CI 可用 `actions/cache@v4` 持久化 `.task/cache`（key 含 `runner.os` 与 `package-lock.json`/`verify.config.json` 哈希），不污染工作区。
+
 ## 终端输出、`--json` 与 `--ndjson`
 
 默认输出是省 Token 的 x/y 摘要，`stdout` 总量上限 4KB，按优先级保留失败/跳过/阶段/artifacts/收尾摘要，进度行按剩余预算填充，超出时省略较早进度行并提示。摘要元素：
@@ -151,7 +182,7 @@ doctor/artifacts/运行后工作区失败在默认摘要中折叠为单行。man
 - `--json`：stdout 只输出 manifest JSON；`run --all`/`run --changed` 输出数组。
 - `--ndjson`：输出逐行 JSON 事件流（`run_start`、`doctor_check`、`check_start`、`check_end`、`run_end`），与 `--json` 互斥。
 - `run --all` 与 `run --changed` 依次运行选中的 feature，每个 feature 写自己的 manifest 与 latest；任一 feature 失败则整条命令非 0（inconclusive 为 2，信号中断为 130/143）。
-- `pfk verify list` 默认每行 `<feature>\t<finishCondition>`；`--json` 输出 `{ schema_version, features: [{ name, description, finish_condition, checks, execution, paths, stage_reports }] }`。
+- `pfk verify list` 默认每行 `<feature>\t<finishCondition>`；`--json` 输出 `{ schema_version, features: [{ name, description, finish_condition, checks, execution, paths, inputs, stage_reports }] }`。
 - `pfk verify run --changed [--base <ref>] [--head <ref>] [--dry-run]` 按 `paths` 映射选择 feature，`--dry-run` 只打印选择结果。
 
 默认终端摘要示例：

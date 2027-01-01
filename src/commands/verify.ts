@@ -3,6 +3,7 @@ import { join, relative, resolve } from 'node:path';
 import { takeFlag, takeOption } from '../args.js';
 import { loadVerifyConfig, type VerifyConfig } from '../verify/config.js';
 import { planChangedRun, type ChangedPlan } from '../verify/paths.js';
+import { buildPlan } from '../verify/plan.js';
 import { runDoctor, runFeature, type Manifest, type RunOptions, type VerifyEvent } from '../verify/runner.js';
 
 function usage(): void {
@@ -11,12 +12,15 @@ function usage(): void {
     '',
     '用法:',
     '  pfk verify doctor [--json] [--no-lint] [--root <dir>]              检查环境、配置、no-comment lint 与工作区是否干净',
-    '  pfk verify run --feature <name> [--note <text>] [--verbose] [--json] [--ndjson] [--no-lint] [--no-log-artifacts] [--root <dir>]',
-    '  pfk verify run --all [--note <text>] [--verbose] [--json] [--ndjson] [--no-lint] [--no-log-artifacts] [--root <dir>]',
-    '  pfk verify run --changed [--base <ref>] [--head <ref>] [--dry-run] [--json] [--verbose] [--no-lint] [--no-log-artifacts] [--root <dir>]',
+    '  pfk verify run --feature <name> [--note <text>] [--cache|--reuse] [--allow-cached] [--verbose] [--json] [--ndjson] [--no-lint] [--no-log-artifacts] [--root <dir>]',
+    '  pfk verify run --all [--note <text>] [--cache|--reuse] [--allow-cached] [--verbose] [--json] [--ndjson] [--no-lint] [--no-log-artifacts] [--root <dir>]',
+    '  pfk verify run --changed [--base <ref>] [--head <ref>] [--dry-run] [--cache|--reuse] [--allow-cached] [--json] [--verbose] [--no-lint] [--no-log-artifacts] [--root <dir>]',
     '                                                                 doctor → 运行 feature checks（支持 needs/group/maxParallel）→ 写 manifest、summary.md 与证据',
     '                                                                 --verbose 实时透传检查输出；完整日志始终写入 checks/*.log；--ndjson 输出事件流',
+    '                                                                 --cache 使用 .task/cache 内容寻址缓存；--reuse 复用源树与配置未变的既有 pass；cached pass 需 --allow-cached',
     '                                                                 --no-log-artifacts 不把日志登记为 artifact（仍写日志文件与 checks[].log）',
+    '  pfk verify plan [--changed] [--base <ref>] [--head <ref>] [--check] [--json] [--root <dir>]',
+    '                                                                 输出 feature 选择计划、配置/源码指纹与漂移检查（--check 有漂移或映射缺口时 exit 1）',
     '  pfk verify list [--json] [--root <dir>]                           列出 feature 与 finish condition',
     '  pfk verify latest [--full] [--json] [--root <dir>]                查看最近一次运行摘要（默认 brief，--full 输出全量）',
     '  pfk verify prune [--keep N] [--dry-run] [--json] [--root <dir>]   删除旧证据目录，保留最近 N 次、当前 latest 与最近 pass（默认 N=10）',
@@ -26,8 +30,9 @@ function usage(): void {
     '  .task/evidence/<run-id>/summary.md      人读验证报告',
     '  .task/verify/latest.json                最近一次运行摘要',
     '  .task/decisions.tsv                     每次运行追加一行决策日志',
+    '  .task/cache/v1/<key>.json               仅 --cache 的 pass 内容寻址缓存（.task/ 默认忽略）',
     '',
-    'verify.config.json 支持 schemaVersion 1 与 2（v2 增加 paths、check 级 needs/group、feature 级 execution、doctor.lint、budgets、logArtifacts）。',
+    'verify.config.json 支持 schemaVersion 1 与 2（v2 增加 paths、inputs、check 级 needs/group、feature 级 execution、doctor.lint、budgets、logArtifacts）。',
   ].join('\n'));
 }
 
@@ -35,7 +40,7 @@ function featureDescriptions(config: VerifyConfig): string[] {
   return Object.keys(config.features);
 }
 
-function parseRunOptions(options: string[], root: string): { run: RunOptions; feature?: string; all: boolean; changed: boolean; base?: string; head?: string; dryRun: boolean; json: boolean; ndjson: boolean; verbose: boolean; noLint: boolean } {
+function parseRunOptions(options: string[], root: string): { run: RunOptions; feature?: string; all: boolean; changed: boolean; base?: string; head?: string; dryRun: boolean; json: boolean; ndjson: boolean; verbose: boolean; noLint: boolean; cache: boolean; reuse: boolean; allowCached: boolean } {
   const json = takeFlag(options, '--json');
   const ndjson = takeFlag(options, '--ndjson');
   const verbose = takeFlag(options, '--verbose');
@@ -44,12 +49,15 @@ function parseRunOptions(options: string[], root: string): { run: RunOptions; fe
   const all = takeFlag(options, '--all');
   const changed = takeFlag(options, '--changed');
   const dryRun = takeFlag(options, '--dry-run');
+  const cache = takeFlag(options, '--cache');
+  const reuse = takeFlag(options, '--reuse');
+  const allowCached = takeFlag(options, '--allow-cached');
   const feature = takeOption(options, '--feature');
   const note = takeOption(options, '--note');
   const base = takeOption(options, '--base');
   const head = takeOption(options, '--head');
   return {
-    run: { root, feature, note, json, verbose, ndjson, noLint, noLogArtifacts },
+    run: { root, feature, note, json, verbose, ndjson, noLint, noLogArtifacts, cache, reuse, allowCached },
     feature,
     all,
     changed,
@@ -60,6 +68,9 @@ function parseRunOptions(options: string[], root: string): { run: RunOptions; fe
     ndjson,
     verbose,
     noLint,
+    cache,
+    reuse,
+    allowCached,
   };
 }
 
@@ -97,6 +108,10 @@ interface StoredManifest {
   finish_condition?: string;
   finish_condition_sha256?: string;
   finish_condition_ref?: string;
+  cached?: boolean;
+  source_tree_sha?: string;
+  config_sha256?: string;
+  cache?: { mode?: string; hit?: boolean; reason?: string; key?: string; source_manifest?: string };
   checks?: StoredCheck[];
   verdict?: string;
   exit_code?: number;
@@ -290,6 +305,14 @@ export async function runVerify(rawArgs: string[]): Promise<number> {
         console.error('✘ --base/--head/--dry-run 只能与 --changed 一起使用');
         return 2;
       }
+      if (parsed.cache && parsed.reuse) {
+        console.error('✘ --cache 与 --reuse 不能同时使用');
+        return 2;
+      }
+      if (parsed.allowCached && !parsed.cache && !parsed.reuse) {
+        console.error('✘ --allow-cached 只能与 --cache 或 --reuse 一起使用');
+        return 2;
+      }
       const eventSink = parsed.ndjson ? (event: VerifyEvent) => console.log(JSON.stringify(event)) : undefined;
 
       if (parsed.feature) {
@@ -361,6 +384,73 @@ export async function runVerify(rawArgs: string[]): Promise<number> {
       return sawFail ? 1 : 0;
     }
 
+    if (command === 'plan') {
+      const changed = takeFlag(options, '--changed');
+      const json = takeFlag(options, '--json');
+      const check = takeFlag(options, '--check');
+      const base = takeOption(options, '--base');
+      const head = takeOption(options, '--head');
+      const rootText = takeOption(options, '--root');
+      if (options.length) {
+        console.error('✘ verify plan 不接受额外参数: ' + options.join(' '));
+        return 2;
+      }
+      if ((base || head) && !changed) {
+        console.error('✘ --base/--head 只能与 --changed 一起使用');
+        return 2;
+      }
+      const root = rootText ? resolve(rootText) : process.cwd();
+      let config: VerifyConfig;
+      try {
+        config = loadVerifyConfig(root).config;
+      } catch (error) {
+        console.error('✘ ' + (error instanceof Error ? error.message : String(error)));
+        return 2;
+      }
+      const plan = buildPlan(config, root, { changed, base, head });
+      if (plan.error) {
+        console.error('✘ ' + plan.error);
+        return 2;
+      }
+      if (json) {
+        console.log(JSON.stringify({
+          changed: plan.changed,
+          base: plan.base,
+          head: plan.head,
+          paths: plan.paths,
+          features: plan.features,
+          fallbackAll: plan.fallbackAll,
+          ignored: plan.ignored,
+          unmatched: plan.unmatched,
+          config_sha256: plan.config_sha256,
+          source_tree_sha: plan.source_tree_sha,
+          unmappedFeatures: plan.unmappedFeatures,
+          rules: plan.rules,
+          drift: plan.drift,
+          problems: plan.problems,
+        }, null, 2));
+      } else {
+        if (plan.changed) {
+          if (plan.fallbackAll) console.log('! 无法确定改动基线或存在未匹配路径，按保守策略选择全部 feature');
+          if (plan.paths === null) console.log('改动范围 ' + (plan.base ?? '(未知基线)') + '..' + (plan.head ?? 'HEAD') + '：未解析到改动文件');
+          else console.log('改动范围 ' + plan.base + '..' + plan.head + '：' + plan.paths.length + ' 个文件');
+          console.log('按改动选择 feature：' + (plan.features.length > 0 ? plan.features.join(', ') : '无'));
+          if (plan.ignored.length > 0) console.log('忽略路径：' + plan.ignored.join(', '));
+          if (plan.unmatched.length > 0) console.log('未匹配路径：' + plan.unmatched.join(', '));
+        } else {
+          console.log('全部 feature：' + (plan.features.length > 0 ? plan.features.join(', ') : '无'));
+        }
+        console.log('config_sha256: ' + plan.config_sha256);
+        console.log('source_tree_sha: ' + plan.source_tree_sha);
+        if (plan.unmappedFeatures.length > 0) console.log('未映射 feature：' + plan.unmappedFeatures.join(', '));
+        if (plan.drift) console.log('最近 manifest：' + plan.drift.latest_manifest + (plan.drift.config_changed ? '（配置已变化）' : '（配置一致）'));
+        else console.log('最近 manifest：无');
+        for (const problem of check ? plan.problems : []) console.error('✘ ' + problem);
+      }
+      if (check && plan.problems.length > 0) return 1;
+      return 0;
+    }
+
     if (command === 'list') {
       const json = takeFlag(options, '--json');
       const rootText = takeOption(options, '--root');
@@ -388,6 +478,7 @@ export async function runVerify(rawArgs: string[]): Promise<number> {
           })),
           execution: { max_parallel: feature.execution.maxParallel, fail_fast: feature.execution.failFast },
           paths: feature.paths,
+          inputs: feature.inputs,
           stage_reports: feature.stageReports,
         }));
         console.log(JSON.stringify({ schema_version: config.schemaVersion, features }, null, 2));
@@ -445,6 +536,7 @@ export async function runVerify(rawArgs: string[]): Promise<number> {
           if (finish) console.log('finish_condition: ' + finish);
           if (manifest?.finish_condition_sha256) console.log('finish_condition_sha256: ' + manifest.finish_condition_sha256);
           if (manifest?.finish_condition_ref) console.log('finish_condition_ref: ' + manifest.finish_condition_ref);
+          if (manifest?.cached === true) console.log('cached: true' + (manifest.cache?.source_manifest ? ' (source ' + manifest.cache.source_manifest + ')' : ''));
           if (manifest?.error) console.log('error: ' + manifest.error);
           for (const check of checks) {
             const prefix = check.status === 'pass' ? '  PASS ' : check.status === 'skip' ? '  SKIP ' : '  FAIL ';
@@ -461,6 +553,9 @@ export async function runVerify(rawArgs: string[]): Promise<number> {
           worktree_clean: manifest ? (manifest.worktreeClean ?? manifest.worktree_clean ?? null) : null,
           finish_condition_sha256: manifest?.finish_condition_sha256 ?? null,
           finish_condition_ref: manifest?.finish_condition_ref ?? null,
+          cached: manifest?.cached === true,
+          source_tree_sha: manifest?.source_tree_sha ?? null,
+          config_sha256: manifest?.config_sha256 ?? null,
           ...(typeof manifest?.finish_condition === 'string' ? { finish_condition: manifest.finish_condition } : {}),
           ...(manifest
             ? {
@@ -484,6 +579,7 @@ export async function runVerify(rawArgs: string[]): Promise<number> {
         console.log('manifest: ' + latest.manifest);
         if (manifest?.finish_condition_sha256) console.log('finish_condition_sha256: ' + manifest.finish_condition_sha256);
         if (manifest?.finish_condition_ref) console.log('finish_condition_ref: ' + manifest.finish_condition_ref);
+        if (manifest?.cached === true) console.log('cached: true' + (manifest.cache?.source_manifest ? ' (source ' + manifest.cache.source_manifest + ')' : ''));
         if (manifest?.checks) {
           console.log('checks: ' + passed.length + ' pass / ' + failed.length + ' fail / ' + skipped.length + ' skip');
           for (const check of checks.filter((item) => item.status !== 'pass')) {

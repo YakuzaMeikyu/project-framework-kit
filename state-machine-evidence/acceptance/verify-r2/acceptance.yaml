@@ -1,0 +1,644 @@
+schema_version: 1
+acceptance:
+  kind: feature
+  id: verify-r2
+  title: "ROADMAP R2：verify 路径计划、内容寻址缓存、证据复用与 CI 缓存目录（v0.5.0）"
+  ref: "d471c7d"
+machines:
+  - id: plan-drift
+    title: "verify plan：paths 映射、--changed 范围、指纹、未映射 feature、drift 与 --check 退出码"
+    audience: "AI 提交者 / 人类验收者"
+    summary: "verify plan 先校验参数并加载 verify.config.json，计算 config_sha256 与 source_tree_sha，展开 paths.rules 与 feature.paths 并列出未映射 feature；--changed 通过 --base/--head 或 baseRefs 解析 merge-base..head 改动，paths.ignore 命中的路径不触发 feature，未匹配路径或无任何映射时保守回退全部 feature，无法确定基线同样回退全部；再读取最近 manifest 对比配置指纹，--check 在缺可比较 manifest、配置漂移、未映射 feature、回退或未匹配路径时 exit 1；坏 base、非法参数与配置加载失败 exit 2。"
+    direction: LR
+    initial: parse
+    states:
+      - id: parse
+        label: "解析 plan 参数"
+        note: "takeFlag 取 --changed/--json/--check，takeOption 取 --base/--head/--root；剩余参数即报错；--base/--head 只能与 --changed 一起使用"
+        tone: info
+      - id: usage-error
+        label: "非法参数 exit 2"
+        note: "verify plan 不接受额外参数（如 --dry-run）；--base/--head 未配 --changed 也报错；stderr 打印 ✘ 并 return 2，不读配置不写 manifest"
+        tone: danger
+      - id: config
+        label: "加载 verify.config.json"
+        note: "loadVerifyConfig(root).config；文件缺失、JSON 非法或 schema 校验失败时抛错，由 plan 子命令 catch 后打印 ✘ 并 return 2"
+        tone: info
+      - id: config-error
+        label: "配置加载失败 exit 2"
+        note: "console.error('✘ ' + message) → return 2；未构建计划，也不写任何文件"
+        tone: danger
+      - id: collect
+        label: "计算指纹与规则"
+        note: "config_sha256=sha256(verify.config.json 原文)；source_tree_sha=HEAD 树忽略 .task/**、docs/**、state-machine-evidence/**、README.md 与 paths.ignore；rules=paths.rules + 每个 feature.paths；unmappedFeatures=未被任何 rule 引用的已声明 feature"
+        tone: info
+      - id: range
+        label: "解析改动范围"
+        note: "resolveChangedPaths：head=--head 或 HEAD；传 --base 时用 git merge-base base head 再 git diff --name-only -z mergeBase..head；未传 --base 时依次尝试 paths.baseRefs（默认 wechat/main、origin/main、main）"
+        tone: info
+      - id: range-error
+        label: "坏基线 exit 2"
+        note: "指定 --base 时 gitChangedPaths 返回 null（merge-base 或 diff 失败）：plan.error → ✘ 无法解析改动范围 → return 2"
+        tone: danger
+      - id: no-base
+        label: "无基线回退全部"
+        note: "未传 --base 且 baseRefs 全部无法解析：base=null、paths=null、fallbackAll=true，features=全部已声明 feature；文本输出提示未解析到改动文件"
+        tone: warning
+      - id: select
+        label: "路径→feature 选择"
+        note: "selectFeaturesForPaths：paths.ignore 命中的路径记入 ignored 并跳过；其余按展开规则匹配，命中规则则把 rule.features（且已声明）加入 needed；最终 features 按声明顺序过滤"
+        tone: info
+      - id: fallback
+        label: "未匹配回退全部"
+        note: "任一非忽略路径未命中规则，或展开后的 rules 为空：记入 unmatched、fallbackAll=true 并立即返回全部 feature（保守策略）"
+        tone: warning
+      - id: drift
+        label: "对比最近 manifest"
+        note: "读取 .task/verify/latest.json 的 manifest 相对路径并解析；记录 latest_manifest/run_id/git_sha/config_sha256/source_tree_sha；config_changed 与 source_changed 分别比较当前指纹；latest 不存在或不可解析则 drift=null"
+        tone: info
+      - id: problems
+        label: "汇总 problems"
+        note: "drift 为空：没有可比较的既有 manifest；config_changed：配置漂移；unmappedFeatures 非空：未映射 feature；changed 且 fallbackAll 或 unmatched 非空：回退与未匹配改动；source_changed 只记录在 drift，不进入 problems"
+        tone: warning
+      - id: report
+        label: "输出计划与判定"
+        note: "文本模式打印范围、feature、ignored/unmatched、config_sha256、source_tree_sha、未映射 feature 与最近 manifest（配置已变化/一致）；--json 输出完整对象；--check 时逐条 stderr 输出 ✘ problem"
+        tone: info
+      - id: exit0
+        label: "计划正常 exit 0"
+        note: "未传 --check（即使 problems 非空）或 --check 且 problems 为空：return 0；plan 只读，不写 manifest、不写缓存"
+        tone: success
+      - id: exit1
+        label: "--check 发现问题 exit 1"
+        note: "传 --check 且 problems 非空（缺可比较 manifest、配置漂移、未映射 feature、未匹配路径回退/未匹配改动）：return 1"
+        tone: danger
+    transitions:
+      - from: parse
+        to: usage-error
+        event: "剩余参数或 --base/--head 未配 --changed"
+        guard: "options.length>0 或 (base||head) 且 !changed"
+        action: "stderr 报错并 return 2"
+      - from: parse
+        to: config
+        event: "参数合法"
+        action: "loadVerifyConfig(root)"
+      - from: config
+        to: config-error
+        event: "配置缺失、JSON 非法或 schema 不合法"
+        guard: "loadVerifyConfig 抛错"
+        action: "✘ 打印原因并 return 2"
+      - from: config
+        to: collect
+        event: "配置合法"
+        action: "buildPlan 开始：先算 config_sha256 与 source_tree_sha"
+      - from: collect
+        to: range
+        event: "--changed"
+        guard: "changed=true"
+        action: "planChangedRun(config, root, { base, head })"
+      - from: collect
+        to: drift
+        event: "非 --changed"
+        action: "features=全部已声明 feature；head=--head 或 null；paths=null"
+      - from: range
+        to: range-error
+        event: "指定 base 且范围解析失败"
+        guard: "gitChangedPaths 返回 null"
+        action: "plan.error=无法解析改动范围，plan 子命令 return 2"
+      - from: range
+        to: no-base
+        event: "baseRefs 均无法解析"
+        guard: "未传 --base 且 paths=null"
+        action: "fallbackAll=true，features=全部"
+      - from: range
+        to: select
+        event: "解析出改动路径列表"
+        guard: "paths 非 null"
+        action: "selectFeaturesForPaths(config, changed)"
+      - from: select
+        to: fallback
+        event: "未命中规则或 rules 为空"
+        guard: "matched=false 或 rules.length===0"
+        action: "unmatched.push(path)；fallbackAll=true；返回全部 feature"
+      - from: select
+        to: drift
+        event: "全部改动已匹配或已忽略"
+        guard: "unmatched 为空"
+        action: "needed 按声明顺序过滤为 features"
+      - from: fallback
+        to: drift
+        event: "回退结果确定"
+        action: "features=全部已声明 feature"
+      - from: no-base
+        to: drift
+        event: "无基线回退结果确定"
+        action: "features=全部已声明 feature"
+      - from: drift
+        to: problems
+        event: "计划字段与 drift 就绪"
+        action: "按 drift、unmappedFeatures、fallbackAll、unmatched 汇总 problems"
+      - from: problems
+        to: report
+        event: "problems 汇总完成"
+        action: "文本或 JSON 输出；--check 时逐条 stderr 输出 ✘"
+      - from: report
+        to: exit1
+        event: "输出并检查 problems"
+        guard: "--check 且 problems.length>0"
+        action: "return 1"
+      - from: report
+        to: exit0
+        event: "输出并检查 problems"
+        guard: "未传 --check 或 problems.length===0"
+        action: "return 0"
+    notes:
+      - "paths.ignore 命中的路径在 --changed 选择中不触发任何 feature；docs/**、state-machine-evidence/**、README.md 默认只参与 source_tree_sha 忽略，只有 paths.ignore 命中时 --changed 才跳过它们。"
+      - "配置漂移以当前 config_sha256 对比最近 manifest；source_changed 只写入 plan.drift，不进入 problems，--check 也不会仅因 source_changed 而 exit 1。"
+      - "没有可比较的 manifest 本身是 problem，因此全新仓库运行 verify plan --check 会 exit 1；run 一次 feature 后该问题消失。"
+      - "无基线回退与 run --changed 共用 resolveChangedPaths/selectFeaturesForPaths；run --changed 遇到 plan.error（坏 base）返回 exit 2，其余流程与 plan 一致。"
+      - "改动全部被忽略或没有改动文件时 features 可为空，plan 仍 exit 0（除非 --check 因缺 manifest 等 problems 而 exit 1）。"
+      - "tests/verify-r2.test.mjs 覆盖 feature.paths 与 paths.rules 映射、ignore、unmatched 回退、unmappedFeatures、drift、--check exit 1、坏 base 与非法参数 exit 2。"
+
+  - id: cache-flow
+    title: "verify run --cache：内容寻址 key、来源校验、命中复用、cached 门禁与只缓存 pass"
+    audience: "AI 提交者 / 人类验收者"
+    summary: "run --cache 过 doctor 后汇总 check 定义、feature env、platform/arch/Node/pfk、config_sha256、inputs globs 命中摘要（默认全部受跟踪文件，排除 .task/**）与 lockfile，key=sha256(stableStringify(components))；校验 .task/cache/v1/<key>.json 的来源 manifest 为未缓存 pass、config_sha256/run_id 一致且声明 artifact 存在，日志可复制才命中并跳过执行；命中未 --allow-cached 写 inconclusive exit 2，传了才 pass；普通 run 不用缓存；仅真实 pass 未命中时写条目。"
+    direction: TB
+    initial: cli
+    states:
+      - id: cli
+        label: "解析 run 参数"
+        note: "parseRunOptions/takeFlag：--cache/--reuse 互斥，--allow-cached 只能配 --cache 或 --reuse；还需要 --feature/--all/--changed 之一；违规 stderr 报错并 return 2"
+        tone: info
+      - id: early-exit2
+        label: "参数或 doctor 失败 exit 2"
+        note: "参数违规：无 manifest；doctor 任一检查失败：不执行 feature，写 verdict=inconclusive、exit 2 的 manifest"
+        tone: danger
+      - id: doctor
+        label: "doctor 与运行准备"
+        note: "loadVerifyConfig + resolveFeature；计算 config_sha256 与 source_tree_sha；创建 .task/evidence/<run-id>/；runDoctor（doctor.lint=false 或 --no-lint 跳过 lint）；任一 doctor fail 即 exit 2"
+        tone: info
+      - id: build-key
+        label: "计算内容寻址 cache key"
+        note: "buildCacheKey：git ls-files 受跟踪文件；inputs 按 glob 命中，否则全部受跟踪文件并排除 .task/**；components 含 feature、check(run/timeout/needs/group)、env、platform/arch/node/pfk、config_sha256、inputs、lockfile；key=sha256(stableStringify(components))"
+        tone: info
+      - id: key-skip
+        label: "跳过缓存直接执行"
+        note: "无法读取 git 跟踪文件列表，或声明 inputs 未匹配任何受跟踪文件：reason 写入 cache 对象，不查缓存，checks 真实执行；真实 pass 时因无 key/components 不写缓存条目"
+        tone: warning
+      - id: lookup
+        label: "读取缓存条目与来源 manifest"
+        note: "loadCacheEntry(.task/cache/v1/<key>.json)：schema_version=1、key 一致、feature/source_manifest/source_run_id/components 合法；来源须 feature 一致、verdict=pass、cached≠true、config_sha256 一致且 run_id 相同；声明 artifact 必须存在"
+        tone: info
+      - id: miss
+        label: "缓存未命中"
+        note: "条目不存在或来源校验失败：cache.hit=false，reason 记首因；输入、env、lockfile、命令或配置变化会改变 key → miss"
+        tone: warning
+      - id: materialize
+        label: "复用命中 checks"
+        note: "materializeCachedChecks：去掉 doctor 与 工作区干净/声明证据文件存在 检查；要求 feature check 全 pass 且日志存在，复制来源日志到本次 checks/ 并登记 artifact；check 标 cached:true，cacheHit=true，cacheInfo 记 key/source_manifest/source_run_id/source_git_sha/components"
+        tone: success
+      - id: checks
+        label: "feature checks 阶段"
+        note: "命中时跳过执行（只 emit check_end）；未命中/跳过缓存/普通 run 按 needs DAG、group 互斥、maxParallel、failFast 真实执行；任一失败设置 failedNames 与 exitCode=1"
+        tone: info
+      - id: artifacts
+        label: "声明 artifacts 收集"
+        note: "collectDeclaredArtifacts：命中与真实执行都执行；缺失记 missing 并追加 声明的证据文件存在 失败 check；checks 失败或 artifact 缺失 → throw，finally 中执行 cleanup（如有）并写 fail manifest exit 1"
+        tone: info
+      - id: clean
+        label: "cleanup 与工作区复检"
+        note: "checks 与 artifacts 全 pass 后：有 cleanup 则执行（超时/非 0 只告警，日志登记 artifact）；git status --porcelain 复检；不干净追加 工作区干净（运行后）失败 check 并 exit 1"
+        tone: info
+      - id: gate
+        label: "cached 结果门禁"
+        note: "仅 cacheHit 路径：未传 --allow-cached → error 提示显式传参、exitCode=2；传了 → exitCode=0；普通 run 与 --cache 未命中不经过该门禁"
+        tone: warning
+      - id: write-cache
+        label: "写入缓存条目"
+        note: "finally：仅 options.cache 且 !cacheHit、verdict=pass 且 key/components 可用时写 .task/cache/v1/<key>.json（schema_version=1、source_manifest=本次 manifest、source_run_id、source_git_sha、config_sha256、source_tree_sha、components）；失败只告警"
+        tone: success
+      - id: pass
+        label: "verdict=pass exit 0"
+        note: "manifest：真实 pass 为 cached=false 且 cache.hit=false；命中且 --allow-cached 为 cached=true、cache.hit=true 并引用来源 manifest；写 summary.md、latest.json、decisions.tsv"
+        tone: success
+      - id: inconclusive
+        label: "cached 未授权 exit 2"
+        note: "命中但未 --allow-cached：manifest cached=true、cache.hit=true、error 含 allow-cached，verdict=inconclusive（exit 2），不重新执行 checks"
+        tone: warning
+      - id: fail
+        label: "check/artifact/工作区失败 exit 1"
+        note: "verdict=fail；不写缓存；finally 仍写 manifest/summary/latest/decisions 并执行未完成的 cleanup；已复用的 checks 保留 cached 标记"
+        tone: danger
+    transitions:
+      - from: cli
+        to: early-exit2
+        event: "参数互斥或依赖校验失败"
+        guard: "--cache 与 --reuse 同用，或 --allow-cached 缺 --cache/--reuse，或缺少运行目标"
+        action: "stderr 报错并 return 2"
+      - from: cli
+        to: doctor
+        event: "参数合法"
+        action: "parseRunOptions → runFeature"
+      - from: doctor
+        to: early-exit2
+        event: "doctor 任一检查失败"
+        guard: "doctor.checks 含 fail"
+        action: "不执行 feature，写 verdict=inconclusive exit 2 的 manifest"
+      - from: doctor
+        to: build-key
+        event: "--cache"
+        guard: "options.cache"
+        action: "buildCacheKey(root, feature, spec)"
+      - from: doctor
+        to: checks
+        event: "普通 run（无 --cache/--reuse）"
+        guard: "!options.cache 且 !options.reuse"
+        action: "cacheInfo=null，始终真实执行 checks"
+      - from: build-key
+        to: key-skip
+        event: "无跟踪文件列表或 inputs 无匹配"
+        guard: "built.error 或 !key/!components"
+        action: "记录 reason，缓存跳过"
+      - from: build-key
+        to: lookup
+        event: "key 与 components 计算成功"
+        action: "loadCacheEntry(root, key)"
+      - from: key-skip
+        to: checks
+        event: "跳过缓存"
+        action: "不查缓存，真实执行"
+      - from: lookup
+        to: miss
+        event: "条目或来源校验失败"
+        guard: "entry 不存在，或来源 manifest/run_id/声明 artifact 校验不通过"
+        action: "reason=首因，cache.hit=false"
+      - from: lookup
+        to: materialize
+        event: "来源校验通过"
+        guard: "未缓存 pass + config_sha256/run_id 一致 + 声明 artifact 齐全"
+        action: "materializeCachedChecks(root, runId, 来源 manifest)"
+      - from: miss
+        to: checks
+        event: "未命中"
+        action: "真实执行 checks"
+      - from: materialize
+        to: checks
+        event: "来源 checks 不可用"
+        guard: "来源 check 非 pass、缺日志或无可复用 feature check"
+        action: "reason=来源检查日志不可用，改为真实执行"
+      - from: materialize
+        to: artifacts
+        event: "cached checks 复制成功"
+        guard: "materialized.checks 与 artifacts 存在"
+        action: "cacheHit=true，跳过 check 执行；仍校验声明 artifact"
+      - from: checks
+        to: artifacts
+        event: "checks 阶段结束"
+        action: "收集/校验声明 artifacts（如有）"
+      - from: artifacts
+        to: fail
+        event: "check 或声明 artifact 失败"
+        guard: "failedNames 非空或 collected.missing 非空"
+        action: "exitCode=1；finally 执行 cleanup 并写 fail manifest"
+      - from: artifacts
+        to: clean
+        event: "checks 与 artifacts 全 pass"
+        action: "有 cleanup 先执行；git status --porcelain 复检"
+      - from: clean
+        to: fail
+        event: "运行后工作区不干净"
+        guard: "git status 非空"
+        action: "追加失败 check，exit 1"
+      - from: clean
+        to: gate
+        event: "cached 命中"
+        guard: "cacheHit"
+        action: "进入 cached 结果门禁"
+      - from: clean
+        to: write-cache
+        event: "--cache 未命中且真实 pass"
+        guard: "options.cache 且 !cacheHit 且 key/components 可用"
+        action: "准备写缓存条目"
+      - from: clean
+        to: pass
+        event: "普通 run 或 inputs 无匹配跳过缓存"
+        guard: "!cacheHit 且 (未传 --cache 或 !key/!components)"
+        action: "manifest cached=false；普通 run 无 cache 字段"
+      - from: gate
+        to: inconclusive
+        event: "未传 --allow-cached"
+        guard: "!options.allowCached"
+        action: "写 cached=true、verdict=inconclusive，exit 2"
+      - from: gate
+        to: pass
+        event: "传了 --allow-cached"
+        guard: "options.allowCached"
+        action: "verdict=pass，exit 0，不新增缓存条目"
+      - from: write-cache
+        to: pass
+        event: "写缓存后落盘"
+        action: "写 .task/cache/v1/<key>.json；manifest cached=false、cache.hit=false"
+    notes:
+      - "缓存 key 含 feature 名、check 定义摘要、feature env、platform/arch/node/pfk 版本、config_sha256、inputs globs 与摘要、lockfile 摘要；不含进程环境变量，也不含 cleanup 与 artifacts 定义。"
+      - "未声明 inputs 时 inputs_digest 覆盖全部受跟踪文件（排除 .task/**），docs/README 等也会改变 key；声明 inputs 后才只随匹配文件变化。lockfile 摘要始终额外计入。"
+      - "只缓存 pass：普通 run 不使用也不写缓存；--cache 命中后即使 --allow-cached pass 也不再写新条目；check 失败或工作区不干净不写缓存。"
+      - "命中校验不看来源 source_tree_sha；来源 manifest 只需未缓存 pass 且 feature/config_sha256/run_id 一致，并且来源 feature check 全为 pass、日志与声明 artifact 存在。"
+      - "缓存条目字段：schema_version=1、key、feature、created_at、source_manifest、source_run_id、source_git_sha、config_sha256、source_tree_sha、components；位于 .task/cache/v1/<key>.json，路径被 .gitignore 忽略。"
+      - "tests/verify-r2.test.mjs 覆盖 inputs 无匹配跳过、只缓存 pass、默认拒绝与 --allow-cached、文档改动（inputs 限定时）仍命中、输入/env/lockfile/artifact/来源 manifest 变化 miss，以及普通 run 完全不使用缓存。"
+
+  - id: reuse-gate
+    title: "verify run --reuse：源树与配置指纹匹配才复用、cached 门禁与文档/证据提交"
+    audience: "AI 提交者 / 人类验收者"
+    summary: "run --reuse doctor 后算 source_tree_sha（忽略 .task/**、docs/**、state-machine-evidence/**、README.md、paths.ignore）与 config_sha256，扫描 .task/evidence/*/manifest.json，找同 feature、verdict=pass、cached≠true、worktreeClean≠false、指纹一致候选；仅补被忽略文档/证据时 git_sha 变而 source_tree_sha 不变，复制日志、checks 标 cached:true、引用来源 manifest；源码/配置变化 miss 重跑；命中未 --allow-cached 则 inconclusive exit 2。"
+    direction: TB
+    initial: cli
+    states:
+      - id: cli
+        label: "解析 run 参数"
+        note: "--cache 与 --reuse 互斥；--allow-cached 只能与 --cache/--reuse 同用；--base/--head/--dry-run 只能配 --changed；缺少 --feature/--all/--changed 也报错并 return 2"
+        tone: info
+      - id: early-exit2
+        label: "参数或 doctor 失败 exit 2"
+        note: "参数违规无 manifest；doctor 任一检查失败不执行 feature，写 verdict=inconclusive exit 2 的 manifest"
+        tone: danger
+      - id: doctor
+        label: "doctor 与指纹计算"
+        note: "loadVerifyConfig + resolveFeature；sourceTreeSha=sha256(HEAD ls-tree 行，过滤 .task/**、docs/**、state-machine-evidence/**、README.md 与 config.paths.ignore)；configSha256=sha256(verify.config.json 原文)；git 不可用时为 unknown；runDoctor"
+        tone: info
+      - id: select
+        label: "查找可复用 manifest"
+        note: "findReuseSource：扫描 .task/evidence/<dir>/manifest.json（目录名排序）；要求 feature 一致、verdict=pass、cached≠true、worktreeClean≠false、source_tree_sha 与 config_sha256 均一致；多候选取 ended_at 最新（同时间取 run_id 降序）；再校验声明 artifact 存在"
+        tone: info
+      - id: miss
+        label: "复用未命中"
+        note: "没有既有验证证据、没有源树与配置匹配的未缓存 pass manifest、或声明 artifact 缺失：cache.hit=false，reason 记首因；随后真实执行 checks；源码或配置变化也在此 miss"
+        tone: warning
+      - id: materialize
+        label: "复用来源 checks"
+        note: "materializeCachedChecks：跳过 doctor 与 工作区干净/声明证据文件存在 检查；要求来源 feature check 全为 pass 且日志存在，把日志复制进本次证据目录 checks/ 并登记 artifact；check 标 cached:true；cacheInfo.mode=reuse、hit=true、source_manifest/source_run_id/source_git_sha"
+        tone: success
+      - id: checks
+        label: "feature checks 阶段"
+        note: "命中时跳过执行（只 emit check_end）；未命中按 needs DAG、group 互斥、maxParallel、failFast 真实执行；失败 exitCode=1"
+        tone: info
+      - id: artifacts
+        label: "声明 artifacts 校验"
+        note: "命中与真实执行都收集声明 artifacts；缺失追加失败 check；check 失败或 artifact 缺失 → throw，finally 执行 cleanup（如有）并写 fail manifest exit 1"
+        tone: info
+      - id: clean
+        label: "cleanup 与工作区复检"
+        note: "checks 与 artifacts 全 pass：cleanup（如有）后 git status --porcelain；不干净追加 工作区干净（运行后）失败 check 并 exit 1"
+        tone: info
+      - id: gate
+        label: "cached 结果门禁"
+        note: "仅 cacheHit：未 --allow-cached → error 含 allow-cached、exitCode=2；--allow-cached → exitCode=0；复用未命中后的真实 pass 直接走 pass 分支"
+        tone: warning
+      - id: pass
+        label: "verdict=pass exit 0"
+        note: "命中：manifest git_sha=当前 HEAD、source_tree_sha 与来源一致、cached=true、cache.mode=reuse 并引用来源 manifest；未命中：cached=false、cache.hit=false；--reuse 不写 .task/cache"
+        tone: success
+      - id: inconclusive
+        label: "cached 未授权 exit 2"
+        note: "命中但未 --allow-cached：manifest cached=true、verdict=inconclusive（exit 2），checks 为复制自来源的 cached pass，不重新执行"
+        tone: warning
+      - id: fail
+        label: "check/artifact/工作区失败 exit 1"
+        note: "verdict=fail；finally 仍写 manifest/summary/latest/decisions 并执行未完成的 cleanup"
+        tone: danger
+    transitions:
+      - from: cli
+        to: early-exit2
+        event: "--reuse 参数互斥或依赖校验失败"
+        guard: "--cache 与 --reuse 同用，或 --allow-cached 缺配套，或缺少运行目标"
+        action: "stderr 报错并 return 2"
+      - from: cli
+        to: doctor
+        event: "参数合法"
+        action: "runFeature"
+      - from: doctor
+        to: early-exit2
+        event: "doctor 任一检查失败"
+        guard: "doctor.checks 含 fail"
+        action: "不执行 feature，写 inconclusive manifest exit 2"
+      - from: doctor
+        to: select
+        event: "--reuse"
+        guard: "options.reuse"
+        action: "findReuseSource(root, feature, source_tree_sha, config_sha256)"
+      - from: select
+        to: miss
+        event: "无匹配候选或声明 artifact 缺失"
+        guard: "没有未缓存 pass 且源树/配置一致的 manifest，或 declaredArtifactsExist 报缺"
+        action: "reason=没有源树与配置匹配的未缓存 pass manifest 等"
+      - from: select
+        to: materialize
+        event: "找到候选且 artifact 齐全"
+        guard: "未缓存 pass + source_tree_sha/config_sha256 一致 + worktreeClean≠false"
+        action: "materializeCachedChecks(root, runId, 来源 manifest)"
+      - from: miss
+        to: checks
+        event: "真实执行"
+        action: "不走 cached checks，运行 feature checks"
+      - from: materialize
+        to: checks
+        event: "来源 checks 不可用"
+        guard: "来源 check 非 pass、缺日志或无可复用 feature check"
+        action: "reason=来源检查日志不可用，改为真实执行"
+      - from: materialize
+        to: artifacts
+        event: "复制成功"
+        guard: "materialized.checks 与 artifacts 存在"
+        action: "cacheHit=true，跳过 check 执行；仍校验声明 artifact"
+      - from: checks
+        to: artifacts
+        event: "checks 阶段结束"
+        action: "收集/校验声明 artifacts（如有）"
+      - from: artifacts
+        to: fail
+        event: "check 或声明 artifact 失败"
+        guard: "failedNames 非空或 collected.missing 非空"
+        action: "exitCode=1；finally cleanup 并写 fail manifest"
+      - from: artifacts
+        to: clean
+        event: "checks 与 artifacts 全 pass"
+        action: "cleanup（如有）→ git status --porcelain"
+      - from: clean
+        to: fail
+        event: "运行后工作区不干净"
+        guard: "git status 非空"
+        action: "追加失败 check，exit 1"
+      - from: clean
+        to: gate
+        event: "复用命中"
+        guard: "cacheHit"
+        action: "进入 cached 结果门禁"
+      - from: clean
+        to: pass
+        event: "复用未命中后的真实 pass"
+        guard: "!cacheHit"
+        action: "manifest cached=false、cache.hit=false；--reuse 不写缓存"
+      - from: gate
+        to: inconclusive
+        event: "未传 --allow-cached"
+        guard: "!options.allowCached"
+        action: "cached=true、verdict=inconclusive，exit 2"
+      - from: gate
+        to: pass
+        event: "传了 --allow-cached"
+        guard: "options.allowCached"
+        action: "verdict=pass，exit 0；git_sha 为当前提交"
+    notes:
+      - "source_tree_sha 固定忽略 .task/**、docs/**、state-machine-evidence/**、README.md，并叠加 paths.ignore；只改这些路径时 git_sha 变、source_tree_sha 与 config_sha256 不变，--reuse 可命中；其他文档路径需加入 paths.ignore。"
+      - "来源 manifest 必须未缓存 pass 且 worktreeClean 不为 false；实现只按目录名扫描 .task/evidence 下的一层 manifest，cached manifest 不会被再次复用。"
+      - "命中后新 manifest 的 git_sha 是当前 HEAD、source_tree_sha 与来源相同，cache.source_manifest/source_run_id/source_git_sha 指向来源；checks 带 cached:true，日志从来源复制并登记 artifact。"
+      - "未 --allow-cached 的命中不会重新执行 checks，写 cached:true inconclusive exit 2；最终完成证据仍应跑普通 run 得到非 cached pass。"
+      - "--reuse 不读写 .task/cache；--cache 与 --reuse 互斥；--all/--changed 时每个被选中的 feature 各自走本流程。"
+      - "tests/verify-r2.test.mjs 覆盖 docs/evidence/README 改动复用、git_sha 变化与 source_tree_sha 不变、源码变化 miss 重跑、allow-cached 门禁与参数校验。"
+
+  - id: init-ci-cache
+    title: "pfk init 补 .task/cache/ 忽略规则与 CI actions/cache 持久化（不污染工作区）"
+    audience: "AI 提交者 / 人类验收者"
+    summary: "pfk init 的 ensureEvidenceIgnore 默认把 .task/、.task/cache/ 与证据忽略规则补进 .gitignore：已有行保留、缺哪条补哪条、齐全则 unchanged、--no-evidence-ignore 全部 skipped；其余产物与 skills 冲突决定 exit 0/1，多目标参数 exit 2。CI check job 在 build:binary 后以 actions/cache@v4 恢复 .task/cache（key 含 runner.os 与 package-lock.json/verify.config.json 哈希，restore-keys 前缀），verify 结束后置步骤保存；.task/cache 已忽略，工作区保持干净。"
+    direction: LR
+    initial: entry
+    states:
+      - id: entry
+        label: "入口：pfk init 或 CI check"
+        note: "两条路径共用本图：本地/流水线初始化项目运行 pfk init；GitHub Actions check job 恢复与保存 .task/cache。二者都依靠 .gitignore 中的 .task/cache/ 不污染工作区"
+        tone: info
+      - id: init-parse
+        label: "解析 init 参数"
+        note: "takeFlag --json/--force/--no-agents/--no-verify-config/--no-pr-template/--no-evidence-ignore；takeRepeated --skill；剩余参数多于一个目标路径 → ✘ 并 return 2"
+        tone: info
+      - id: usage-exit2
+        label: "多目标路径 exit 2"
+        note: "init 只接受一个目标路径；args.length>1 时 stderr 报错并 return 2，不写任何文件"
+        tone: danger
+      - id: ignore-check
+        label: "ensureEvidenceIgnore 判定"
+        note: "enabled=!noEvidenceIgnore；enabled=false 直接 skipped（added=[]）；enabled=true 则读取 .gitignore（不存在按空文件）并计算缺失规则"
+        tone: info
+      - id: ignore-skip
+        label: "跳过忽略规则"
+        note: "--no-evidence-ignore：status=skipped、added=[]，.gitignore 原样保留（不补 .task/ 与 .task/cache/）"
+        tone: warning
+      - id: ignore-inspect
+        label: "对比现有 .gitignore"
+        note: "现有内容按行 trim 成集合；EVIDENCE_IGNORE_PATTERNS 顺序为 .task/、.task/cache/、state-machine-evidence/acceptance 图片/svg 与 index.html、docs/evidence 图片/gif；缺的进入 added"
+        tone: info
+      - id: ignore-unchanged
+        label: "已齐全 unchanged"
+        note: "文件存在且 added 为空：status=unchanged、added=[]，不重写；重复运行 pfk init 结果不变（幂等）"
+        tone: success
+      - id: ignore-write
+        label: "写入/追加忽略规则"
+        note: "文件不存在：status=written；存在但缺规则：status=updated；保留原内容并确保末尾换行后追加缺失规则，已有规则不重复（如已含 .task/ 时只补 .task/cache/ 等）"
+        tone: success
+      - id: init-finish
+        label: "其余 init 产物与退出码"
+        note: "skills 安装冲突/未知 skill 收集 conflicts/unknown；AGENTS.md、verify.config.json、PR 模板存在则 exists、缺失则 written；已有 package.json 补缺失 scripts；输出 JSON/文本后按冲突返回 1 或 0"
+        tone: info
+      - id: init-exit1
+        label: "skills 冲突或未知 exit 1"
+        note: "skills.conflicts 或 skills.unknown 非空：return 1；加 --force 才覆盖内容不同的已有 skill 文件"
+        tone: danger
+      - id: init-exit0
+        label: "初始化成功 exit 0"
+        note: "无冲突：return 0；JSON 的 evidenceIgnore 报告 file/status/added，重复运行时报 unchanged"
+        tone: success
+      - id: ci-restore
+        label: "CI 恢复 .task/cache"
+        note: "ci.yml check：npm ci → lint → typecheck → test → build:binary 后 uses: actions/cache@v4，path=.task/cache，key=pfk-verify-<runner.os>-<hashFiles(package-lock.json, verify.config.json)>，restore-keys 前缀 pfk-verify-<runner.os>-"
+        tone: info
+      - id: ci-verify
+        label: "CI 运行 framework 验证"
+        note: "安装 xvfb/xdotool 后 npm run verify -- run --feature framework；.task/cache 内容参与 --cache 命中；缓存目录在 .task/ 下且被 .gitignore 忽略，运行后 git status 仍干净"
+        tone: info
+      - id: ci-save
+        label: "CI 保存 .task/cache"
+        note: "verify 之后先 actions/upload-artifact@v4 上传验证证据与状态机证据；actions/cache@v4 在 job 后置步骤按主 key 保存 .task/cache，restore-keys 只在主 key 未命中时回退；不产生 git 变更"
+        tone: success
+      - id: ci-end
+        label: "CI job 结束"
+        note: "verify 退出码决定 job 成败；失败时缓存与证据上传仍不污染工作区（.task/cache/ 已忽略）"
+        tone: neutral
+    transitions:
+      - from: entry
+        to: init-parse
+        event: "pfk init"
+        action: "runInit(rawArgs)"
+      - from: entry
+        to: ci-restore
+        event: "GitHub Actions check job"
+        action: "ci.yml：build:binary 后恢复 .task/cache"
+      - from: init-parse
+        to: usage-exit2
+        event: "目标路径多于一个"
+        guard: "args.length>1"
+        action: "stderr 报错并 return 2"
+      - from: init-parse
+        to: ignore-check
+        event: "参数合法"
+        action: "ensureEvidenceIgnore(target, !noEvidenceIgnore)"
+      - from: ignore-check
+        to: ignore-skip
+        event: "--no-evidence-ignore"
+        guard: "!enabled"
+        action: "status=skipped，不写 .gitignore"
+      - from: ignore-check
+        to: ignore-inspect
+        event: "默认启用"
+        guard: "enabled"
+        action: "读取现有 .gitignore 并过滤已存在规则"
+      - from: ignore-inspect
+        to: ignore-unchanged
+        event: "规则齐全"
+        guard: "existing!==null 且 added.length===0"
+        action: "status=unchanged，不重写"
+      - from: ignore-inspect
+        to: ignore-write
+        event: "存在缺失规则或文件不存在"
+        guard: "added.length>0 或 existing===null"
+        action: "追加 .task/cache/ 等缺失规则，保留已有行"
+      - from: ignore-skip
+        to: init-finish
+        event: "跳过证据忽略"
+        action: "继续其余 init 产物"
+      - from: ignore-unchanged
+        to: init-finish
+        event: "无需改动"
+        action: "继续其余 init 产物"
+      - from: ignore-write
+        to: init-finish
+        event: "写入完成"
+        action: "status=written/updated，added=缺失模式"
+      - from: init-finish
+        to: init-exit1
+        event: "skills 冲突或未知"
+        guard: "skills.conflicts 或 skills.unknown 非空"
+        action: "return 1"
+      - from: init-finish
+        to: init-exit0
+        event: "无冲突"
+        guard: "conflicts/unknown 为空"
+        action: "return 0"
+      - from: ci-restore
+        to: ci-verify
+        event: "缓存恢复完成"
+        action: "npm run verify -- run --feature framework"
+      - from: ci-verify
+        to: ci-save
+        event: "verify 结束"
+        guard: "退出码 0/1/2/130/143"
+        action: "actions/upload-artifact@v4 后由后置步骤保存 .task/cache"
+      - from: ci-save
+        to: ci-end
+        event: "缓存保存后 job 收尾"
+        action: "job 成败由 verify 退出码决定"
+    notes:
+      - "pfk init 写入的规则包含 .task/ 与 .task/cache/；缓存目录已位于 .task/ 下，但显式规则保证单独忽略与 CI 持久化语义清晰。"
+      - "ensureEvidenceIgnore 保留已有内容并按行去重：已存在 .task/ 只补 .task/cache/ 等缺失项；文件不存在为 written，存在且追加为 updated，齐全为 unchanged，--no-evidence-ignore 为 skipped。"
+      - "CI 缓存只持久化 .task/cache，不提交缓存文件；.gitignore 已忽略缓存与证据产物，因此 verify 后工作区保持干净。"
+      - "tests/verify-r2.test.mjs 覆盖 init 追加 .task/cache/、保留已有 .task/、第二次 unchanged 与全新项目写入；CI 行为由 .github/workflows/ci.yml 的 actions/cache 步骤承载。"
+      - "actions/cache 恢复不清除旧缓存条目，verify 按当前 key 查找/写入；key 主键变化时通过 restore-keys 前缀回退读取。"

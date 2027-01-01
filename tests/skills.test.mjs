@@ -131,6 +131,32 @@ test('ui-evidence, state-machine skills and AGENTS template encode evidence and 
   assert.match(agents, /pfk evidence template readme\|steps\|seed/);
 });
 
+test('verify skill and README document plan, cache, reuse, fingerprints and CI cache rules', () => {
+  const verify = builtinSkill('verify');
+  assert.ok(verify);
+  const head = verify.files.find((file) => file.path === 'SKILL.md');
+  assert.ok(head);
+  assert.match(head.content, /verify plan/);
+  assert.match(head.content, /--check/);
+  assert.match(head.content, /config_sha256/);
+  assert.match(head.content, /source_tree_sha/);
+  assert.match(head.content, /--cache/);
+  assert.match(head.content, /--reuse/);
+  assert.match(head.content, /--allow-cached/);
+  assert.match(head.content, /inputs/);
+  assert.match(head.content, /\.task\/cache\//);
+  assert.match(head.content, /actions\/cache/);
+  assert.match(head.content, /cached: true/);
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  assert.match(readme, /pfk verify plan/);
+  assert.match(readme, /--allow-cached/);
+  assert.match(readme, /\.task\/cache\//);
+  assert.match(readme, /actions\/cache@v4/);
+  assert.match(readme, /source_tree_sha/);
+  assert.match(readme, /config_sha256/);
+  assert.match(readme, /"inputs"/);
+});
+
 test('templates provide AGENTS.md, an empty verify config, and a PR template', () => {
   const agents = loadTemplate('AGENTS.md');
   assert.match(agents, /pfk verify run --feature/);

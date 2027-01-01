@@ -6,6 +6,20 @@ import { sha256, sha256FileStream } from '../hash.js';
 import { formatFindings, lintRepository } from '../lint/no-comments.js';
 import { excerpt, pad2, safeSlug, stamp } from '../output.js';
 import { loadVerifyConfig, resolveFeature, type VerifyCheckSpec, type VerifyConfig, type VerifyFeature } from './config.js';
+import {
+  ARTIFACT_CHECK_NAME,
+  CLEAN_CHECK_NAME,
+  buildCacheKey,
+  declaredArtifactsExist,
+  findReuseSource,
+  loadCacheEntry,
+  loadSourceManifest,
+  materializeCachedChecks,
+  sourceManifestMatches,
+  writeCacheEntry,
+  type CacheInfo,
+} from './cache.js';
+import { configSha256, sourceTreeSha } from './fingerprint.js';
 import { readReportStages, stageSummaryLine, stageTableLines, type Stage } from './stages.js';
 
 export type CheckStatus = 'pass' | 'fail' | 'skip';
@@ -24,6 +38,7 @@ export interface Check {
   stages?: Stage[];
   truncated?: boolean;
   omittedBytes?: number;
+  cached?: boolean;
 }
 
 export interface ManifestCheck {
@@ -34,6 +49,7 @@ export interface ManifestCheck {
   exitCode?: number;
   log?: string;
   stages?: Stage[];
+  cached?: boolean;
 }
 
 export interface Artifact {
@@ -59,6 +75,11 @@ export interface Manifest {
   schema_version: number;
   run_id: string;
   git_sha: string;
+  source_tree_sha: string;
+  config_sha256: string;
+  cached: boolean;
+  cache?: CacheInfo;
+  doctor_check_count: number;
   branch: string;
   worktreeClean: boolean;
   feature: string;
@@ -947,6 +968,7 @@ function toManifestCheck(check: Check): ManifestCheck {
     if (check.log) slim.log = check.log;
   }
   if (Array.isArray(check.stages) && check.stages.length > 0) slim.stages = check.stages;
+  if (check.cached === true) slim.cached = true;
   return slim;
 }
 
@@ -956,12 +978,20 @@ function writeSummary(manifest: Manifest, richChecks: Check[], finishCondition: 
   lines.push('- run_id: `' + manifest.run_id + '`');
   lines.push('- verdict: **' + manifest.verdict + '**');
   lines.push('- git_sha: `' + manifest.git_sha + '`');
+  lines.push('- source_tree_sha: `' + manifest.source_tree_sha + '`');
+  lines.push('- config_sha256: `' + manifest.config_sha256 + '`');
+  lines.push('- cached: `' + manifest.cached + '`');
   lines.push('- branch: `' + manifest.branch + '`');
   lines.push('- worktreeClean: `' + manifest.worktreeClean + '`');
   lines.push('- started_at: ' + manifest.started_at);
   lines.push('- ended_at: ' + manifest.ended_at);
   lines.push('- durationMs: ' + manifest.durationMs);
   if (manifest.note) lines.push('- note: ' + manifest.note);
+  if (manifest.cache) {
+    lines.push('- cache: mode=`' + manifest.cache.mode + '` hit=`' + manifest.cache.hit + '`' + (manifest.cache.key ? ' key=`' + manifest.cache.key + '`' : ''));
+    if (manifest.cache.source_manifest) lines.push('- cache_source_manifest: `' + manifest.cache.source_manifest + '`');
+    if (manifest.cache.reason) lines.push('- cache_reason: ' + manifest.cache.reason);
+  }
   lines.push('');
   lines.push('## Finish condition', '');
   lines.push(finishCondition, '');
@@ -996,6 +1026,9 @@ export interface RunOptions {
   ndjson?: boolean;
   noLint?: boolean;
   noLogArtifacts?: boolean;
+  cache?: boolean;
+  reuse?: boolean;
+  allowCached?: boolean;
   onEvent?: (event: VerifyEvent) => void;
 }
 
@@ -1022,6 +1055,10 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
     return { exitCode: 2, manifest: null, errors };
   }
   const started = new Date();
+  const configSha = configSha256(root);
+  const sourceSha = sourceTreeSha(root, loadedConfig);
+  const commandFlags = (options.cache ? ' --cache' : '') + (options.reuse ? ' --reuse' : '') + (options.allowCached ? ' --allow-cached' : '');
+  const commandText = 'pfk verify run --feature ' + featureName + commandFlags;
   const tasksDir = join(root, '.task');
   const evidenceRoot = join(tasksDir, 'evidence');
   let runId = stamp(started) + '-' + featureName;
@@ -1046,6 +1083,10 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
   let manifest: Manifest | null = null;
   let doctorPassed = false;
   let doctorCheckCount = 0;
+  let cacheInfo: CacheInfo | null = null;
+  let cacheHit = false;
+  let cacheHitChecks: Check[] | null = null;
+  let cacheHitArtifacts: Artifact[] = [];
   let cleanupDone = false;
   let interruptedSignal: InterruptSignal | null = null;
   const activeChildren = new Set<ChildProcess>();
@@ -1132,7 +1173,7 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
     type: 'run_start',
     run_id: runId,
     feature: featureName,
-    command: 'pfk verify run --feature ' + featureName,
+    command: commandText,
     started_at: started.toISOString(),
   });
 
@@ -1159,6 +1200,88 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
     }
     doctorPassed = true;
     if (abortController.signal.aborted) throw new Error(errorMessage);
+
+    if (options.cache || options.reuse) {
+      const mode: 'cache' | 'reuse' = options.cache ? 'cache' : 'reuse';
+      let key: string | undefined;
+      let components: CacheInfo['components'];
+      let source: { manifest: Manifest; manifestRelative: string } | null = null;
+      let reason = '';
+      if (mode === 'cache') {
+        const built = buildCacheKey(root, featureName, spec);
+        key = built.key;
+        components = built.components;
+        if (built.error || !built.key || !built.components) {
+          reason = built.error ?? '无法计算 cache key';
+        } else {
+          const entry = loadCacheEntry(root, built.key);
+          if (!entry) {
+            reason = '缓存未命中';
+          } else {
+            const sourceManifest = loadSourceManifest(root, entry.source_manifest);
+            if (!sourceManifest) {
+              reason = '缓存来源 manifest 不存在: ' + entry.source_manifest;
+            } else {
+              const mismatch = sourceManifestMatches(sourceManifest, { feature: featureName, configSha });
+              if (mismatch) {
+                reason = mismatch;
+              } else if (sourceManifest.run_id !== entry.source_run_id) {
+                reason = '来源 manifest run_id 不匹配';
+              } else {
+                const missingArtifact = declaredArtifactsExist(root, spec.artifacts);
+                if (missingArtifact) {
+                  reason = missingArtifact;
+                } else {
+                  source = { manifest: sourceManifest, manifestRelative: entry.source_manifest };
+                }
+              }
+            }
+          }
+        }
+      } else {
+        const found = findReuseSource(root, featureName, sourceSha, configSha);
+        if (!found.manifest || !found.manifestRelative) {
+          reason = found.reason ?? '复用未命中';
+        } else {
+          const missingArtifact = declaredArtifactsExist(root, spec.artifacts);
+          if (missingArtifact) {
+            reason = missingArtifact;
+          } else {
+            source = { manifest: found.manifest, manifestRelative: found.manifestRelative };
+          }
+        }
+      }
+      if (source) {
+        const materialized = materializeCachedChecks(root, runId, source.manifest);
+        if (materialized.checks && materialized.artifacts) {
+          cacheHit = true;
+          cacheHitChecks = materialized.checks;
+          cacheHitArtifacts = materialized.artifacts;
+          cacheInfo = {
+            mode,
+            hit: true,
+            ...(key ? { key } : {}),
+            source_manifest: source.manifestRelative,
+            source_run_id: source.manifest.run_id,
+            source_git_sha: source.manifest.git_sha,
+            ...(components ? { components } : {}),
+          };
+          say('cache: ' + mode + ' 命中 ← ' + source.manifestRelative);
+        } else {
+          reason = materialized.error ?? '来源检查日志不可用';
+        }
+      }
+      if (!cacheInfo) {
+        cacheInfo = {
+          mode,
+          hit: false,
+          ...(reason ? { reason } : {}),
+          ...(key ? { key } : {}),
+          ...(components ? { components } : {}),
+        };
+        say('cache: ' + mode + ' 未命中' + (reason ? '（' + reason + '）' : ''));
+      }
+    }
 
     const indexByName = new Map<string, number>();
     spec.checks.forEach((check, index) => indexByName.set(check.name, index));
@@ -1296,53 +1419,59 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
       return checkResult;
     };
 
-    for (;;) {
-      markBlocked();
-      if (!abortController.signal.aborted && !stopLaunching) {
-        let cursor = 0;
-        while (cursor < pending.length && running.size < maxParallel) {
-          const check = pending[cursor];
-          const ready = (check.needs ?? []).every((need) => results.get(need)?.status === 'pass');
-          if (!ready || (check.group && busyGroups.has(check.group))) {
-            cursor++;
-            continue;
-          }
-          pending.splice(cursor, 1);
-          if (check.group) busyGroups.add(check.group);
-          const task = runOne(check)
-            .then((result) => {
-              results.set(check.name, result);
-              if (check.group) busyGroups.delete(check.group);
-              emitCheckEnd(result);
-              if (result.status !== 'pass') {
-                failedAny = true;
-                if (failFast) stopLaunching = true;
-              }
-            })
-            .finally(() => {
-              running.delete(check.name);
-            });
-          running.set(check.name, task);
-        }
-      }
-      if (running.size === 0) {
+    let failedNames: string[] = [];
+    if (cacheHitChecks && cacheHitArtifacts) {
+      checks.push(...cacheHitChecks);
+      artifacts.push(...cacheHitArtifacts);
+      for (const check of cacheHitChecks) emitCheckEnd(check);
+    } else {
+      for (;;) {
         markBlocked();
-        if (pending.length > 0) {
-          if (abortController.signal.aborted || stopLaunching) {
-            pending.length = 0;
-          } else {
-            for (const check of pending) skipCheck(check, '依赖未运行');
-            pending.length = 0;
+        if (!abortController.signal.aborted && !stopLaunching) {
+          let cursor = 0;
+          while (cursor < pending.length && running.size < maxParallel) {
+            const check = pending[cursor];
+            const ready = (check.needs ?? []).every((need) => results.get(need)?.status === 'pass');
+            if (!ready || (check.group && busyGroups.has(check.group))) {
+              cursor++;
+              continue;
+            }
+            pending.splice(cursor, 1);
+            if (check.group) busyGroups.add(check.group);
+            const task = runOne(check)
+              .then((result) => {
+                results.set(check.name, result);
+                if (check.group) busyGroups.delete(check.group);
+                emitCheckEnd(result);
+                if (result.status !== 'pass') {
+                  failedAny = true;
+                  if (failFast) stopLaunching = true;
+                }
+              })
+              .finally(() => {
+                running.delete(check.name);
+              });
+            running.set(check.name, task);
           }
         }
-        break;
+        if (running.size === 0) {
+          markBlocked();
+          if (pending.length > 0) {
+            if (abortController.signal.aborted || stopLaunching) {
+              pending.length = 0;
+            } else {
+              for (const check of pending) skipCheck(check, '依赖未运行');
+              pending.length = 0;
+            }
+          }
+          break;
+        }
+        await Promise.race(running.values());
       }
-      await Promise.race(running.values());
+      const orderedChecks = spec.checks.map((check) => results.get(check.name)).filter((check): check is Check => Boolean(check));
+      checks.push(...orderedChecks);
+      failedNames = orderedChecks.filter((check) => check.status === 'fail').map((check) => check.name);
     }
-
-    const orderedChecks = spec.checks.map((check) => results.get(check.name)).filter((check): check is Check => Boolean(check));
-    checks.push(...orderedChecks);
-    const failedNames = orderedChecks.filter((check) => check.status === 'fail').map((check) => check.name);
 
     if (abortController.signal.aborted) {
       errorMessage = '被 ' + (interruptedSignal ?? 'SIGTERM') + ' 中断';
@@ -1361,7 +1490,7 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
       const artifactsStarted = Date.now();
       const ok = collected.missing.length === 0;
       const artifactCheck: Check = {
-        name: 'artifacts: 声明的证据文件存在',
+        name: ARTIFACT_CHECK_NAME,
         status: ok ? 'pass' : 'fail',
         detail: ok ? spec.artifacts.length + ' 项声明，' + collected.added + ' 个文件' : '缺少: ' + collected.missing.join(', '),
         startedAt: new Date(artifactsStarted).toISOString(),
@@ -1384,7 +1513,7 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
     const afterStatus = await execResult('git', ['status', '--porcelain'], { cwd: root });
     const clean = workspaceStatusText(afterStatus);
     const cleanCheck: Check = {
-      name: '工作区干净（运行后）',
+      name: CLEAN_CHECK_NAME,
       status: clean.ok ? 'pass' : 'fail',
       detail: clean.detail,
       startedAt: new Date(cleanStarted).toISOString(),
@@ -1397,6 +1526,11 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
     if (!clean.ok) {
       errorMessage = '运行后工作区不干净: ' + clean.detail;
       exitCode = 1;
+      throw new Error(errorMessage);
+    }
+    if (cacheHit && !options.allowCached) {
+      errorMessage = 'cached 结果默认不作为最终通过；确需接受时显式传 --allow-cached';
+      exitCode = 2;
       throw new Error(errorMessage);
     }
     exitCode = 0;
@@ -1426,10 +1560,15 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
       schema_version: 2,
       run_id: runId,
       git_sha: gitSha,
+      source_tree_sha: sourceSha,
+      config_sha256: configSha,
+      cached: cacheHit,
+      ...(cacheInfo ? { cache: cacheInfo } : {}),
+      doctor_check_count: doctorCheckCount,
       branch,
       worktreeClean,
       feature: featureName,
-      command: 'pfk verify run --feature ' + featureName,
+      command: commandText,
       finish_condition_sha256: sha256(spec.finishCondition),
       finish_condition_ref: 'verify.config.json#features.' + featureName + '.finishCondition',
       note: options.note ?? null,
@@ -1451,6 +1590,25 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
     if (errorMessage) manifest.error = redactText(excerpt(errorMessage, 2000), secrets);
     writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
     writeSummary(manifest, checks, spec.finishCondition, summaryPath);
+    if (options.cache && !cacheHit && verdict === 'pass' && cacheInfo && cacheInfo.key && cacheInfo.components) {
+      try {
+        writeCacheEntry(root, {
+          schema_version: 1,
+          key: cacheInfo.key,
+          feature: featureName,
+          created_at: new Date().toISOString(),
+          source_manifest: manifestRelative,
+          source_run_id: runId,
+          source_git_sha: gitSha,
+          config_sha256: configSha,
+          source_tree_sha: sourceSha,
+          components: cacheInfo.components,
+        });
+      } catch (error) {
+        const warning = '缓存写入失败: ' + (error instanceof Error ? error.message : String(error));
+        if (!options.json && !options.ndjson) console.error('! ' + warning);
+      }
+    }
     try {
       const decisionsFile = join(tasksDir, 'decisions.tsv');
       if (!existsSync(decisionsFile)) writeFileSync(decisionsFile, 'run_id\tfeature\tgit_sha\tverdict\tmanifest\tnote\n', 'utf8');
@@ -1465,6 +1623,9 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
         run_id: runId,
         feature: featureName,
         git_sha: gitSha,
+        source_tree_sha: sourceSha,
+        config_sha256: configSha,
+        cached: cacheHit,
         manifest: manifestRelative,
         summary: summaryRelative,
         verdict,
@@ -1489,6 +1650,9 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
       run_id: runId,
       feature: featureName,
       git_sha: gitSha,
+      source_tree_sha: sourceSha,
+      config_sha256: configSha,
+      cached: cacheHit,
       verdict,
       exit_code: exitCode,
       manifest: manifestRelative,

@@ -138,3 +138,15 @@
   - `verify-prune-context`（13 状态 / 17 迁移，PNG 4388×2482，SHA-256 `cfb6ea6e95992ca47efff0ce2cfa84304ac4866099ec681d61503371ef0b4a7b`；SVG SHA-256 `5ad720610a36f75e52f297098de0c7f4ae1ecf20e97f4e0c2308e4c67698f9fe`）：verify prune 保留最近 N 次/当前 latest/最近 pass 与 context 按 code/ui/docs/all 选择必读材料及 digest。
   - `evidence-capture`（14 状态 / 20 迁移，PNG 9046×2146，SHA-256 `4b35d15761b75dd4ff8e15cd3b2bd165345a010fdb23dcbd6a109963fd90b380`；SVG SHA-256 `ec392abc8cd7aaf53d217a5cd999b7dec7a194a094dbb6e04faf2745ec2986c9`）：pfk evidence capture 的旗标校验、start、可选 steps/shot/record/gif、finally 回收、profile 清理与退出码。
   - `state-machine-fragments`（16 状态 / 16 迁移，PNG 6166×2620，SHA-256 `aecb0f9e38a04bdf9a27e1553a5dc1805b521aa587b190e0c543139003cf278c`；SVG SHA-256 `dbc60eaf69574e9810e1b9864cb101241afdad2bb712689d08f9187774178837`）：状态机 fragments 合并顺序与上限、图校验、template、validate 与 render 的 --json digest/普通输出。
+
+0.5.0 的 R2（PR #20，实现提交 `d471c7d`，基线 `379eb7a`：`verify plan` 路径计划与指纹/配置漂移、`--cache` 内容寻址缓存与 `--allow-cached` 门槛、`--reuse` 源码树与配置指纹复用、`init` 忽略 `.task/cache/` 与 CI `actions/cache` 文档）由 subagent 直接读取最终源码、测试与 diff 后绘制，存于 `state-machine-evidence/acceptance/verify-r2/`（kind=feature，ref=`d471c7d`；按 0.2.3 规则 PNG/SVG/HTML 不入库，通过 PR 附件展示）：
+
+- 定义：`state-machine-evidence/acceptance/verify-r2/acceptance.yaml`（37614 bytes，SHA-256 `d9c989539da4f07460fa147d68e8e17faa08ac2172c446bc26c30812a4e173dc`）
+- 证据记录：`state-machine-evidence/acceptance/verify-r2/evidence.json`（6217 bytes，SHA-256 `703d29e7575d161bddfbfb821cd5ae7a642268a35dd59f9099e4e681eb667302`）
+- 说明与附件链接：`state-machine-evidence/acceptance/verify-r2/README.md`
+- PR 附件（PNG/SVG，GitHub 托管，不提交进 git）：[PR #20 证据评论](https://github.com/YakuzaMeikyu/project-framework-kit/pull/20#issuecomment-8283312233)
+- 4 张状态机图（PNG/SVG 贴 PR 附件，不提交进 git）：
+  - `plan-drift`（15 状态 / 17 迁移，PNG 9344×1900，SHA-256 `8f238c7b4cd1c8271529e86ca3a12b03b616015ec0821359936df2f1b9c4dfe3`；SVG SHA-256 `94498797c4a57b78473bced6fff7ccd371035082d620aff3288fe4bdedc062cc`）：verify plan 非 --changed/--changed 路径选择、指纹与未映射/漂移检测、--check 与参数退出码。
+  - `cache-flow`（16 状态 / 23 迁移，PNG 2618×4778，SHA-256 `85689c8be103366f348d145d1e6efee78d88030da38e8d93674d3000150a7ec0`；SVG SHA-256 `690d366fdce89eea1ab1d2cb1cd40714c25b8ab8b7851b036f39865707283e99`）：--cache key 组成、只缓存 pass、命中校验来源 manifest/日志/artifact 与 --allow-cached 门槛。
+  - `reuse-gate`（13 状态 / 17 迁移，PNG 2396×4404，SHA-256 `a4b31519300f05bbc200ce0fbe3794e35e5bb75408ccd2471399c3751f46a523`；SVG SHA-256 `55b5b08ba6af7b940bd692aa884d6a5fb4d597d54b162b388809fa58a57c0f00`）：--reuse 源码树与配置指纹匹配、仅文档/证据复用、源码变化重跑与参数互斥。
+  - `init-ci-cache`（15 状态 / 16 迁移，PNG 6472×1884，SHA-256 `b8f2c08fea13cabaa63bab463cf217490d78ec7e739f52eef4f07a7825a859bd`；SVG SHA-256 `9207a8bde01ac9f9f1e93baf556ddecccdc3bace28c5c7d06656dbfea62e4d33`）：pfk init 忽略 .task/cache/ 与 CI actions/cache 持久化。

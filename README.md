@@ -74,7 +74,7 @@ pfk init
 
 1. 把 4 个内置 skills（含各自 `references/`）生成到 `.agents/skills/`：`verify`、`no-comment-lint`、`state-machine-evidence`、`ui-evidence`。
 2. 缺少时写入 `AGENTS.md`、`verify.config.json` 骨架与 `.github/PULL_REQUEST_TEMPLATE.md`；已存在则保留。
-3. 把 `.task/` 与状态机/UI 证据图片/HTML 的忽略规则补进 `.gitignore`（保留已有内容、不重复；`--no-evidence-ignore` 跳过）。
+3. 把 `.task/`、`.task/cache/` 与状态机/UI 证据图片/HTML 的忽略规则补进 `.gitignore`（保留已有内容、不重复；`--no-evidence-ignore` 跳过）。
 4. 已有 `package.json` 时补 `verify`、`lint`、`state-machine` 三个 npm scripts（已有同名脚本不覆盖）。
 
 `pfk init` 幂等；已存在的 skill 文件内容不同时报冲突并 exit 1，用 `--force` 覆盖；`--skill <name>` 可只装部分内置 skill。接下来在 `verify.config.json` 写 finish condition、checks 与证据声明，然后：
@@ -91,8 +91,9 @@ pfk verify run --feature <name>
 | `pfk init [path]` | 生成内置 skills + 模板 + `.gitignore` 证据忽略规则，并补 npm scripts |
 | `pfk skills list [--json]` / `print <name>` / `install [path] [--skill <name>]... [--force]` | 列出、输出或只安装内置 skills（含 `references/`） |
 | `pfk verify doctor [--json] [--no-lint] [--root <dir>]` | 检查环境、配置、no-comment lint、工作区与 `budgets` |
-| `pfk verify run --feature <name> [--note <text>] [--verbose] [--json] [--ndjson] [--no-lint] [--no-log-artifacts]` | doctor → 执行 checks（DAG/并发/分组）→ 写 manifest/summary/latest/decisions 与 artifacts |
+| `pfk verify run --feature <name> [--note <text>] [--cache\|--reuse] [--allow-cached] [--verbose] [--json] [--ndjson] [--no-lint] [--no-log-artifacts]` | doctor → 执行 checks（DAG/并发/分组）→ 写 manifest/summary/latest/decisions 与 artifacts；cached 结果默认拒绝，需 `--allow-cached` |
 | `pfk verify run --all` / `--changed [--base <ref>] [--head <ref>] [--dry-run]` | 依次运行全部 feature，或按 `paths` 映射只跑受影响 feature |
+| `pfk verify plan [--changed] [--base <ref>] [--head <ref>] [--check] [--json]` | 输出 feature 选择计划、`config_sha256`/`source_tree_sha`、未映射 feature 与配置漂移；`--check` 有问题时 exit 1 |
 | `pfk verify list [--json]` | 列出 feature 与 finish condition |
 | `pfk verify latest [--full] [--json]` | 查看最近一次运行；默认 brief，`--full` 全量，旧 `--brief` 仍接受 |
 | `pfk verify prune [--keep N] [--dry-run] [--json]` | 删除旧证据目录，保留最近 N 次（默认 10）、latest 与最近一次 pass |
@@ -117,6 +118,7 @@ pfk verify run --feature <name>
 - **状态机证据给人类看**：功能更新或修复（GUI 样式与动画效果更新除外）后，由 subagent 直接读取最终源码、测试与 diff，运行 `pfk state-machine template` / `render`；仓库只提交 `acceptance.yaml`、`evidence.json` 与简短 `README.md`（含 SHA-256 与 PR 附件链接），PNG/SVG/HTML 不提交进 git，改为通过 PR 描述/评论附件（`--attach` 或网页粘贴）给人类审核；不要让 subagent 审核已生成的状态机，也不以 subagent 结论代替人类审核。GUI 样式与动画效果更新不需要状态机证据。详见 [`.agents/skills/state-machine-evidence/SKILL.md`](.agents/skills/state-machine-evidence/SKILL.md) 与 [docs/state-machine.md](docs/state-machine.md)。
 - **UI 改动证据**：所有 UI 改动都要求真实应用的 Before/After 截图；仅当涉及动效或动画反馈时才要求本地采集、本地拼装的 Before/After GIF 与动画性能指标，纯静态前端改动不需要 GIF。用真实窗口与真实输入，不用 Playwright/Puppeteer/CDP 或 headless 替代；优先用 `pfk evidence capture`（先 `pfk evidence doctor`），采集结束立即回收 Chrome/Xvfb，需要时 `--clean-profile`。PR 保留原有改动内容，不写改动效果的文字描述；证据图片与 GIF 不入 git，改由 PR 描述/评论附件上传，`docs/evidence/<evidence-id>/README.md` 记录元数据、SHA-256 与链接。详见 [`.agents/skills/ui-evidence/SKILL.md`](.agents/skills/ui-evidence/SKILL.md) 与 [docs/evidence.md](docs/evidence.md)。
 - **PR 内容**：按 `.github/PULL_REQUEST_TEMPLATE.md`（由 `pfk init` 生成）组织改动内容、Before/After 与性能指标、验证、证据、剩余限制；不写效果文字描述。
+- **路径计划、缓存与复用（R2）**：`pfk verify plan --changed/--check` 与 `run --changed` 使用同一 `paths` 映射与保守回退，并报告 `config_sha256`/`source_tree_sha` 指纹与配置漂移。`--cache` 是 opt-in 内容寻址缓存：key 含检查定义、feature `env`、平台/Node/`pfk` 版本、`config_sha256`、`"inputs"` globs 匹配的受跟踪文件与 lockfile 摘要，只缓存 pass 到 `.task/cache/v1/<key>.json`；`--reuse` 仅复用未缓存 pass 且源码树（忽略 `.task/**`、`docs/**`、`state-machine-evidence/**`、`README.md`、`paths.ignore`）与配置指纹未变的既有结果；cached 命中在 manifest 标 `cached: true` 并引用来源 manifest，未传 `--allow-cached` 时为 `inconclusive`（exit 2）。最终交付证据仍用普通 `run` 的非 cached pass。`.task/cache/` 由 `pfk init` 忽略，CI 可用 `actions/cache@v4` 持久化。详见 [docs/verify.md](docs/verify.md)。
 - **上下文与预算**：`pfk context --type code|ui|docs|all` 按工单类型输出最小必读材料（不读取 skill references）；`verify.config.json` 的 `budgets` 可限制 `AGENTS.md`、全部 `SKILL.md` 合计与 `README.md` 的字节数，由 doctor 的 `文档字节预算` 检查。skills 的长内容在 `references/` 按需读取。
 - 不把 token、私钥、密码或私有内容写进仓库、日志、证据或 PR。
 
