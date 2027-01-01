@@ -7,7 +7,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const bin = join(root, 'dist', 'bin', process.platform === 'win32' ? 'pfk.exe' : 'pfk');
+const bin = join(root, 'dist', 'bin', process.platform === 'win32' ? 'pfk.cmd' : 'pfk');
 const e2eDir = join(root, '.task', 'e2e');
 
 function run(command, args, options = {}) {
@@ -18,6 +18,7 @@ function run(command, args, options = {}) {
     timeout: options.timeout ?? 120000,
     maxBuffer: 64 * 1024 * 1024,
     windowsHide: true,
+    shell: process.platform === 'win32' && /\.(cmd|bat)$/i.test(command),
   });
   if (result.error) throw result.error;
   return { code: result.status ?? 1, stdout: String(result.stdout ?? ''), stderr: String(result.stderr ?? '') };

@@ -1,7 +1,6 @@
 import { execFile, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { isSea } from 'node:sea';
 import { sha256 } from '../hash.js';
 import { formatFindings, lintRepository } from '../lint/no-comments.js';
 import { excerpt, pad2, safeSlug, stamp } from '../output.js';
@@ -105,7 +104,7 @@ export async function runDoctor(root: string): Promise<DoctorOutcome> {
     checks.push({ name, status: ok ? 'pass' : 'fail', detail: ok ? passDetail : failDetail });
   };
 
-  add('node >= 20.12', nodeSupportsRuntime(), process.version + (isSea() ? ' (standalone binary)' : ''), '需要 Node.js >= 20.12，当前 ' + process.version);
+  add('node >= 20.12', nodeSupportsRuntime(), process.version, '需要 Node.js >= 20.12，当前 ' + process.version);
 
   const gitVersion = await execResult('git', ['--version']);
   add('git 可用', gitVersion.code === 0, gitVersion.stdout.trim(), excerpt(gitVersion.stderr || gitVersion.stdout || 'git 无法执行'));
