@@ -1,0 +1,608 @@
+schema_version: 1
+acceptance:
+  kind: feature
+  id: r3-token-budget
+  title: "R3 token 与上下文预算优化：verify manifest 精简/artifact 策略/prune/context、evidence capture 与状态机 fragments"
+  ref: "PR 19"
+fragments:
+  exit-codes:
+    states:
+      - id: exit-0
+        label: "退出 0"
+        tone: success
+      - id: exit-1
+        label: "退出 1"
+        tone: danger
+machines:
+  - id: verify-r3-lifecycle
+    title: "verify run 生命周期：doctor、checks、artifact 策略、manifest v2、latest 与退出码"
+    audience: "AI 提交者 / 验收者"
+    summary: "R3 verify 主流程：doctor 校验配置、lint、文档预算与工作区，失败以 exit 2 inconclusive 结束；feature checks 后按 artifact 策略收集证据，manifest v2 对 pass 精简、对 fail 保留 excerpt，随后 latest 默认 brief、--full 全量并兼容旧 manifest，最终返回 0/1/2。"
+    initial: invoke
+    fragments: [exit-codes]
+    states:
+      - id: invoke
+        label: "pfk verify run"
+        note: "--feature/--all/--changed 选择入口；参数或配置非法先 exit 2；--changed 无命中 feature 时 exit 0"
+        tone: info
+      - id: arg-error
+        label: "参数/配置错误 exit 2"
+        note: "缺少运行目标、选项冲突、未知 feature 或配置解析失败；此时尚未创建证据目录，不写 manifest"
+        tone: danger
+      - id: doctor
+        label: "doctor 检查"
+        note: "node/git、verify.config.json、no-comment lint、文档字节预算（AGENTS/README/skills SKILL.md）、工作区干净；写 doctor.json"
+        tone: info
+      - id: inconclusive
+        label: "doctor 失败 inconclusive"
+        note: "任一 doctor 检查 fail 时 feature checks 不执行；产生 error 并进入 finally 落盘"
+        tone: warning
+      - id: checks
+        label: "feature checks"
+        note: "按 needs/group/maxParallel/failFast 调度；每个 check 写 checks 日志；pass 只记 name/status/durationMs"
+        tone: info
+      - id: checks-fail
+        label: "检查失败"
+        note: "exit 非 0、超时或非信号中断的失败 check；failFast 时不再派发，依赖被标 skip；仍进入 artifact 收集"
+        tone: danger
+      - id: artifacts
+        label: "artifact 策略"
+        note: "声明文件存在性；目录超过文件数/字节上限记 truncated 并停止遍历；单文件超过流式阈值标 streamed；logArtifacts 决定日志是否登记"
+        tone: info
+      - id: wrapup
+        label: "cleanup 与工作区复查"
+        note: "checks 与 artifact 均通过后（exit 0）执行 cleanup，再检查 git 工作区是否干净"
+        tone: info
+      - id: manifest
+        label: "manifest v2 落盘"
+        note: "finally 写 manifest/summary/latest/decisions；finish_condition 仅存 sha256 与 ref；pass check 精简，fail 保留 excerpt/exitCode/log；artifact_policy 记录阈值"
+        tone: info
+      - id: latest-brief
+        label: "latest 默认 brief"
+        note: "读取 latest.json 与 manifest：输出计数与 fail/skip 的 excerpt、log、exitCode；schema v1 旧 manifest 的 detail 字段兼容"
+        tone: info
+      - id: latest-full
+        label: "latest --full"
+        note: "输出完整 manifest 与 finish_condition：v2 从 verify.config.json 回填，schema v1 使用旧字段文本"
+        tone: info
+      - id: legacy-read
+        label: "旧 manifest 可读"
+        note: "schema_version=1 的 manifest 仍可读：兼容 worktreeClean/worktree_clean 与 finish_condition 文本"
+        tone: info
+      - id: interrupted
+        label: "信号中断 exit 130/143"
+        note: "SIGINT/SIGTERM 中止运行中子进程并以 130/143 结束；finally 仍写 manifest 并执行 cleanup；再次信号直接退出"
+        tone: warning
+      - id: exit-2
+        label: "退出 2"
+        note: "参数/配置错误或 doctor 失败（inconclusive）；inconclusive 仍写 manifest，参数错误不写"
+        tone: warning
+    transitions:
+      - from: invoke
+        to: arg-error
+        event: "参数或配置非法"
+        guard: "目标缺失、冲突或配置错"
+        action: "打印错误并返回 2"
+      - from: invoke
+        to: doctor
+        event: "启动 run"
+        guard: "参数与配置解析成功"
+      - from: arg-error
+        to: exit-2
+        event: "直接退出"
+        guard: "未写 manifest"
+      - from: doctor
+        to: inconclusive
+        event: "doctor 失败"
+        guard: "任一 doctor 检查 fail"
+      - from: inconclusive
+        to: manifest
+        event: "仍落盘"
+        guard: "inconclusive、exit 2"
+        action: "finally 写 manifest/summary/latest 与决策日志"
+      - from: doctor
+        to: checks
+        event: "doctor 全通过"
+        guard: "所有 doctor 检查 pass"
+      - from: checks
+        to: checks-fail
+        event: "check 失败"
+        guard: "exit 非 0 或超时"
+      - from: checks
+        to: artifacts
+        event: "checks 结束"
+        guard: "无 fail 且未中断"
+      - from: checks-fail
+        to: artifacts
+        event: "进入证据收集"
+        guard: "仍收集声明 artifact"
+      - from: checks
+        to: interrupted
+        event: "SIGINT/SIGTERM"
+        guard: "运行中收到终止信号"
+        action: "中止子进程，exit 130/143，finally 写 manifest"
+      - from: artifacts
+        to: wrapup
+        event: "进入收尾"
+        guard: "checks/artifact 通过"
+        action: "执行 cleanup 并复查工作区干净"
+      - from: artifacts
+        to: manifest
+        event: "失败仍落盘"
+        guard: "fail 或 artifact 缺失"
+        action: "finally 执行 cleanup 并写 manifest"
+      - from: wrapup
+        to: manifest
+        event: "收尾完成"
+        guard: "cleanup 后工作区干净"
+        action: "保留 exit 0"
+      - from: wrapup
+        to: manifest
+        event: "收尾发现脏工作区"
+        guard: "工作区不干净（exit 1）"
+        action: "记录 error 后写 manifest"
+      - from: manifest
+        to: exit-0
+        event: "verdict=pass"
+        guard: "exit 0"
+      - from: manifest
+        to: exit-1
+        event: "verdict=fail"
+        guard: "exit 1"
+      - from: manifest
+        to: exit-2
+        event: "verdict=inconclusive"
+        guard: "exit 2"
+      - from: manifest
+        to: latest-brief
+        event: "随后 verify latest"
+        guard: "默认 brief 或 --brief"
+        action: "输出计数与失败项摘要"
+      - from: manifest
+        to: latest-full
+        event: "随后 verify latest --full"
+        guard: "--full"
+      - from: latest-brief
+        to: legacy-read
+        event: "读取旧记录"
+        guard: "schema_version=1"
+      - from: latest-brief
+        to: exit-0
+        event: "读取完成"
+        guard: "verdict=pass"
+      - from: latest-brief
+        to: exit-1
+        event: "读取完成"
+        guard: "verdict 非 pass"
+      - from: latest-full
+        to: exit-0
+        event: "读取完成"
+        guard: "verdict=pass"
+      - from: latest-full
+        to: exit-1
+        event: "读取完成"
+        guard: "verdict 非 pass"
+      - from: legacy-read
+        to: exit-0
+        event: "旧 manifest 可读"
+        guard: "verdict=pass"
+      - from: legacy-read
+        to: exit-1
+        event: "旧 manifest 可读"
+        guard: "verdict 非 pass"
+    notes:
+      - "doctor 覆盖 node/git、verify.config.json、no-comment lint、文档字节预算（AGENTS/README/skills SKILL.md）与工作区干净；任一失败以 exit 2 inconclusive 结束且仍写 manifest。"
+      - "manifest schema_version=2：finish_condition 只存 sha256 与 ref；pass check 只留 name/status/durationMs/stages，fail 保留 excerpt/exitCode/log；artifact_policy 记录阈值与 log_artifacts。"
+      - "artifact 策略：目录超过文件数/字节上限时记录 truncated；单文件超过流式阈值时标记 streamed；--no-log-artifacts 或 logArtifacts=false 时日志仍落盘但不登记；声明文件缺失使 exit=1。"
+      - "--all/--changed 顺序运行多个 feature：inconclusive 立即停止、fail 继续、信号中断返回 130/143；--changed 无命中 feature 时 exit 0 且不写 manifest；--dry-run 只输出计划。"
+      - "latest 默认 brief（计数、失败项 excerpt 与日志路径），--full 输出完整 manifest 并回填 finish_condition（schema v1 manifest 用自带文本）；最新记录缺失时 exit 1。"
+      - "成功路径先执行 cleanup 再复查工作区干净；失败路径由 finally 补执行 cleanup 并写 manifest；SIGINT/SIGTERM 中止子进程且 finally 同样落盘。"
+  - id: verify-prune-context
+    title: "verify prune 与 context：证据保留策略与按工单类型裁剪上下文"
+    audience: "AI 提交者 / 验收者"
+    summary: "prune 扫描 .task/evidence，保护最近 N 个 run、latest 指向的 run 与最近一个 pass，删除其余目录并统计回收字节；context 按 code/ui/docs/all 选择内置 skill，拼接 AGENTS、verify.config.json 摘要与最新 manifest digest，以裁剪子 agent 上下文。"
+    initial: invoke
+    states:
+      - id: invoke
+        label: "pfk verify prune / context"
+        note: "两个独立子命令；prune 与 context 成功均以 exit 0 结束"
+        tone: info
+      - id: prune-invalid
+        label: "prune 参数非法 exit 2"
+        note: "额外参数或 --keep 不是 0 到 100000 的整数；打印错误并返回 2"
+        tone: danger
+      - id: prune-scan
+        label: "扫描证据目录"
+        note: "遍历 .task/evidence 子目录；started_at 取 manifest，缺失用目录 mtime；按 startedAt 与名称倒序排序"
+        tone: info
+      - id: prune-protect
+        label: "计算保护集合"
+        note: "保护 = 最近 N 个 run（默认 10）+ latest.json 的 run_id（缺失由 manifest 路径推出）+ 最近一个 verdict=pass 的 run"
+        tone: info
+      - id: prune-preview
+        label: "--dry-run 仅报告"
+        note: "不删除目录，仍统计 deleted 与 directoryBytes 计算的 reclaimed_bytes"
+        tone: info
+      - id: prune-delete
+        label: "删除未保护目录"
+        note: "rmSync 递归删除未保护的 run 目录并累计 reclaimed_bytes"
+        tone: info
+      - id: ctx-invalid
+        label: "context 参数非法 exit 2"
+        note: "未知 --type 或存在多余参数；打印错误并返回 2"
+        tone: danger
+      - id: ctx-code
+        label: "code 类型 skills"
+        note: "选择 verify、no-comment-lint、state-machine-evidence"
+        tone: info
+      - id: ctx-ui
+        label: "ui 类型 skills"
+        note: "选择 verify、no-comment-lint、ui-evidence"
+        tone: info
+      - id: ctx-docs
+        label: "docs 类型 skills"
+        note: "选择 verify、no-comment-lint"
+        tone: info
+      - id: ctx-all
+        label: "all 类型 skills"
+        note: "选择 verify、no-comment-lint、state-machine-evidence、ui-evidence"
+        tone: info
+      - id: ctx-digest
+        label: "组装上下文与 digest"
+        note: "拼接 AGENTS.md、所选 SKILL.md（优先仓库已安装版本，缺失回退内置）、verify.config.json 摘要与最新 manifest digest；manifest 缺失输出 found=false"
+        tone: info
+      - id: exit-0
+        label: "成功退出 0"
+        note: "prune 输出 kept/deleted/reclaimed_bytes；context 输出正文与 context_bytes，--json 给各段字节数"
+        tone: success
+    transitions:
+      - from: invoke
+        to: prune-invalid
+        event: "prune 参数非法"
+        guard: "keep 非法或参数多余"
+        action: "打印错误并返回 2"
+      - from: invoke
+        to: prune-scan
+        event: "pfk verify prune"
+        guard: "--keep 合法或未提供"
+      - from: invoke
+        to: ctx-invalid
+        event: "context 参数非法"
+        guard: "未知 --type 或多余参数"
+        action: "打印错误并返回 2"
+      - from: invoke
+        to: ctx-code
+        event: "pfk context"
+        guard: "默认或 --type code"
+      - from: invoke
+        to: ctx-ui
+        event: "pfk context --type ui"
+        guard: "将 --type 解析为 ui"
+      - from: invoke
+        to: ctx-docs
+        event: "pfk context --type docs"
+        guard: "将 --type 解析为 docs"
+      - from: invoke
+        to: ctx-all
+        event: "pfk context --type all"
+        guard: "将 --type 解析为 all"
+      - from: prune-scan
+        to: prune-protect
+        event: "扫描完成"
+        guard: "runs 可为空"
+      - from: prune-protect
+        to: prune-preview
+        event: "--dry-run"
+        guard: "dryRun=true"
+      - from: prune-protect
+        to: prune-delete
+        event: "实际清理"
+        guard: "dryRun=false"
+      - from: prune-preview
+        to: exit-0
+        event: "输出计划"
+        guard: "exit 0"
+      - from: prune-delete
+        to: exit-0
+        event: "输出结果"
+        guard: "exit 0"
+      - from: ctx-code
+        to: ctx-digest
+        event: "组装上下文"
+      - from: ctx-ui
+        to: ctx-digest
+        event: "组装上下文"
+      - from: ctx-docs
+        to: ctx-digest
+        event: "组装上下文"
+      - from: ctx-all
+        to: ctx-digest
+        event: "组装上下文"
+      - from: ctx-digest
+        to: exit-0
+        event: "输出上下文"
+        guard: "exit 0（失败降级输出）"
+    notes:
+      - "prune 默认 keep=10；排序按 manifest.started_at（缺失用目录 mtime）与名称倒序，--keep 需为 0 到 100000 的整数。"
+      - "保护集 = 最近 N 个 run + latest.json 指向的 run + 最近一个 pass；--dry-run 只报告 kept/deleted 与 reclaimed_bytes。"
+      - "context 默认 --type code；skill 列表：code=verify+no-comment-lint+state-machine-evidence，ui=verify+no-comment-lint+ui-evidence，docs=verify+no-comment-lint，all=四个。"
+      - "context 的 SKILL.md 优先读仓库 .agents/skills/name/SKILL.md，缺失回退内置；--json 输出正文各段字节数与 manifest digest。"
+      - "最新 manifest 缺失或损坏时 digest 输出 found=false；verify.config.json 读取失败只写错误文本，不影响退出码。"
+      - "prune 成功始终 exit 0（即使 runs 为空）；prune 与 context 的参数错误都以 exit 2 结束。"
+  - id: evidence-capture
+    title: "pfk evidence capture：旗标校验、可选采集、finally 回收与退出码"
+    audience: "AI 提交者 / 验收者"
+    summary: "capture 先校验 URL、目录与旗标依赖，错误以 exit 2 结束；通过后启动 Xvfb 与 Chrome 会话，按 steps、shot、record、gif 顺序执行可选采集；任一操作异常仍进入 finally 回收会话，按残留进程与 profile 清理结果返回 0/1。"
+    initial: invoke
+    fragments: [exit-codes]
+    states:
+      - id: invoke
+        label: "pfk evidence capture"
+        note: "解析 URL、目录、尺寸/位置、等待时间、工具覆盖与可选采集旗标"
+        tone: info
+      - id: flag-error
+        label: "旗标错误 exit 2"
+        note: "缺 --url/--dir、--gif 缺 --record、--fps/--record-dir/--record-steps 缺 --record、--gif-* 缺 --gif、--crop 缺 --shot 或存在多余参数"
+        tone: danger
+      - id: value-error
+        label: "取值错误 exit 1"
+        note: "crop、数值解析失败或越界（record 非正数、fps 超 120、gif-fps 非正等）在启动参数求值或启动阶段抛出，外层 catch 返回 1"
+        tone: danger
+      - id: start
+        label: "启动 Xvfb 与 Chrome 会话"
+        note: "startSession 创建专属 profile、启动 Xvfb 与非 headless Chrome，等待窗口并 settle"
+        tone: info
+      - id: start-failed
+        label: "启动失败 exit 1"
+        note: "startSession 抛错（Xvfb/Chrome 启动失败、等待窗口超时等）；尚未进入 finally，外层 catch 返回 1"
+        tone: danger
+      - id: handle-steps
+        label: "处理 --steps"
+        note: "提供步骤文件时用 xdotool 执行真实输入与截图步骤；未提供则跳过"
+        tone: info
+      - id: handle-shot
+        label: "处理 --shot"
+        note: "提供时用 XGetImage 截窗口；--crop 只能与 --shot 一起使用"
+        tone: info
+      - id: handle-record
+        label: "处理 --record"
+        note: "提供时按 --fps 采样帧与 metrics；--record-dir 与 --record-steps 只能与 --record 一起使用"
+        tone: info
+      - id: handle-gif
+        label: "处理 --gif"
+        note: "仅在 --record 成功后从帧目录编码 GIF；--gif-fps/--gif-width/--gif-colors 只能与 --gif 一起使用"
+        tone: info
+      - id: work-error
+        label: "采集异常"
+        note: "steps、shot、record、gif 任一抛错即记录 workError，后续采集阶段不再执行，转入 finally 回收"
+        tone: danger
+      - id: stop
+        label: "finally：stopSession"
+        note: "停止本会话的 Chrome 与 Xvfb 并等待回收；remaining 非空则 ok=false；stop 抛错记 stopError"
+        tone: info
+      - id: profile-clean
+        label: "--clean-profile 删除 profile"
+        note: "仅当 cleanProfile 且 stop.ok 且 session 有 profileDir 时 rmSync；删除失败记 profileError"
+        tone: info
+    transitions:
+      - from: invoke
+        to: flag-error
+        event: "旗标校验失败"
+        guard: "缺必需旗标或依赖冲突"
+        action: "usageError 打印并返回 2，不启动会话"
+      - from: invoke
+        to: value-error
+        event: "取值解析失败"
+        guard: "crop 或数值非法、越界"
+        action: "外层 catch 打印并返回 1"
+      - from: invoke
+        to: start
+        event: "旗标通过"
+        guard: "--url/--dir 合法"
+      - from: start
+        to: start-failed
+        event: "启动异常"
+        guard: "startSession 抛错"
+        action: "外层 catch 返回 1"
+      - from: start
+        to: handle-steps
+        event: "开始采集"
+        guard: "提供任一采集旗标"
+      - from: start
+        to: stop
+        event: "无可选采集"
+        guard: "未提供采集旗标"
+      - from: handle-steps
+        to: handle-shot
+        event: "进入下一阶段"
+        guard: "steps 成功或未提供"
+      - from: handle-shot
+        to: handle-record
+        event: "进入下一阶段"
+        guard: "shot 成功或未提供"
+      - from: handle-record
+        to: handle-gif
+        event: "进入下一阶段"
+        guard: "record 成功或未提供"
+      - from: handle-gif
+        to: stop
+        event: "采集结束"
+        guard: "gif 成功或未提供"
+      - from: handle-steps
+        to: work-error
+        event: "steps 抛错"
+      - from: handle-shot
+        to: work-error
+        event: "shot 抛错"
+      - from: handle-record
+        to: work-error
+        event: "record 抛错"
+      - from: handle-gif
+        to: work-error
+        event: "gif 抛错"
+      - from: work-error
+        to: stop
+        event: "finally 回收"
+        guard: "仍执行 stopSession"
+      - from: stop
+        to: profile-clean
+        event: "满足清理条件"
+        guard: "cleanProfile 且 ok"
+      - from: stop
+        to: exit-0
+        event: "回收完成"
+        guard: "无错误且无残留"
+      - from: stop
+        to: exit-1
+        event: "回收失败"
+        guard: "有错误或有残留"
+      - from: profile-clean
+        to: exit-0
+        event: "清理完成"
+        guard: "无错误且删除成功"
+      - from: profile-clean
+        to: exit-1
+        event: "清理失败"
+        guard: "有错误或删除失败"
+    notes:
+      - "capture 启动前校验：缺 --url/--dir、--gif 缺 --record、--fps/--record-dir/--record-steps 缺 --record、--gif-* 缺 --gif、--crop 缺 --shot、多余参数，均以 exit 2 结束。"
+      - "数值或 crop 解析失败、record 非正数、fps 大于 120、gif-fps 非正等在启动参数求值或启动阶段抛出，外层 catch 以 exit 1 结束。"
+      - "可选阶段顺序固定为 --steps、--shot、--record、--gif；未提供的阶段直接跳过。"
+      - "采集异常进入 work-error 后仍由 finally 执行 stopSession；--clean-profile 只在 stop.ok 时删除本次 profile。"
+      - "stop 失败、仍有残留进程、workError 或 profile 删除失败使 capture 以 exit 1 结束；全部成功 exit 0 并输出摘要或 JSON。"
+      - "单独的 pfk evidence stop 支持 --clean-profile，同样只在 stop.ok 时删除 profile；删除失败直接走外层 catch 以 exit 1 结束。"
+  - id: state-machine-fragments
+    title: "pfk state-machine：fragments 合并、图校验、validate/render 与 digest"
+    audience: "AI 提交者 / 验收者"
+    summary: "acceptance.yaml 先解析 YAML/JSON 并做严格 schema 校验（允许 fragments、拒绝未知字段），再按引用顺序合并片段并校验数量上限，最后做图可达性与重复校验；validate 通过退出 0，render 生成 SVG、PNG、evidence.json、验收页与画廊，--json 只输出紧凑 digest。"
+    initial: invoke
+    states:
+      - id: invoke
+        label: "pfk state-machine"
+        note: "子命令 validate/render/template；--root 决定验收根（默认 state-machine-evidence/acceptance）"
+        tone: info
+      - id: template-out
+        label: "template 输出起始 YAML"
+        note: "支持 feature/issue/pr；--id 默认 kind-demo；输出只含 schema_version、acceptance 与最小主流程，不含注释"
+        tone: success
+      - id: template-error
+        label: "template 参数错误"
+        note: "未知模板 exit 2；参数个数不为 1 或 id 不合法 exit 1"
+        tone: danger
+      - id: missing-input
+        label: "输入文件不存在/参数错误"
+        note: "validate/render 需要且只接受一个 acceptance.yaml 路径；文件不存在 exit 1"
+        tone: danger
+      - id: render-input-error
+        label: "render 输入越界 exit 1"
+        note: "render 输入必须位于验收根内且为普通文件；越界或非文件 exit 1（validate 不做根目录检查）"
+        tone: danger
+      - id: parse-schema
+        label: "解析 YAML 并做 schema 校验"
+        note: "YAML/JSON 解析后按严格 schema 校验：fragments 字段允许、未知字段拒绝、枚举/长度/引用上限检查"
+        tone: info
+      - id: schema-error
+        label: "解析或 schema 失败 exit 1"
+        note: "逐条列出问题：YAML 解析失败、schema_version 非 1、未知字段、坏枚举、fragments 引用超过 8 个等"
+        tone: danger
+      - id: resolve-merge
+        label: "合并 fragments"
+        note: "按 machines[].fragments 顺序拼接片段 states/transitions/notes，再接机器自有内容；合并后片段内容在前"
+        tone: info
+      - id: resolve-error
+        label: "片段引用/合并超限 exit 1"
+        note: "引用未定义片段；合并后状态少于 2 或多于 16、迁移少于 1 或多于 40、notes 多于 6"
+        tone: danger
+      - id: graph-validate
+        label: "图校验"
+        note: "机器 id 不重复、状态 id 不重复、initial 存在、迁移端点存在、迁移不重复、所有状态从 initial 可达"
+        tone: info
+      - id: graph-error
+        label: "图校验失败 exit 1"
+        note: "重复/缺失/不可达问题逐条输出"
+        tone: danger
+      - id: validate-ok
+        label: "validate 通过 exit 0"
+        note: "打印验收类型、id、机器数量与每张图的状态/迁移数；不写文件"
+        tone: success
+      - id: render
+        label: "render 渲染与落盘"
+        note: "生成 machine-id.svg、2 倍 PNG、evidence.json、验收页与 acceptance/index.html 画廊；清理不在当前定义内的旧图"
+        tone: info
+      - id: render-digest
+        label: "render --json digest"
+        note: "stdout 只有一行 JSON：acceptance、machines、artifacts（bytes/sha256/尺寸）、evidence.sha256、source.sha256、totalBytes；画廊告警走 stderr"
+        tone: info
+      - id: render-human
+        label: "默认人类摘要"
+        note: "打印验收名称、每图 SVG/PNG 字节数与截断哈希、验收页、证据记录与画廊路径"
+        tone: info
+      - id: render-done
+        label: "render 完成 exit 0"
+        note: "PNG/SVG/HTML 不入 git；acceptance.yaml、evidence.json 与 README 入库"
+        tone: success
+    transitions:
+      - from: invoke
+        to: template-out
+        event: "template feature|issue|pr"
+        guard: "模板名合法且 --id 合法"
+      - from: invoke
+        to: template-error
+        event: "template 参数非法"
+        guard: "未知模板或参数错误"
+      - from: invoke
+        to: missing-input
+        event: "输入缺失"
+        guard: "参数错或文件不存在"
+      - from: invoke
+        to: render-input-error
+        event: "render 输入越界"
+        guard: "越界或非普通文件"
+      - from: invoke
+        to: parse-schema
+        event: "validate/render 读取定义"
+        guard: "输入存在"
+      - from: parse-schema
+        to: schema-error
+        event: "解析或 schema 失败"
+      - from: parse-schema
+        to: resolve-merge
+        event: "schema 通过"
+      - from: resolve-merge
+        to: resolve-error
+        event: "片段引用或合并超限"
+      - from: resolve-merge
+        to: graph-validate
+        event: "合并通过"
+      - from: graph-validate
+        to: graph-error
+        event: "图校验失败"
+      - from: graph-validate
+        to: validate-ok
+        event: "子命令 validate"
+        guard: "图校验通过"
+      - from: graph-validate
+        to: render
+        event: "子命令 render"
+        guard: "图校验通过"
+      - from: render
+        to: render-digest
+        event: "--json"
+      - from: render
+        to: render-human
+        event: "默认输出"
+      - from: render-digest
+        to: render-done
+        event: "输出 digest"
+        guard: "exit 0"
+      - from: render-human
+        to: render-done
+        event: "输出摘要"
+        guard: "exit 0"
+    notes:
+      - "fragments 先按 machines[].fragments 顺序展开，再拼接机器自有 states/transitions/notes；片段可含 states/transitions/notes，未知字段被拒绝。"
+      - "合并后每图 2 到 16 个状态、1 到 40 条迁移、notes 最多 6 条；单机最多引用 8 个片段；未知片段、重复状态/迁移、initial 不存在与不可达状态都报错。"
+      - "validate 只校验并打印机器摘要；render 只接受验收根内的文件，写出 machine-id.svg、2 倍 PNG、evidence.json、验收页与画廊，并清理旧图。"
+      - "render --json 只输出一行 digest（artifacts 的 bytes/sha256/尺寸、evidence 与 source 哈希、totalBytes）；不带 --json 输出人类摘要；画廊读取旧 evidence.json 失败仅告警。"
+      - "template 输出不含注释的最小 YAML，--id 默认 kind-demo；未知模板 exit 2，非法 id 或参数个数 exit 1。"
+      - "acceptance.yaml 不得含 YAML 注释（pfk lint 会报）；PNG/SVG/HTML 不入 git，由 PR 附件承载。"

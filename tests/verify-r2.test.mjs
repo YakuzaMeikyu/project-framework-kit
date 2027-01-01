@@ -130,7 +130,7 @@ test('manifests record commit, source tree and config fingerprints while docs an
   const outcome = await runFeature({ root, feature: 'demo' });
   assert.equal(outcome.exitCode, 0, JSON.stringify(outcome.manifest, null, 2));
   const manifest = outcome.manifest;
-  assert.equal(manifest.schema_version, 1);
+  assert.equal(manifest.schema_version, 2);
   assert.equal(manifest.git_sha, git(root, 'rev-parse', 'HEAD'));
   assert.equal(manifest.source_tree_sha, firstSource);
   assert.equal(manifest.config_sha256, firstConfig);
@@ -202,7 +202,7 @@ test('run --reuse reuses a pass for docs-only commits, requires --allow-cached a
   const cachedCheck = second.checks.find((check) => check.name === 'demo-check');
   assert.equal(cachedCheck.status, 'pass');
   assert.equal(cachedCheck.cached, true);
-  assert.ok(existsSync(join(root, cachedCheck.log)));
+  assert.ok(second.artifacts.some((artifact) => artifact.path.endsWith('-demo-check.log')));
   assert.equal(second.checks.find((check) => check.name === 'node >= 20.12').cached, undefined);
   assert.equal(readCount(root), 1);
 

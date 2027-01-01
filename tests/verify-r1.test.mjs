@@ -98,6 +98,7 @@ test('schema v1 accepts consumer stageReports and v2 adds paths, needs, group, e
   const v2 = parseVerifyConfig(JSON.stringify({
     schemaVersion: 2,
     doctor: { lint: false },
+    budgets: { agents: 4096, skills: 20000, readme: 14000 },
     paths: {
       ignore: ['docs/**'],
       rules: [{ pattern: 'src/**', features: ['flow'] }],
@@ -113,17 +114,22 @@ test('schema v1 accepts consumer stageReports and v2 adds paths, needs, group, e
         stageReports: ['.task/flow/report.json'],
         paths: ['scripts/**'],
         execution: { maxParallel: 3, failFast: false },
+        logArtifacts: false,
       },
     },
   }));
   assert.equal(v2.schemaVersion, 2);
   assert.equal(v2.doctor.lint, false);
+  assert.deepEqual(v2.budgets, { agents: 4096, skills: 20000, readme: 14000 });
   assert.deepEqual(v2.paths.ignore, ['docs/**']);
   assert.deepEqual(v2.paths.baseRefs, ['origin/main']);
   assert.deepEqual(v2.features.flow.checks[0], { name: 'a', run: 'echo a', needs: [], group: 'shared' });
   assert.deepEqual(v2.features.flow.checks[1].needs, ['a']);
   assert.deepEqual(v2.features.flow.execution, { maxParallel: 3, failFast: false });
   assert.deepEqual(v2.features.flow.paths, ['scripts/**']);
+  assert.equal(v2.features.flow.logArtifacts, false);
+  assert.equal(v1.features.flow.logArtifacts, true);
+  assert.deepEqual(v1.budgets, {});
 
   const v2Defaults = parseVerifyConfig(JSON.stringify({
     schemaVersion: 2,
@@ -131,6 +137,8 @@ test('schema v1 accepts consumer stageReports and v2 adds paths, needs, group, e
   }));
   assert.equal(v2Defaults.doctor.lint, true);
   assert.deepEqual(v2Defaults.features.f.execution, { maxParallel: 1, failFast: true });
+  assert.deepEqual(v2Defaults.features.f.logArtifacts, true);
+  assert.deepEqual(v2Defaults.budgets, {});
   assert.deepEqual(v2Defaults.paths.baseRefs, ['wechat/main', 'origin/main', 'main']);
 });
 
@@ -151,6 +159,11 @@ test('config strictness rejects unknown keys, v2-only fields in v1, bad needs gr
     [{ schemaVersion: 2, paths: { rules: [{ pattern: 'x', features: ['ghost'] }] }, features: { f: base } }, /未声明的 feature/],
     [{ schemaVersion: 2, features: { f: { ...base, execution: { maxParallel: 0 } } } }, /maxParallel|greater than/],
     [{ schemaVersion: 1, features: { f: { ...base, checks: [{ name: 'a', run: 'x', group: 'g' }] } } }, /group|Unrecognized/],
+    [{ schemaVersion: 1, budgets: { readme: 100 }, features: { f: base } }, /budgets|Unrecognized/],
+    [{ schemaVersion: 1, features: { f: { ...base, logArtifacts: false } } }, /logArtifacts|Unrecognized/],
+    [{ schemaVersion: 2, budgets: { unknown: 100 }, features: { f: base } }, /Unrecognized/],
+    [{ schemaVersion: 2, budgets: { readme: 0 }, features: { f: base } }, /readme|greater than/],
+    [{ schemaVersion: 2, features: { f: { ...base, logArtifacts: 'no' } } }, /logArtifacts|boolean/],
   ];
   for (const [config, pattern] of rejected) {
     assert.throws(
@@ -215,51 +228,71 @@ test('changed path selection matches consumer filter semantics', () => {
 });
 
 test('v2 parallel execution runs independent checks concurrently and respects maxParallel', { skip: process.platform === 'win32' }, async (t) => {
-  const sleep = (ms) => "node -e \"setTimeout(() => {}, " + ms + ")\"";
+  const timedSleep = (label, ms) => nodeEval(
+    "const fs=require('node:fs');" +
+    "const log=(kind)=>fs.appendFileSync('.task/timing.log',JSON.stringify({label:" + JSON.stringify(label) + ",kind,at:Date.now()})+'\\n');" +
+    "log('start');setTimeout(()=>{log('end')}," + ms + ")",
+  );
   const root = makeRepo(t, {
     schemaVersion: 2,
     features: {
       parallel: {
         finishCondition: 'two independent checks overlap',
         checks: [
-          { name: 'a', run: sleep(700) },
-          { name: 'b', run: sleep(700) },
+          { name: 'a', run: timedSleep('parallel-a', 700) },
+          { name: 'b', run: timedSleep('parallel-b', 700) },
         ],
         execution: { maxParallel: 2 },
       },
       limited: {
         finishCondition: 'four checks run two at a time',
         checks: [
-          { name: 'a', run: sleep(350) },
-          { name: 'b', run: sleep(350) },
-          { name: 'c', run: sleep(350) },
-          { name: 'd', run: sleep(350) },
+          { name: 'a', run: timedSleep('limited-a', 350) },
+          { name: 'b', run: timedSleep('limited-b', 350) },
+          { name: 'c', run: timedSleep('limited-c', 350) },
+          { name: 'd', run: timedSleep('limited-d', 350) },
         ],
         execution: { maxParallel: 2 },
       },
       serial: {
         finishCondition: 'default remains serial',
         checks: [
-          { name: 'a', run: sleep(250) },
-          { name: 'b', run: sleep(250) },
+          { name: 'a', run: timedSleep('serial-a', 250) },
+          { name: 'b', run: timedSleep('serial-b', 250) },
         ],
       },
     },
   });
   const sumDurations = (manifest) => manifest.checks.filter((check) => ['a', 'b', 'c', 'd'].includes(check.name)).reduce((total, check) => total + check.durationMs, 0);
+  const peakFromTiming = () => {
+    const events = [];
+    const entries = readFileSync(join(root, '.task', 'timing.log'), 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+    for (const entry of entries) events.push([entry.at, entry.kind === 'start' ? 1 : -1]);
+    events.sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]));
+    let current = 0;
+    let peak = 0;
+    for (const [, delta] of events) {
+      current += delta;
+      peak = Math.max(peak, current);
+    }
+    return peak;
+  };
+  rmSync(join(root, '.task', 'timing.log'), { force: true });
   const parallel = await runFeature({ root, feature: 'parallel' });
   assert.equal(parallel.exitCode, 0);
-  assert.equal(peakConcurrency(parallel.manifest.checks), 2);
+  assert.equal(peakFromTiming(), 2);
   assert.ok(parallel.manifest.durationMs < sumDurations(parallel.manifest) - 250, 'parallel duration ' + parallel.manifest.durationMs + ' sum ' + sumDurations(parallel.manifest));
 
+  rmSync(join(root, '.task', 'timing.log'), { force: true });
   const limited = await runFeature({ root, feature: 'limited' });
   assert.equal(limited.exitCode, 0);
-  assert.equal(peakConcurrency(limited.manifest.checks), 2);
+  assert.equal(peakFromTiming(), 2);
   assert.ok(limited.manifest.durationMs < sumDurations(limited.manifest) - 250, 'limited duration ' + limited.manifest.durationMs + ' sum ' + sumDurations(limited.manifest));
 
+  rmSync(join(root, '.task', 'timing.log'), { force: true });
   const serial = await runFeature({ root, feature: 'serial' });
   assert.equal(serial.exitCode, 0);
-  assert.equal(peakConcurrency(serial.manifest.checks), 1);
+  assert.equal(peakFromTiming(), 1);
   assert.ok(serial.manifest.durationMs >= sumDurations(serial.manifest), 'serial duration ' + serial.manifest.durationMs);
 });
 
@@ -294,8 +327,8 @@ test('needs DAG skips downstream after failure and failFast=false still runs ind
   assert.equal(byName['root-fail'].status, 'fail');
   assert.equal(byName.child.status, 'skip');
   assert.equal(byName.leaf.status, 'skip');
-  assert.match(byName.child.detail, /root-fail/);
-  assert.match(byName.leaf.detail, /child/);
+  assert.match(byName.child.excerpt, /root-fail/);
+  assert.match(byName.leaf.excerpt, /child/);
   assert.equal(byName.independent.status, 'pass');
   assert.equal(existsSync(join(root, '.task', 'child.txt')), false);
   assert.equal(existsSync(join(root, '.task', 'leaf.txt')), false);
@@ -408,19 +441,23 @@ test('structured manifest fields, artifact copies, summary.md and latest metadat
   assert.equal(manifest.note, 'r1 unit');
   assert.equal(manifest.summary, '.task/evidence/' + manifest.run_id + '/summary.md');
   assert.ok(existsSync(join(root, manifest.summary)));
+  assert.equal(manifest.schema_version, 2);
+  assert.equal(manifest.finish_condition, undefined);
+  assert.equal(manifest.finish_condition_ref, 'verify.config.json#features.demo.finishCondition');
+  assert.equal(manifest.finish_condition_sha256.length, 64);
   const make = manifest.checks.find((check) => check.name === 'make');
   const noop = manifest.checks.find((check) => check.name === 'noop');
   for (const check of [make, noop]) {
-    assert.ok(!Number.isNaN(Date.parse(check.startedAt)));
+    assert.deepEqual(Object.keys(check).sort(), ['durationMs', 'name', 'status']);
     assert.equal(typeof check.durationMs, 'number');
-    assert.equal(check.exitCode, 0);
-    assert.equal(check.signal, null);
-    assert.ok(check.log);
-    assert.ok(existsSync(join(root, check.log)));
+    assert.equal(check.status, 'pass');
   }
   const doctorCheck = manifest.checks.find((check) => check.name.startsWith('node >='));
-  assert.ok(!Number.isNaN(Date.parse(doctorCheck.startedAt)));
+  assert.deepEqual(Object.keys(doctorCheck).sort(), ['durationMs', 'name', 'status']);
   assert.equal(typeof doctorCheck.durationMs, 'number');
+  assert.ok(manifest.artifacts.some((artifact) => artifact.path.includes('/checks/') && artifact.path.endsWith('-make.log')));
+  assert.ok(manifest.artifact_policy);
+  assert.equal(manifest.artifact_policy.log_artifacts, true);
   const outArtifact = manifest.artifacts.find((artifact) => artifact.path === '.task/out.txt');
   assert.equal(outArtifact.bytes, 5);
   assert.equal(outArtifact.size, 5);
@@ -538,7 +575,22 @@ test('CLI list, run --all, latest --brief/--json and NDJSON events', async (t) =
   assert.match(brief.stdout, /checks: \d+ pass \/ 0 fail \/ 0 skip/);
   const latestJson = JSON.parse((await spawnPfk(['verify', 'latest', '--json'], { cwd: root })).stdout);
   assert.equal(latestJson.feature, 'gamma');
-  assert.ok(Array.isArray(latestJson.checks));
+  assert.equal(typeof latestJson.checks.pass, 'number');
+  assert.equal(latestJson.checks.fail, 0);
+  assert.ok(latestJson.finish_condition_sha256);
+  assert.equal(latestJson.finish_condition_ref, 'verify.config.json#features.gamma.finishCondition');
+  const latestText = await spawnPfk(['verify', 'latest'], { cwd: root });
+  assert.equal(latestText.code, 0);
+  assert.ok(!latestText.stdout.includes('  PASS '));
+  assert.match(latestText.stdout, /checks: \d+ pass \/ 0 fail \/ 0 skip/);
+  const latestFull = await spawnPfk(['verify', 'latest', '--full', '--json'], { cwd: root });
+  const fullJson = JSON.parse(latestFull.stdout);
+  assert.equal(fullJson.feature, 'gamma');
+  assert.ok(Array.isArray(fullJson.manifest.checks));
+  assert.equal(fullJson.finish_condition, 'gamma passes');
+  const latestFullText = await spawnPfk(['verify', 'latest', '--full'], { cwd: root });
+  assert.match(latestFullText.stdout, /finish_condition: gamma passes/);
+  assert.match(latestFullText.stdout, /  PASS g — /);
 
   const failRun = await spawnPfk(['verify', 'run', '--feature', 'beta'], { cwd: root });
   assert.equal(failRun.code, 1);

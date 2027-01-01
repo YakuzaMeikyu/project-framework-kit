@@ -6,7 +6,7 @@ import { VERSION } from '../version.js';
 import type { VerifyFeature } from './config.js';
 import { configSha256, indexEntries, stableStringify } from './fingerprint.js';
 import { normalizePath, patternToRegExp } from './paths.js';
-import type { Artifact, Check, Manifest } from './runner.js';
+import type { Artifact, Check, Manifest, ManifestCheck } from './runner.js';
 
 export const ARTIFACT_CHECK_NAME = 'artifacts: 声明的证据文件存在';
 export const CLEAN_CHECK_NAME = '工作区干净（运行后）';
@@ -170,7 +170,7 @@ export function loadSourceManifest(root: string, manifestRelative: string): Mani
   return parseManifestFile(root, manifestRelative);
 }
 
-export function extractFeatureChecks(manifest: Manifest): Check[] {
+export function extractFeatureChecks(manifest: Manifest): ManifestCheck[] {
   let doctorCount = typeof manifest.doctor_check_count === 'number' ? manifest.doctor_check_count : 0;
   if (typeof manifest.doctor_check_count !== 'number') {
     doctorCount = 0;
@@ -252,16 +252,27 @@ export function materializeCachedChecks(root: string, runId: string, manifest: M
   for (let index = 0; index < featureChecks.length; index++) {
     const check = featureChecks[index];
     if (check.status !== 'pass') return { error: '来源 check 不是 pass: ' + check.name };
-    if (!check.log) return { error: '来源 check 缺少日志: ' + check.name };
-    const sourceLog = resolve(root, check.log);
-    if (!existsSync(sourceLog)) return { error: '来源日志缺失: ' + check.log };
+    const sourceLogRelative = typeof check.log === 'string' && check.log
+      ? check.log
+      : '.task/evidence/' + manifest.run_id + '/checks/' + pad2(index + 1) + '-' + safeSlug(check.name) + '.log';
+    const sourceLog = resolve(root, sourceLogRelative);
+    if (!existsSync(sourceLog)) return { error: '来源日志缺失: ' + sourceLogRelative };
     const logRelative = '.task/evidence/' + runId + '/checks/' + pad2(index + 1) + '-' + safeSlug(check.name) + '.log';
     const logFull = join(root, logRelative);
     mkdirSync(join(logFull, '..'), { recursive: true });
     cpSync(sourceLog, logFull);
     const data = readFileSync(logFull);
     artifacts.push({ path: logRelative, sha256: sha256(data), bytes: data.length, size: data.length });
-    checks.push({ ...check, log: logRelative, cached: true });
+    checks.push({
+      name: check.name,
+      status: check.status,
+      detail: typeof check.excerpt === 'string' && check.excerpt ? check.excerpt : (check.durationMs ?? 0) + 'ms',
+      durationMs: check.durationMs ?? 0,
+      ...(check.exitCode !== undefined ? { exitCode: check.exitCode } : {}),
+      ...(Array.isArray(check.stages) && check.stages.length > 0 ? { stages: check.stages } : {}),
+      log: logRelative,
+      cached: true,
+    });
   }
   return { checks, artifacts };
 }

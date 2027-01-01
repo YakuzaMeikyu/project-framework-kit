@@ -9,6 +9,7 @@ import { renderAcceptanceFile } from '../src/state-machine/evidence.ts';
 import { renderMachineSvg } from '../src/state-machine/render.ts';
 import { buildGallery } from '../src/state-machine/gallery.ts';
 import { startGalleryServer } from '../src/state-machine/view.ts';
+import { runStateMachine } from '../src/commands/state-machine.ts';
 
 function sha256(data) {
   return createHash('sha256').update(data).digest('hex');
@@ -74,6 +75,22 @@ function writeDoc(root, dirName, doc) {
   const input = join(dir, 'acceptance.yaml');
   writeFileSync(input, JSON.stringify(doc, null, 2), 'utf8');
   return { dir, input };
+}
+
+async function captureConsole(fn) {
+  const logs = [];
+  const errors = [];
+  const originalLog = console.log;
+  const originalError = console.error;
+  console.log = (...parts) => logs.push(parts.join(' '));
+  console.error = (...parts) => errors.push(parts.join(' '));
+  try {
+    const code = await fn();
+    return { code, stdout: logs.join('\n'), stderr: errors.join('\n') };
+  } finally {
+    console.log = originalLog;
+    console.error = originalError;
+  }
 }
 
 test('schema fills defaults and accepts JSON/YAML text', () => {
@@ -257,4 +274,215 @@ test('gallery preview only serves GET/HEAD inside its root', async (t) => {
   assert.equal(denied.status, 405);
   const escaped = await fetch(server.url + '..%2F..%2Fpackage.json');
   assert.equal(escaped.status, 403);
+});
+
+const FRAGMENT_YAML = `schema_version: 1
+acceptance:
+  kind: feature
+  id: fragment-demo
+  title: 片段复用验收
+fragments:
+  shared:
+    states:
+      - id: draft
+        label: 草稿
+        note: 共享起始状态
+      - id: review
+        label: 评审中
+        tone: info
+    transitions:
+      - from: draft
+        to: review
+        event: 提交评审
+    notes:
+      - 共享片段说明
+machines:
+  - id: flow-a
+    title: 流程 A
+    initial: draft
+    fragments: &uses-shared [shared]
+    states:
+      - id: done-a
+        label: 完成 A
+        tone: success
+    transitions:
+      - from: review
+        to: done-a
+        event: 通过
+  - id: flow-b
+    title: 流程 B
+    initial: draft
+    fragments: *uses-shared
+    states:
+      - id: done-b
+        label: 完成 B
+        tone: success
+    transitions:
+      - from: review
+        to: done-b
+        event: 归档
+    notes:
+      - 流程 B 自己的说明
+`;
+
+test('fragments merge states, transitions and notes into each machine before validation', () => {
+  const doc = parseAcceptanceDocument(FRAGMENT_YAML, 'fragment-demo');
+  assert.equal(doc.machines.length, 2);
+  assert.deepEqual(doc.machines[0].states.map((state) => state.id), ['draft', 'review', 'done-a']);
+  assert.deepEqual(doc.machines[1].states.map((state) => state.id), ['draft', 'review', 'done-b']);
+  assert.equal(doc.machines[0].states[0].tone, 'neutral');
+  assert.equal(doc.machines[0].states[0].note, '共享起始状态');
+  assert.equal(doc.machines[0].states[1].tone, 'info');
+  assert.deepEqual(doc.machines[0].transitions.map((transition) => transition.from + '>' + transition.to), ['draft>review', 'review>done-a']);
+  assert.deepEqual(doc.machines[1].transitions.map((transition) => transition.from + '>' + transition.to), ['draft>review', 'review>done-b']);
+  assert.deepEqual(doc.machines[0].notes, ['共享片段说明']);
+  assert.deepEqual(doc.machines[1].notes, ['共享片段说明', '流程 B 自己的说明']);
+  assert.deepEqual(terminalStates(doc.machines[0]), ['done-a']);
+  assert.deepEqual(terminalStates(doc.machines[1]), ['done-b']);
+  assert.ok(!('fragments' in doc.machines[0]));
+  assert.ok(!('fragments' in doc.machines[1]));
+  assert.equal(doc.machines[0].states[1].id, doc.machines[1].states[1].id);
+});
+
+test('old YAML without fragments stays compatible and real acceptance definitions still parse', () => {
+  const legacy = `schema_version: 1
+acceptance:
+  kind: pr
+  id: legacy
+  title: 旧定义
+machines:
+  - id: legacy-flow
+    title: 旧流程
+    initial: start
+    states:
+      - id: start
+        label: 开始
+      - id: end
+        label: 结束
+    transitions:
+      - from: start
+        to: end
+        event: 完成
+`;
+  const doc = parseAcceptanceDocument(legacy, 'legacy');
+  assert.equal(doc.machines[0].direction, 'LR');
+  assert.equal(doc.machines[0].states[0].tone, 'neutral');
+  assert.deepEqual(doc.machines[0].notes, []);
+  assert.deepEqual(terminalStates(doc.machines[0]), ['end']);
+  assert.ok(!('fragments' in doc));
+  const framework = readFileSync(new URL('../state-machine-evidence/acceptance/framework/acceptance.yaml', import.meta.url), 'utf8');
+  assert.doesNotThrow(() => parseAcceptanceDocument(framework, 'framework'));
+});
+
+test('fragments reject unknown names, unknown fields, duplicates and limits', () => {
+  const unknown = validDoc();
+  unknown.machines[0].fragments = ['ghost'];
+  assert.throws(() => parseAcceptanceDocument(JSON.stringify(unknown)), (error) => error instanceof ValidationError && error.issues.some((line) => line.includes('未定义的片段') && line.includes('ghost')));
+
+  const unknownField = validDoc();
+  unknownField.fragments = { shared: { states: [{ id: 'draft', label: '草稿' }], extra: true } };
+  unknownField.machines[0].fragments = ['shared'];
+  assert.throws(() => parseAcceptanceDocument(JSON.stringify(unknownField)), (error) => error instanceof ValidationError && error.issues.some((line) => line.includes('Unrecognized key')));
+
+  const duplicated = validDoc();
+  duplicated.fragments = { shared: { states: [{ id: 'draft', label: '草稿' }], transitions: [{ from: 'draft', to: 'done', event: '提交' }] } };
+  duplicated.machines[0].fragments = ['shared'];
+  assert.throws(() => parseAcceptanceDocument(JSON.stringify(duplicated)), (error) => error instanceof ValidationError && error.issues.some((line) => line.includes('状态 id 重复')) && error.issues.some((line) => line.includes('重复的迁移')));
+
+  const tooManyStates = validDoc();
+  tooManyStates.fragments = { shared: { states: Array.from({ length: 15 }, (_, index) => ({ id: 'f' + index, label: '片段 ' + index })) } };
+  tooManyStates.machines[0].initial = 'f0';
+  tooManyStates.machines[0].fragments = ['shared'];
+  tooManyStates.machines[0].transitions = [{ from: 'f0', to: 'draft', event: '进入草稿' }, { from: 'draft', to: 'done', event: '提交' }];
+  assert.throws(() => parseAcceptanceDocument(JSON.stringify(tooManyStates)), (error) => error instanceof ValidationError && error.issues.some((line) => line.includes('状态数超过上限 16')));
+
+  const tooManyTransitions = validDoc();
+  tooManyTransitions.fragments = { shared: { transitions: Array.from({ length: 40 }, (_, index) => ({ from: 'draft', to: 'done', event: 'e' + index })) } };
+  tooManyTransitions.machines[0].fragments = ['shared'];
+  assert.throws(() => parseAcceptanceDocument(JSON.stringify(tooManyTransitions)), (error) => error instanceof ValidationError && error.issues.some((line) => line.includes('迁移数超过上限 40')));
+
+  const tooManyNotes = validDoc();
+  tooManyNotes.fragments = { shared: { notes: Array.from({ length: 6 }, (_, index) => '片段说明 ' + index) } };
+  tooManyNotes.machines[0].fragments = ['shared'];
+  tooManyNotes.machines[0].notes = ['机器说明'];
+  assert.throws(() => parseAcceptanceDocument(JSON.stringify(tooManyNotes)), (error) => error instanceof ValidationError && error.issues.some((line) => line.includes('notes 超过上限 6')));
+
+  const tooManyFragments = validDoc();
+  tooManyFragments.machines[0].fragments = Array.from({ length: 9 }, (_, index) => 'f' + index);
+  assert.throws(() => parseAcceptanceDocument(JSON.stringify(tooManyFragments)), (error) => error instanceof ValidationError && error.issues.some((line) => line.includes('fragments 最多 8 个')));
+});
+
+test('template prints valid starter YAML, default and overridden ids, and exits 2 on unknown template', async () => {
+  const ids = { issue: 'issue-demo', feature: 'feature-demo', pr: 'pr-demo' };
+  for (const kind of ['issue', 'feature', 'pr']) {
+    const result = await captureConsole(() => runStateMachine(['template', kind]));
+    assert.equal(result.code, 0);
+    const doc = parseAcceptanceDocument(result.stdout, 'template-' + kind);
+    assert.equal(doc.acceptance.kind, kind);
+    assert.equal(doc.acceptance.id, ids[kind]);
+    assert.ok(doc.machines.length >= 1);
+    assert.ok(!result.stdout.includes('✔'));
+    assert.ok(!result.stdout.includes('#'));
+
+    const custom = await captureConsole(() => runStateMachine(['template', kind, '--id', kind + '-custom']));
+    assert.equal(custom.code, 0);
+    assert.equal(parseAcceptanceDocument(custom.stdout, 'template-custom').acceptance.id, kind + '-custom');
+  }
+  const unknown = await captureConsole(() => runStateMachine(['template', 'unknown']));
+  assert.equal(unknown.code, 2);
+  assert.equal(unknown.stdout, '');
+  assert.ok(unknown.stderr.includes('未知模板'));
+  const prefixed = await captureConsole(() => runStateMachine(['template', 'feature', '--id', 'feature-already']));
+  assert.equal(prefixed.code, 0);
+  assert.equal(parseAcceptanceDocument(prefixed.stdout, 'template-prefixed').acceptance.id, 'feature-already');
+});
+
+test('render --json prints only a compact digest whose hashes match evidence.json', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'pfk-digest-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const { dir, input } = writeDoc(root, 'feature-digest', makeDoc('feature'));
+  const result = await captureConsole(() => runStateMachine(['render', input, '--root', root, '--json']));
+  assert.equal(result.code, 0);
+  assert.equal(result.stderr, '');
+  assert.ok(!result.stdout.includes('\n'));
+  assert.ok(!result.stdout.includes('✔'));
+  assert.ok(!result.stdout.includes('<svg'));
+  assert.ok(!result.stdout.includes('data:image'));
+  const digest = JSON.parse(result.stdout);
+  const evidence = JSON.parse(readFileSync(join(dir, 'evidence.json'), 'utf8'));
+  assert.deepEqual(Object.keys(digest), ['acceptance', 'machines', 'artifacts', 'evidence', 'source', 'totalBytes']);
+  assert.deepEqual(digest.acceptance, { kind: evidence.acceptance.kind, id: evidence.acceptance.id, title: evidence.acceptance.title });
+  assert.deepEqual(digest.machines, evidence.machines.map((machine) => ({ id: machine.id, title: machine.title, states: machine.state_count, transitions: machine.transition_count, initial: machine.initial, terminal: machine.terminal_states })));
+  const expectedArtifacts = evidence.machines.flatMap((machine) => [machine.svg, machine.png]);
+  assert.equal(digest.artifacts.length, expectedArtifacts.length);
+  for (const [index, artifact] of digest.artifacts.entries()) {
+    const expected = expectedArtifacts[index];
+    assert.ok(artifact.path.endsWith(expected.file));
+    assert.equal(artifact.bytes, expected.bytes);
+    assert.equal(artifact.sha256, expected.sha256);
+    assert.equal(artifact.width, expected.width);
+    assert.equal(artifact.height, expected.height);
+    const bytes = readFileSync(artifact.path);
+    assert.equal(bytes.length, artifact.bytes);
+    assert.equal(sha256(bytes), artifact.sha256);
+    assert.ok(!('content' in artifact));
+  }
+  assert.equal(digest.evidence.sha256, sha256(readFileSync(join(dir, 'evidence.json'))));
+  assert.deepEqual(digest.source, { sha256: evidence.source.sha256 });
+  assert.equal(digest.totalBytes, expectedArtifacts.reduce((sum, artifact) => sum + artifact.bytes, 0));
+  assert.ok(existsSync(join(dir, 'index.html')));
+  assert.ok(existsSync(join(root, 'index.html')));
+  assert.ok(result.stdout.length < readFileSync(join(dir, 'review-flow.png')).length + readFileSync(join(dir, 'vertical-flow.png')).length);
+});
+
+test('render without --json keeps the human summary output', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'pfk-render-log-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const { input } = writeDoc(root, 'feature-log', makeDoc('feature'));
+  const result = await captureConsole(() => runStateMachine(['render', input, '--root', root]));
+  assert.equal(result.code, 0);
+  assert.ok(result.stdout.includes('✔'));
+  assert.ok(result.stdout.includes('review-flow.svg'));
+  assert.ok(result.stdout.includes('证据记录'));
+  assert.ok(result.stdout.includes('画廊'));
 });

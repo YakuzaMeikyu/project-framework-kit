@@ -19,14 +19,16 @@
 - 种子命令：`node .task/evidence-capture/<evidence-id>/seed.mjs`（按应用实际接口调整，可用 `pfk evidence port` 分配端口）。
 - 操作步骤：Before 与 After 使用同一场景、视口、主题、种子数据和操作步骤。
 - 采集命令：
+  - 一条命令（推荐）：`pfk evidence capture --url http://127.0.0.1:<port>/ --dir .task/evidence-capture/<evidence-id>/before --size <width>x<height> --position <x>,<y> --steps .task/evidence-capture/<evidence-id>/steps.json --shot .task/evidence-capture/<evidence-id>/before.png --clean-profile`（动效改动加 `--record 2.0 --fps 25 --record-steps .task/evidence-capture/<evidence-id>/record-steps.json --gif .task/evidence-capture/<evidence-id>/after.gif`；`capture` 总是 stop 并回收本会话进程）
   - `pfk evidence start --url http://127.0.0.1:<port>/ --dir .task/evidence-capture/<evidence-id>/before --size <width>x<height> --position <x>,<y>`
   - `pfk evidence act .task/evidence-capture/<evidence-id>/before/session.json .task/evidence-capture/<evidence-id>/steps.json`
-  - `pfk evidence stop .task/evidence-capture/<evidence-id>/before/session.json`
+  - `pfk evidence stop .task/evidence-capture/<evidence-id>/before/session.json --clean-profile`
   - `pfk evidence start --url http://127.0.0.1:<port>/ --dir .task/evidence-capture/<evidence-id>/after --size <width>x<height> --position <x>,<y>`
   - 记录动效（仅动效或动画反馈改动）：
     - `pfk evidence record .task/evidence-capture/<evidence-id>/after/session.json --out .task/evidence-capture/<evidence-id>/after/frames --duration 2.0 --fps 25 --steps .task/evidence-capture/<evidence-id>/record-steps.json`
+    - `pfk evidence metrics .task/evidence-capture/<evidence-id>/after/frames --out .task/evidence-capture/<evidence-id>/after/metrics.json`
     - `pfk evidence gif .task/evidence-capture/<evidence-id>/after/frames .task/evidence-capture/<evidence-id>/after/after.gif --fps 15 --width 700`
-  - Before 与 After 采集完成后各自执行 `pfk evidence stop`，确认 Chrome 与 Xvfb 无残留。
+  - Before 与 After 采集完成后各自执行 `pfk evidence stop`，确认 Chrome 与 Xvfb 无残留；`--clean-profile` 在 stop 成功且无残留时删除本次 profile。
 
 ## Before / After 截图
 

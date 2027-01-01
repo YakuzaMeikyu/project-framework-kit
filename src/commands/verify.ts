@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
 import { takeFlag, takeOption } from '../args.js';
 import { loadVerifyConfig, type VerifyConfig } from '../verify/config.js';
 import { planChangedRun, type ChangedPlan } from '../verify/paths.js';
@@ -12,16 +12,18 @@ function usage(): void {
     '',
     '用法:',
     '  pfk verify doctor [--json] [--no-lint] [--root <dir>]              检查环境、配置、no-comment lint 与工作区是否干净',
-    '  pfk verify run --feature <name> [--note <text>] [--cache|--reuse] [--allow-cached] [--verbose] [--json] [--ndjson] [--no-lint] [--root <dir>]',
-    '  pfk verify run --all [--note <text>] [--cache|--reuse] [--allow-cached] [--verbose] [--json] [--ndjson] [--no-lint] [--root <dir>]',
-    '  pfk verify run --changed [--base <ref>] [--head <ref>] [--dry-run] [--cache|--reuse] [--allow-cached] [--json] [--verbose] [--no-lint] [--root <dir>]',
+    '  pfk verify run --feature <name> [--note <text>] [--cache|--reuse] [--allow-cached] [--verbose] [--json] [--ndjson] [--no-lint] [--no-log-artifacts] [--root <dir>]',
+    '  pfk verify run --all [--note <text>] [--cache|--reuse] [--allow-cached] [--verbose] [--json] [--ndjson] [--no-lint] [--no-log-artifacts] [--root <dir>]',
+    '  pfk verify run --changed [--base <ref>] [--head <ref>] [--dry-run] [--cache|--reuse] [--allow-cached] [--json] [--verbose] [--no-lint] [--no-log-artifacts] [--root <dir>]',
     '                                                                 doctor → 运行 feature checks（支持 needs/group/maxParallel）→ 写 manifest、summary.md 与证据',
     '                                                                 --verbose 实时透传检查输出；完整日志始终写入 checks/*.log；--ndjson 输出事件流',
     '                                                                 --cache 使用 .task/cache 内容寻址缓存；--reuse 复用源树与配置未变的既有 pass；cached pass 需 --allow-cached',
+    '                                                                 --no-log-artifacts 不把日志登记为 artifact（仍写日志文件与 checks[].log）',
     '  pfk verify plan [--changed] [--base <ref>] [--head <ref>] [--check] [--json] [--root <dir>]',
     '                                                                 输出 feature 选择计划、配置/源码指纹与漂移检查（--check 有漂移或映射缺口时 exit 1）',
     '  pfk verify list [--json] [--root <dir>]                           列出 feature 与 finish condition',
-    '  pfk verify latest [--brief] [--json] [--root <dir>]               查看最近一次运行的 verdict 与 manifest',
+    '  pfk verify latest [--full] [--json] [--root <dir>]                查看最近一次运行摘要（默认 brief，--full 输出全量）',
+    '  pfk verify prune [--keep N] [--dry-run] [--json] [--root <dir>]   删除旧证据目录，保留最近 N 次、当前 latest 与最近 pass（默认 N=10）',
     '',
     '配置入口是仓库根目录的 verify.config.json；每次 run 写出：',
     '  .task/evidence/<run-id>/manifest.json   退出码 0=pass，1=fail，2=inconclusive',
@@ -30,7 +32,7 @@ function usage(): void {
     '  .task/decisions.tsv                     每次运行追加一行决策日志',
     '  .task/cache/v1/<key>.json               仅 --cache 的 pass 内容寻址缓存（.task/ 默认忽略）',
     '',
-    'verify.config.json 支持 schemaVersion 1 与 2（v2 增加 paths、inputs、check 级 needs/group、feature 级 execution、doctor.lint）。',
+    'verify.config.json 支持 schemaVersion 1 与 2（v2 增加 paths、inputs、check 级 needs/group、feature 级 execution、doctor.lint、budgets、logArtifacts）。',
   ].join('\n'));
 }
 
@@ -43,6 +45,7 @@ function parseRunOptions(options: string[], root: string): { run: RunOptions; fe
   const ndjson = takeFlag(options, '--ndjson');
   const verbose = takeFlag(options, '--verbose');
   const noLint = takeFlag(options, '--no-lint');
+  const noLogArtifacts = takeFlag(options, '--no-log-artifacts');
   const all = takeFlag(options, '--all');
   const changed = takeFlag(options, '--changed');
   const dryRun = takeFlag(options, '--dry-run');
@@ -54,7 +57,7 @@ function parseRunOptions(options: string[], root: string): { run: RunOptions; fe
   const base = takeOption(options, '--base');
   const head = takeOption(options, '--head');
   return {
-    run: { root, feature, note, json, verbose, ndjson, noLint, cache, reuse, allowCached },
+    run: { root, feature, note, json, verbose, ndjson, noLint, noLogArtifacts, cache, reuse, allowCached },
     feature,
     all,
     changed,
@@ -81,6 +84,165 @@ function planForOutput(plan: ChangedPlan): Record<string, unknown> {
     ignored: plan.ignored,
     unmatched: plan.unmatched,
   };
+}
+
+interface StoredCheck {
+  name: string;
+  status: string;
+  durationMs?: number;
+  detail?: string;
+  excerpt?: string;
+  exitCode?: number;
+  log?: string;
+  stages?: unknown[];
+}
+
+interface StoredManifest {
+  schema_version?: number;
+  run_id?: string;
+  feature?: string;
+  git_sha?: string;
+  worktreeClean?: boolean;
+  worktree_clean?: boolean;
+  started_at?: string;
+  finish_condition?: string;
+  finish_condition_sha256?: string;
+  finish_condition_ref?: string;
+  cached?: boolean;
+  source_tree_sha?: string;
+  config_sha256?: string;
+  cache?: { mode?: string; hit?: boolean; reason?: string; key?: string; source_manifest?: string };
+  checks?: StoredCheck[];
+  verdict?: string;
+  exit_code?: number;
+  error?: string;
+}
+
+function checkText(check: StoredCheck): string {
+  return String(check.excerpt ?? check.detail ?? '').replace(/\s+/g, ' ').slice(0, 300);
+}
+
+function resolveFinishCondition(root: string, manifest: StoredManifest | null): string {
+  if (!manifest) return '';
+  if (typeof manifest.finish_condition === 'string') return manifest.finish_condition;
+  if (!manifest.feature) return '';
+  try {
+    const config = loadVerifyConfig(root).config;
+    return config.features[manifest.feature]?.finishCondition ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function directoryBytes(dir: string): number {
+  let total = 0;
+  const walk = (current: string): void => {
+    let entries;
+    try {
+      entries = readdirSync(current, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const full = join(current, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile()) {
+        try {
+          total += statSync(full).size;
+        } catch {
+          void 0;
+        }
+      }
+    }
+  };
+  walk(dir);
+  return total;
+}
+
+function runPrune(options: string[]): number {
+  const json = takeFlag(options, '--json');
+  const dryRun = takeFlag(options, '--dry-run');
+  const keepText = takeOption(options, '--keep');
+  const rootText = takeOption(options, '--root');
+  if (options.length) {
+    console.error('✘ verify prune 不接受额外参数: ' + options.join(' '));
+    return 2;
+  }
+  let keep = 10;
+  if (keepText !== undefined) {
+    const parsed = Number(keepText);
+    if (!Number.isInteger(parsed) || parsed < 0 || parsed > 100000) {
+      console.error('✘ --keep 必须是不小于 0 的整数: ' + keepText);
+      return 2;
+    }
+    keep = parsed;
+  }
+  const root = rootText ? resolve(rootText) : process.cwd();
+  const evidenceRoot = join(root, '.task', 'evidence');
+  const runs: Array<{ name: string; dir: string; startedAt: string; verdict: string }> = [];
+  if (existsSync(evidenceRoot)) {
+    for (const entry of readdirSync(evidenceRoot, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const dir = join(evidenceRoot, entry.name);
+      let manifest: StoredManifest | null = null;
+      const manifestPath = join(dir, 'manifest.json');
+      if (existsSync(manifestPath)) {
+        try {
+          manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as StoredManifest;
+        } catch {
+          manifest = null;
+        }
+      }
+      let startedAt = typeof manifest?.started_at === 'string' ? manifest.started_at : '';
+      if (!startedAt) {
+        try {
+          startedAt = statSync(dir).mtime.toISOString();
+        } catch {
+          startedAt = '';
+        }
+      }
+      runs.push({ name: entry.name, dir, startedAt, verdict: typeof manifest?.verdict === 'string' ? manifest.verdict : '' });
+    }
+  }
+  runs.sort((a, b) => b.startedAt.localeCompare(a.startedAt) || b.name.localeCompare(a.name));
+  let latestRun = '';
+  const latestFile = join(root, '.task', 'verify', 'latest.json');
+  if (existsSync(latestFile)) {
+    try {
+      const latest = JSON.parse(readFileSync(latestFile, 'utf8')) as { run_id?: string; manifest?: string };
+      if (latest.run_id) latestRun = latest.run_id;
+      if (!latestRun && latest.manifest) latestRun = latest.manifest.split('/').filter(Boolean).slice(-2, -1)[0] ?? '';
+    } catch {
+      latestRun = '';
+    }
+  }
+  const passRun = runs.find((run) => run.verdict === 'pass')?.name ?? '';
+  const protectedNames = new Set<string>();
+  for (const run of runs.slice(0, keep)) protectedNames.add(run.name);
+  if (latestRun) protectedNames.add(latestRun);
+  if (passRun) protectedNames.add(passRun);
+  const kept = runs.filter((run) => protectedNames.has(run.name));
+  const deleted = runs.filter((run) => !protectedNames.has(run.name));
+  let reclaimed = 0;
+  for (const run of deleted) {
+    reclaimed += directoryBytes(run.dir);
+    if (!dryRun) rmSync(run.dir, { recursive: true, force: true });
+  }
+  const result = {
+    root,
+    keep,
+    dry_run: dryRun,
+    protected: { latest: latestRun || null, pass: passRun || null },
+    kept: kept.map((run) => run.name),
+    deleted: deleted.map((run) => run.name),
+    reclaimed_bytes: reclaimed,
+  };
+  if (json) {
+    console.log(JSON.stringify(result, null, 2));
+  } else {
+    console.log((dryRun ? 'would prune ' : 'pruned ') + deleted.length + ' run(s), kept ' + kept.length + ', reclaimed ' + reclaimed + ' bytes');
+  }
+  return 0;
 }
 
 export async function runVerify(rawArgs: string[]): Promise<number> {
@@ -329,9 +491,14 @@ export async function runVerify(rawArgs: string[]): Promise<number> {
     if (command === 'latest') {
       const json = takeFlag(options, '--json');
       const brief = takeFlag(options, '--brief');
+      const full = takeFlag(options, '--full');
       const rootText = takeOption(options, '--root');
       if (options.length) {
         console.error('✘ verify latest 不接受额外参数: ' + options.join(' '));
+        return 2;
+      }
+      if (brief && full) {
+        console.error('✘ --brief 与 --full 不能同时使用');
         return 2;
       }
       const root = rootText ? resolve(rootText) : process.cwd();
@@ -342,39 +509,88 @@ export async function runVerify(rawArgs: string[]): Promise<number> {
       }
       const latest = JSON.parse(readFileSync(latestFile, 'utf8')) as { run_id?: string; feature?: string; git_sha?: string; manifest?: string; summary?: string; verdict?: string; exit_code?: number; at?: string };
       const manifestPath = latest.manifest ? join(root, latest.manifest) : '';
-      const manifest = manifestPath && existsSync(manifestPath) ? (JSON.parse(readFileSync(manifestPath, 'utf8')) as Manifest) : null;
-      if (json) {
-        console.log(JSON.stringify({ ...latest, manifest_path: latest.manifest, finish_condition: manifest?.finish_condition, checks: manifest?.checks }, null, 2));
-      } else if (brief) {
-        console.log('run_id: ' + latest.run_id);
-        console.log('feature: ' + latest.feature);
-        console.log('verdict: ' + latest.verdict + ' (exit ' + latest.exit_code + ')');
-        console.log('git_sha: ' + latest.git_sha);
-        console.log('cached: ' + (manifest?.cached === true));
-        console.log('manifest: ' + latest.manifest);
-        if (manifest?.checks) {
-          const passed = manifest.checks.filter((check) => check.status === 'pass').length;
-          const failed = manifest.checks.filter((check) => check.status === 'fail');
-          const skipped = manifest.checks.filter((check) => check.status === 'skip').length;
-          console.log('checks: ' + passed + ' pass / ' + failed.length + ' fail / ' + skipped + ' skip');
-          for (const check of manifest.checks.filter((item) => item.status !== 'pass')) {
-            console.log('  ' + check.status.toUpperCase() + ' ' + check.name + ' — ' + String(check.detail ?? '').replace(/\s+/g, ' ').slice(0, 300));
+      let manifest: StoredManifest | null = null;
+      if (manifestPath && existsSync(manifestPath)) {
+        try {
+          manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as StoredManifest;
+        } catch {
+          manifest = null;
+        }
+      }
+      const checks = manifest?.checks ?? [];
+      const passed = checks.filter((check) => check.status === 'pass');
+      const failed = checks.filter((check) => check.status === 'fail');
+      const skipped = checks.filter((check) => check.status === 'skip');
+      if (full) {
+        if (json) {
+          const resolved = resolveFinishCondition(root, manifest);
+          console.log(JSON.stringify({ ...latest, manifest_path: latest.manifest, ...(resolved ? { finish_condition: resolved } : {}), manifest }, null, 2));
+        } else {
+          console.log('run_id: ' + latest.run_id);
+          console.log('feature: ' + latest.feature);
+          console.log('git_sha: ' + latest.git_sha);
+          console.log('verdict: ' + latest.verdict + ' (exit ' + latest.exit_code + ')');
+          console.log('manifest: ' + latest.manifest);
+          if (manifest?.worktreeClean !== undefined) console.log('worktreeClean: ' + manifest.worktreeClean);
+          const finish = resolveFinishCondition(root, manifest);
+          if (finish) console.log('finish_condition: ' + finish);
+          if (manifest?.finish_condition_sha256) console.log('finish_condition_sha256: ' + manifest.finish_condition_sha256);
+          if (manifest?.finish_condition_ref) console.log('finish_condition_ref: ' + manifest.finish_condition_ref);
+          if (manifest?.cached === true) console.log('cached: true' + (manifest.cache?.source_manifest ? ' (source ' + manifest.cache.source_manifest + ')' : ''));
+          if (manifest?.error) console.log('error: ' + manifest.error);
+          for (const check of checks) {
+            const prefix = check.status === 'pass' ? '  PASS ' : check.status === 'skip' ? '  SKIP ' : '  FAIL ';
+            console.log(prefix + check.name + (check.status === 'pass' ? ' — ' + (check.durationMs ?? 0) + 'ms' : ' — ' + checkText(check)));
           }
         }
+        return latest.verdict === 'pass' ? 0 : 1;
+      }
+      if (json) {
+        const detail = {
+          ...latest,
+          manifest_path: latest.manifest,
+          schema_version: manifest?.schema_version ?? null,
+          worktree_clean: manifest ? (manifest.worktreeClean ?? manifest.worktree_clean ?? null) : null,
+          finish_condition_sha256: manifest?.finish_condition_sha256 ?? null,
+          finish_condition_ref: manifest?.finish_condition_ref ?? null,
+          cached: manifest?.cached === true,
+          source_tree_sha: manifest?.source_tree_sha ?? null,
+          config_sha256: manifest?.config_sha256 ?? null,
+          ...(typeof manifest?.finish_condition === 'string' ? { finish_condition: manifest.finish_condition } : {}),
+          ...(manifest
+            ? {
+                checks: { pass: passed.length, fail: failed.length, skip: skipped.length, total: checks.length },
+                failed: checks.filter((check) => check.status !== 'pass').map((check) => ({
+                  name: check.name,
+                  status: check.status,
+                  excerpt: checkText(check),
+                  ...(check.log ? { log: check.log } : {}),
+                  ...(check.exitCode !== undefined ? { exitCode: check.exitCode } : {}),
+                })),
+              }
+            : {}),
+        };
+        console.log(JSON.stringify(detail, null, 2));
       } else {
         console.log('run_id: ' + latest.run_id);
         console.log('feature: ' + latest.feature);
-        console.log('git_sha: ' + latest.git_sha);
         console.log('verdict: ' + latest.verdict + ' (exit ' + latest.exit_code + ')');
+        console.log('git_sha: ' + latest.git_sha);
         console.log('manifest: ' + latest.manifest);
-        if (manifest?.finish_condition) console.log('finish_condition: ' + manifest.finish_condition);
+        if (manifest?.finish_condition_sha256) console.log('finish_condition_sha256: ' + manifest.finish_condition_sha256);
+        if (manifest?.finish_condition_ref) console.log('finish_condition_ref: ' + manifest.finish_condition_ref);
         if (manifest?.cached === true) console.log('cached: true' + (manifest.cache?.source_manifest ? ' (source ' + manifest.cache.source_manifest + ')' : ''));
         if (manifest?.checks) {
-          for (const check of manifest.checks) console.log((check.status === 'pass' ? '  PASS ' : check.status === 'skip' ? '  SKIP ' : '  FAIL ') + check.name + ' — ' + check.detail);
+          console.log('checks: ' + passed.length + ' pass / ' + failed.length + ' fail / ' + skipped.length + ' skip');
+          for (const check of checks.filter((item) => item.status !== 'pass')) {
+            console.log('  ' + check.status.toUpperCase() + ' ' + check.name + ' — ' + checkText(check));
+          }
         }
       }
       return latest.verdict === 'pass' ? 0 : 1;
     }
+
+    if (command === 'prune') return runPrune(options);
   } catch (error) {
     console.error('✘ ' + (error instanceof Error ? error.message : String(error)));
     return 1;
