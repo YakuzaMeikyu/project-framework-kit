@@ -396,6 +396,11 @@ async function e2eStateMachine() {
 }
 
 async function e2eVerify() {
+  const nodeEval = (code) => "node -e \"eval(Buffer.from('" + Buffer.from(code, 'utf8').toString('base64') + "','base64').toString('utf8'))\"";
+  const sleepCmd = (ms) => "node -e \"setTimeout(() => {}, " + ms + ")\"";
+  const writeReport = (rel, value) => nodeEval("const fs=require('node:fs');const path=require('node:path');fs.mkdirSync(path.dirname(" + JSON.stringify(rel) + "),{recursive:true});fs.writeFileSync(" + JSON.stringify(rel) + ", " + JSON.stringify(JSON.stringify(value)) + ")");
+  const groupScript = (tag) => nodeEval("const fs=require('node:fs');fs.appendFileSync('.task/group.log','start " + tag + " '+Date.now()+String.fromCharCode(10));setTimeout(()=>fs.appendFileSync('.task/group.log','end " + tag + " '+Date.now()+String.fromCharCode(10)),250)");
+  const legacyPayload = Buffer.from(JSON.stringify({ steps: [{ name: '旧阶段', status: 'fail', durationMs: 2 }] }), 'utf8').toString('base64');
   const fixture = join(e2eDir, 'verify-repo');
   rmSync(fixture, { recursive: true, force: true });
   mkdirSync(fixture, { recursive: true });
@@ -413,6 +418,11 @@ async function e2eVerify() {
         finishCondition: 'check 写出 .task/proof.txt 且内容为 ok',
         checks: [{ name: '写出证据', run: 'node -e "const fs=require(\'node:fs\');fs.mkdirSync(\'.task\',{recursive:true});fs.writeFileSync(\'.task/proof.txt\',\'ok\')"' }],
         artifacts: ['.task/proof.txt'],
+      },
+      legacy: {
+        finishCondition: 'v1 配置支持 stageReports 且读取阶段报告',
+        checks: [{ name: '阶段报告', run: "node -e \"require('node:fs').writeFileSync('.task/legacy-report.json', Buffer.from('" + legacyPayload + "','base64'))\"" }],
+        stageReports: ['.task/legacy-report.json'],
       },
       broken: {
         finishCondition: '失败的检查必须使 verdict=fail',
@@ -495,6 +505,195 @@ async function e2eVerify() {
       signalResults.push({ signal, exit_code: result.code, verdict: interrupted.verdict, childAlive: processAlive(pid) });
     }
   }
+  const legacyRun = JSON.parse(expectOk(pfk(['verify', 'run', '--feature', 'legacy', '--json'], { cwd: fixture }), 'fixture legacy run').stdout);
+  assert.equal(legacyRun.verdict, 'pass');
+  assert.deepEqual(legacyRun.checks.find((check) => check.name === '阶段报告').stages.map((stage) => [stage.name, stage.status]), [['旧阶段', 'fail']]);
+  const legacyOut = expectOk(pfk(['verify', 'run', '--feature', 'legacy'], { cwd: fixture }), 'fixture legacy output');
+  assert.match(legacyOut.stdout, /阶段：0\/1 通过；失败阶段：旧阶段/);
+  const noLintDoctor = JSON.parse(expectOk(pfk(['verify', 'doctor', '--json', '--no-lint'], { cwd: fixture }), 'doctor no-lint').stdout);
+  assert.equal(noLintDoctor.checks.some((check) => check.name === 'no-comment lint'), false);
+  assert.equal(noLintDoctor.checks.every((check) => check.status === 'pass'), true);
+  const fixtureList = expectOk(pfk(['verify', 'list'], { cwd: fixture }), 'fixture list');
+  assert.ok(fixtureList.stdout.split('\n').some((line) => line.startsWith('legacy\t')));
+
+  const r1 = join(e2eDir, 'verify-r1-repo');
+  rmSync(r1, { recursive: true, force: true });
+  mkdirSync(r1, { recursive: true });
+  const r1Init = run('git', ['init', '-q', '-b', 'main'], { cwd: r1 });
+  if (r1Init.code !== 0) throw new Error('git init r1 失败: ' + r1Init.stderr);
+  writeFileSync(join(r1, '.gitignore'), '.task/\n');
+  writeFileSync(join(r1, 'README.md'), '# r1 fixture\n');
+  const r1Config = {
+    schemaVersion: 2,
+    doctor: { lint: false },
+    paths: {
+      ignore: ['README.md'],
+      rules: [{ pattern: 'shared/**', features: ['parallel', 'dag'] }],
+    },
+    features: {
+      parallel: {
+        finishCondition: '两个无依赖 check 并行，总时长接近较长者',
+        checks: [
+          { name: 'p1', run: sleepCmd(700) },
+          { name: 'p2', run: sleepCmd(700) },
+        ],
+        paths: ['src/**'],
+        execution: { maxParallel: 2 },
+      },
+      dag: {
+        finishCondition: '依赖失败下游 skip，failFast=false 跑完其他可运行 check',
+        checks: [
+          { name: 'root', run: 'exit 6' },
+          { name: 'child', run: 'echo child > .task/child.txt', needs: ['root'] },
+          { name: 'leaf', run: 'echo leaf > .task/leaf.txt', needs: ['child'] },
+          { name: 'independent', run: 'echo ok > .task/independent.txt' },
+        ],
+        paths: ['ops/**'],
+        execution: { maxParallel: 2, failFast: false },
+      },
+      grouped: {
+        finishCondition: '同 group 不重叠且 maxParallel 生效',
+        checks: [
+          { name: 'g1', run: groupScript('g1'), group: 'shared' },
+          { name: 'g2', run: groupScript('g2'), group: 'shared' },
+          { name: 'free', run: sleepCmd(150) },
+        ],
+        execution: { maxParallel: 3 },
+      },
+      staged: {
+        finishCondition: '阶段报告在终端与 manifest 可见',
+        checks: [
+          { name: '报告检查', run: writeReport('.task/staged/report.json', { steps: [{ name: '准备', status: 'pass', durationMs: 3 }, { name: '部署', status: 'fail', durationMs: 4, detail: '权限不足' }] }) },
+        ],
+        stageReports: ['.task/staged/report.json'],
+      },
+    },
+  };
+  writeFileSync(join(r1, 'verify.config.json'), JSON.stringify(r1Config, null, 2) + '\n');
+  git(r1, ['add', '-A']);
+  git(r1, ['commit', '-q', '-m', 'init']);
+  const r1Doctor = JSON.parse(expectOk(pfk(['verify', 'doctor', '--json'], { cwd: r1 }), 'r1 doctor').stdout);
+  assert.equal(r1Doctor.checks.some((check) => check.name === 'no-comment lint'), false);
+  assert.equal(r1Doctor.checks.every((check) => check.status === 'pass'), true);
+  const r1List = JSON.parse(expectOk(pfk(['verify', 'list', '--json'], { cwd: r1 }), 'r1 list').stdout);
+  assert.deepEqual(r1List.features.map((feature) => feature.name), ['parallel', 'dag', 'grouped', 'staged']);
+  assert.deepEqual(r1List.features[0].execution, { max_parallel: 2, fail_fast: true });
+
+  const r1Parallel = JSON.parse(expectOk(pfk(['verify', 'run', '--feature', 'parallel', '--json'], { cwd: r1 }), 'r1 parallel').stdout);
+  assert.equal(r1Parallel.verdict, 'pass');
+  const pChecks = r1Parallel.checks.filter((check) => ['p1', 'p2'].includes(check.name));
+  assert.equal(pChecks.length, 2);
+  for (const check of pChecks) {
+    assert.ok(!Number.isNaN(Date.parse(check.startedAt)));
+    assert.equal(typeof check.durationMs, 'number');
+    assert.equal(check.exitCode, 0);
+    assert.equal(check.signal, null);
+    assert.ok(existsSync(join(r1, check.log)));
+  }
+  const pSum = pChecks.reduce((total, check) => total + check.durationMs, 0);
+  assert.ok(r1Parallel.durationMs < pSum - 200, '并行总时长应明显小于各 check 耗时之和');
+  const pIntervals = pChecks.map((check) => ({ start: Date.parse(check.startedAt), end: Date.parse(check.startedAt) + check.durationMs }));
+  assert.ok(pIntervals[0].start < pIntervals[1].end && pIntervals[1].start < pIntervals[0].end, 'p1/p2 时间区间应重叠');
+  assert.ok(existsSync(join(r1, r1Parallel.summary)));
+
+  const r1Dag = JSON.parse(expectCode(pfk(['verify', 'run', '--feature', 'dag', '--json'], { cwd: r1 }), 1, 'r1 dag').stdout);
+  const r1DagByName = Object.fromEntries(r1Dag.checks.map((check) => [check.name, check]));
+  assert.equal(r1Dag.verdict, 'fail');
+  assert.equal(r1DagByName.root.status, 'fail');
+  assert.equal(r1DagByName.child.status, 'skip');
+  assert.equal(r1DagByName.leaf.status, 'skip');
+  assert.equal(r1DagByName.independent.status, 'pass');
+  assert.match(r1DagByName.child.detail, /root/);
+  assert.equal(existsSync(join(r1, '.task', 'child.txt')), false);
+  assert.equal(existsSync(join(r1, '.task', 'leaf.txt')), false);
+
+  const r1Grouped = JSON.parse(expectOk(pfk(['verify', 'run', '--feature', 'grouped', '--json'], { cwd: r1 }), 'r1 grouped').stdout);
+  assert.equal(r1Grouped.verdict, 'pass');
+  const groupLines = readFileSync(join(r1, '.task', 'group.log'), 'utf8').trim().split('\n');
+  const groupIntervals = new Map();
+  for (const line of groupLines) {
+    const [kind, tag, stamp] = line.split(' ');
+    if (!groupIntervals.has(tag)) groupIntervals.set(tag, {});
+    groupIntervals.get(tag)[kind] = Number(stamp);
+  }
+  const g1 = groupIntervals.get('g1');
+  const g2 = groupIntervals.get('g2');
+  assert.ok(g1.start && g1.end && g2.start && g2.end);
+  assert.equal(g1.start < g2.end && g2.start < g1.end, false, '同 group 的 check 不应重叠');
+  const r1GroupChecks = r1Grouped.checks.filter((check) => check.name === 'g1' || check.name === 'g2');
+  assert.equal(r1GroupChecks.every((check) => check.durationMs >= 200), true);
+
+  const r1Staged = JSON.parse(expectOk(pfk(['verify', 'run', '--feature', 'staged', '--json'], { cwd: r1 }), 'r1 staged').stdout);
+  const stagedCheck = r1Staged.checks.find((check) => check.name === '报告检查');
+  assert.deepEqual(stagedCheck.stages.map((stage) => [stage.name, stage.status]), [['准备', 'pass'], ['部署', 'fail']]);
+  assert.equal(stagedCheck.stages[1].detail, '权限不足');
+  const r1StagedOut = expectOk(pfk(['verify', 'run', '--feature', 'staged'], { cwd: r1 }), 'r1 staged output');
+  assert.match(r1StagedOut.stdout, /阶段：1\/2 通过；失败阶段：部署/);
+  assert.ok(Buffer.byteLength(r1StagedOut.stdout, 'utf8') <= 4096);
+  const stagedSummary = readFileSync(join(r1, '.task', 'evidence', r1Staged.run_id, 'summary.md'), 'utf8');
+  assert.ok(stagedSummary.includes('部署'));
+  assert.ok(stagedSummary.includes('权限不足'));
+
+  const r1All = JSON.parse(expectCode(pfk(['verify', 'run', '--all', '--json'], { cwd: r1 }), 1, 'r1 all').stdout);
+  assert.deepEqual(r1All.map((manifest) => manifest.feature), ['parallel', 'dag', 'grouped', 'staged']);
+  assert.deepEqual(r1All.map((manifest) => manifest.verdict), ['pass', 'fail', 'pass', 'pass']);
+  const r1Brief = expectOk(pfk(['verify', 'latest', '--brief'], { cwd: r1 }), 'r1 latest brief');
+  assert.match(r1Brief.stdout, /feature: staged/);
+  assert.match(r1Brief.stdout, /verdict: pass \(exit 0\)/);
+  assert.match(r1Brief.stdout, /checks: \d+ pass \/ 0 fail \/ 0 skip/);
+
+  const ndOutput = expectOk(pfk(['verify', 'run', '--feature', 'parallel', '--ndjson'], { cwd: r1 }), 'r1 ndjson');
+  const ndEvents = ndOutput.stdout.trim().split('\n').map((line) => JSON.parse(line));
+  assert.equal(ndEvents[0].type, 'run_start');
+  assert.ok(ndEvents.some((event) => event.type === 'check_start' && event.name === 'p1'));
+  const ndEnd = ndEvents[ndEvents.length - 1];
+  assert.equal(ndEnd.type, 'run_end');
+  assert.equal(ndEnd.verdict, 'pass');
+  assert.ok(existsSync(join(r1, ndEnd.manifest)));
+
+  mkdirSync(join(r1, 'src'), { recursive: true });
+  mkdirSync(join(r1, 'ops'), { recursive: true });
+  mkdirSync(join(r1, 'shared'), { recursive: true });
+  writeFileSync(join(r1, 'src', 'a.txt'), 'a\n');
+  writeFileSync(join(r1, 'ops', 'a.txt'), 'a\n');
+  writeFileSync(join(r1, 'shared', 'a.txt'), 'a\n');
+  git(r1, ['add', '-A']);
+  git(r1, ['commit', '-q', '-m', 'add mapped paths']);
+  const changedDry = JSON.parse(expectOk(pfk(['verify', 'run', '--changed', '--base', 'HEAD~1', '--head', 'HEAD', '--dry-run', '--json'], { cwd: r1 }), 'r1 changed dry').stdout);
+  assert.deepEqual(changedDry.features, ['parallel', 'dag']);
+  assert.equal(changedDry.fallbackAll, false);
+  writeFileSync(join(r1, 'src', 'a.txt'), 'b\n');
+  git(r1, ['add', '-A']);
+  git(r1, ['commit', '-q', '-m', 'change src']);
+  const changedRun = JSON.parse(expectOk(pfk(['verify', 'run', '--changed', '--base', 'HEAD~1', '--head', 'HEAD', '--json'], { cwd: r1 }), 'r1 changed run').stdout);
+  assert.deepEqual(changedRun.map((manifest) => manifest.feature), ['parallel']);
+  writeFileSync(join(r1, 'unmatched.txt'), 'u\n');
+  git(r1, ['add', '-A']);
+  git(r1, ['commit', '-q', '-m', 'unmatched path']);
+  const fallbackDry = JSON.parse(expectOk(pfk(['verify', 'run', '--changed', '--base', 'HEAD~1', '--head', 'HEAD', '--dry-run', '--json'], { cwd: r1 }), 'r1 fallback dry').stdout);
+  assert.equal(fallbackDry.fallbackAll, true);
+  assert.deepEqual(fallbackDry.features, ['parallel', 'dag', 'grouped', 'staged']);
+  writeFileSync(join(r1, 'README.md'), '# ignored\n');
+  git(r1, ['add', '-A']);
+  git(r1, ['commit', '-q', '-m', 'ignored path']);
+  const ignoredDry = JSON.parse(expectOk(pfk(['verify', 'run', '--changed', '--base', 'HEAD~1', '--head', 'HEAD', '--dry-run', '--json'], { cwd: r1 }), 'r1 ignored dry').stdout);
+  assert.deepEqual(ignoredDry.features, []);
+  const ignoredRun = expectOk(pfk(['verify', 'run', '--changed', '--base', 'HEAD~1', '--head', 'HEAD'], { cwd: r1 }), 'r1 ignored run');
+  assert.match(ignoredRun.stdout, /改动不触发任何 verify feature/);
+
+  const r1Summary = {
+    doctor_checks: r1Doctor.checks.map((check) => check.name),
+    list: r1List.features.map((feature) => feature.name),
+    parallel: { run_id: r1Parallel.run_id, durationMs: r1Parallel.durationMs, sumDurationMs: pSum },
+    dag: { run_id: r1Dag.run_id, verdict: r1Dag.verdict, child: r1DagByName.child.status, leaf: r1DagByName.leaf.status },
+    grouped: { run_id: r1Grouped.run_id, verdict: r1Grouped.verdict },
+    staged: { run_id: r1Staged.run_id, stages: stagedCheck.stages },
+    all: r1All.map((manifest) => [manifest.feature, manifest.verdict]),
+    changed: changedDry.features,
+    fallback: fallbackDry.features,
+    ignored: ignoredDry.features,
+  };
+
   rmSync(join(fixture, '.task', 'proof.txt'), { force: true });
   writeFileSync(join(fixture, 'README.md'), '# dirty\n');
   const dirtyManifest = JSON.parse(expectCode(pfk(['verify', 'run', '--feature', 'demo', '--json'], { cwd: fixture }), 2, 'fixture dirty run').stdout);
@@ -510,9 +709,10 @@ async function e2eVerify() {
     leaky: { run_id: leakyManifest.run_id, verdict: leakyManifest.verdict, error: leakyManifest.error },
     tailfail: { run_id: tailManifest.run_id, verdict: tailManifest.verdict, detail: tailCheck.detail },
     signals: signalResults,
+    r1: r1Summary,
   };
   writeFileSync(join(e2eDir, 'verify-summary.json'), JSON.stringify(summary, null, 2) + '\n');
-  console.log('✔ e2e verify passed: 二进制在独立 git 仓库得到 pass/fail/inconclusive，运行后工作区干净检查、.task 忽略、尾部错误摘要、--verbose 透传与 SIGTERM/SIGINT 进程树清理正确');
+  console.log('✔ e2e verify passed: 启动器在独立 git 仓库得到 pass/fail/inconclusive，R1 schema v2/并发/依赖/分组/阶段报告/--changed/--all/NDJSON/latest --brief 与工作区收尾、信号清理正确');
 }
 
 function evidencePage() {

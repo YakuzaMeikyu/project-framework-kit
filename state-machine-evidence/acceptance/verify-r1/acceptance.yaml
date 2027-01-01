@@ -1,0 +1,476 @@
+schema_version: 1
+acceptance:
+  kind: feature
+  id: verify-r1
+  title: "ROADMAP R1：verify schema v2、DAG/并行/分组、stageReports、结构化 manifest 与 CLI（v0.4.0）"
+  ref: "PR 16"
+machines:
+  - id: config-validation
+    title: "verify 配置校验：schema v1/v2、扩展字段、needs DAG 与路径安全"
+    audience: "AI 提交者 / 人类验收者"
+    summary: "parseVerifyConfig 先用 zod 按 schemaVersion 选择 v1 或 v2 严格对象，再应用默认值并做跨字段校验；未知键、v1 中的 v2 专有字段、needs 未知/自依赖/重复/环、paths.rules 引用未声明 feature、非仓库内相对路径都被拒绝；合法配置返回归一化配置。"
+    direction: LR
+    initial: load
+    states:
+      - id: load
+        label: "读取 verify.config.json"
+        note: "loadVerifyConfig：文件不存在或 JSON 非法即抛 VerifyConfigError；解析后按 schemaVersion 分支"
+        tone: info
+      - id: version
+        label: "schemaVersion 分支"
+        note: "仅接受 1 或 2；其他值报 schemaVersion 必须为 1 或 2"
+        tone: neutral
+      - id: v1
+        label: "v1 严格字段"
+        note: "feature 仅 finishCondition/description/checks/artifacts/env/redact/cleanup/stageReports；check 仅 name/run/timeoutSeconds"
+        tone: neutral
+      - id: v2
+        label: "v2 扩展字段"
+        note: "新增 doctor.lint、paths、feature.paths、execution、check.needs 与 check.group；stageReports 在 v1 仍兼容"
+        tone: neutral
+      - id: defaults
+        label: "应用默认值"
+        note: "doctor.lint=true；execution={maxParallel:1,failFast:true}；paths.baseRefs=[wechat/main,origin/main,main]；needs=[]"
+        tone: info
+      - id: graph
+        label: "needs DAG 校验"
+        note: "未知依赖、依赖自身、needs 重复与环均报错；tests/verify-r1.test.mjs 逐一断言"
+        tone: neutral
+      - id: paths
+        label: "paths 与路径安全校验"
+        note: "paths.rules.features 必须已声明；artifacts 与 stageReports 必须是仓库内相对路径"
+        tone: neutral
+      - id: reject
+        label: "拒绝配置"
+        note: "VerifyConfigError 聚合 issues；CLI 打印后以 exit 2 结束"
+        tone: danger
+      - id: normalized
+        label: "合法归一化配置"
+        note: "返回 schemaVersion、doctor、paths、features；tests/verify-r1.test.mjs 断言默认值与严格字段"
+        tone: success
+    transitions:
+      - from: load
+        to: version
+        event: "解析出对象"
+      - from: version
+        to: reject
+        event: "schemaVersion 非 1 或 2"
+      - from: version
+        to: v1
+        event: "schemaVersion=1"
+      - from: version
+        to: v2
+        event: "schemaVersion=2"
+      - from: v1
+        to: reject
+        guard: "出现 v2 专有字段、未知键或非法路径"
+        event: "v1 严格模式不通过"
+      - from: v2
+        to: reject
+        guard: "未知键、非法路径或非法枚举"
+        event: "v2 严格模式不通过"
+      - from: v1
+        to: defaults
+        guard: "v1 字段严格匹配"
+        event: "v1 结构合法"
+      - from: v2
+        to: defaults
+        guard: "v2 字段严格匹配"
+        event: "v2 结构合法"
+      - from: defaults
+        to: graph
+        event: "进入 needs 图校验"
+      - from: graph
+        to: reject
+        guard: "未知 needs、自依赖、重复或环"
+        event: "DAG 校验失败"
+      - from: graph
+        to: paths
+        guard: "DAG 合法"
+        event: "继续校验 paths"
+      - from: paths
+        to: reject
+        guard: "rules 引用未声明 feature 或路径越界"
+        event: "路径校验失败"
+      - from: paths
+        to: normalized
+        guard: "全部校验通过"
+        event: "返回归一化配置"
+    notes:
+      - "v1 配置也产出归一化结构：execution 固定为 maxParallel=1、failFast=true，needs 为空数组，doctor.lint=true。"
+      - "v2 的 paths.ignore、paths.rules 与 feature.paths 使用仓库相对 glob；--changed 选择逻辑见 cli-and-output 图。"
+      - "配置校验失败时不进入 verify run 的 doctor 与 checks，CLI exit 2 且不写 manifest。"
+
+  - id: verify-run
+    title: "verify run：doctor、DAG/并行/分组调度、失败跳过、中断、artifacts、cleanup、复检与落盘"
+    audience: "AI 提交者 / 人类验收者"
+    summary: "runFeature 先运行 doctor（可跳过 lint），doctor 失败即 inconclusive exit 2；checks 按 needs DAG 就绪、同 group 互斥、maxParallel 上限并发，依赖失败或跳过会递归 skip 下游，failFast 控制是否停止启动新 check；SIGINT/SIGTERM 终止进程树并按 130/143 退出；artifacts 收集与缺失判定、cleanup、成功路径的工作区复检、manifest/summary/latest/decisions 落盘与 verdict 都由 finally 收尾。"
+    direction: TB
+    initial: select
+    states:
+      - id: select
+        label: "前置与 feature 解析"
+        note: "非 git 仓库、配置非法或 feature 未知直接 exit 2 且不写 manifest；--feature、--all、--changed 由 CLI 选择"
+        tone: info
+      - id: rejected
+        label: "直接失败 exit 2"
+        note: "loadVerifyConfig 或 resolveFeature 抛错；errors 返回，无 manifest"
+        tone: danger
+      - id: doctor
+        label: "doctor 环境检查"
+        note: "node、git、配置、工作区与 no-comment lint；--no-lint 或 doctor.lint=false 跳过 lint；事件 doctor_check"
+        tone: info
+      - id: doctor-failed
+        label: "doctor 未通过"
+        note: "不执行 feature 检查；finally 仍写 manifest，verdict=inconclusive，exit 2"
+        tone: danger
+      - id: scheduling
+        label: "DAG 与分组调度"
+        note: "needs 全部 pass 才就绪；maxParallel 上限（默认 1）；同 group 互斥；failFast=true 首个非 pass 后停止启动；failFast=false 独立 check 继续"
+        tone: neutral
+      - id: running
+        label: "check 运行中"
+        note: "shell 执行，完整日志写 checks/NN-name.log；事件 check_start 与 check_end；超时记 exit 124；SIGINT/SIGTERM 终止进程树"
+        tone: info
+      - id: skipped
+        label: "依赖未通过跳过"
+        note: "detail 为 依赖未通过: 依赖名；下游递归 skip；事件 check_end 且 status=skip；不执行命令"
+        tone: warning
+      - id: aborted
+        label: "被信号中断"
+        note: "SIGINT 退出 130、SIGTERM 退出 143；运行中 check 记 fail；收到第二次信号直接 process.exit"
+        tone: danger
+      - id: artifacts
+        label: "artifacts 收集"
+        note: "声明文件与目录复制到 evidence 目录；记录 size、bytes、sha256；缺失记 missing:true 并追加失败 check"
+        tone: neutral
+      - id: cleanup
+        label: "cleanup 命令"
+        note: "可选；doctor 通过后成功与失败路径都会执行；失败或抛错只告警，不改变退出码"
+        tone: neutral
+      - id: recheck
+        label: "运行后工作区复检"
+        note: "仅成功路径执行 git status --porcelain；不干净追加失败 check 并 exit 1"
+        tone: warning
+      - id: persist
+        label: "manifest 与记录落盘"
+        note: "manifest.json、summary.md、latest.json、decisions.tsv；verdict = exit 0 pass、2 inconclusive、其它 fail"
+        tone: info
+      - id: done
+        label: "退出码"
+        note: "pass 0；fail 1；doctor 失败 2；SIGINT 130；SIGTERM 143；事件 run_end 携带 verdict 与 checks 计数"
+        tone: success
+    transitions:
+      - from: select
+        to: rejected
+        guard: "配置非法、无 feature 或非 git 仓库"
+        event: "解析失败"
+      - from: select
+        to: doctor
+        guard: "配置与 feature 解析成功"
+        event: "启动 doctor"
+      - from: doctor
+        to: doctor-failed
+        guard: "存在失败 check"
+        event: "doctor 判定成功"
+      - from: doctor
+        to: scheduling
+        guard: "全部 doctor check 通过"
+        event: "进入 check 调度"
+      - from: doctor-failed
+        to: persist
+        event: "finally 写 manifest 与 latest"
+      - from: scheduling
+        to: running
+        guard: "存在就绪 check 且并发与分组允许"
+        event: "启动 check"
+      - from: scheduling
+        to: skipped
+        guard: "needs 为 fail 或 skip，或 failFast 停止启动"
+        event: "标记跳过"
+      - from: scheduling
+        to: artifacts
+        guard: "pending 清空"
+        event: "全部 check 结束"
+      - from: scheduling
+        to: aborted
+        guard: "收到 SIGINT 或 SIGTERM"
+        event: "中断调度"
+      - from: running
+        to: scheduling
+        guard: "check 结束"
+        event: "事件 check_end 后回到调度"
+      - from: running
+        to: aborted
+        guard: "收到 SIGINT 或 SIGTERM"
+        event: "终止进程树"
+      - from: skipped
+        to: scheduling
+        event: "继续下一轮调度"
+      - from: aborted
+        to: cleanup
+        guard: "doctor 已通过且配置 cleanup"
+        event: "finally 执行 cleanup"
+      - from: aborted
+        to: persist
+        guard: "未配置 cleanup"
+        event: "finally 写 manifest"
+      - from: artifacts
+        to: cleanup
+        guard: "配置 cleanup"
+        event: "成功或失败后都执行"
+      - from: artifacts
+        to: recheck
+        guard: "全部 check 与 artifact 通过且未配置 cleanup"
+        event: "运行后复检"
+      - from: artifacts
+        to: persist
+        guard: "存在失败或缺失 artifact 且未配置 cleanup"
+        event: "失败路径跳过复检"
+      - from: cleanup
+        to: recheck
+        guard: "exit 0 成功路径"
+        event: "cleanup 完成"
+      - from: cleanup
+        to: persist
+        guard: "失败或中断路径"
+        event: "skip 复检直接落盘"
+      - from: recheck
+        to: persist
+        guard: "干净或脏都落盘"
+        event: "写入 manifest 与 summary"
+      - from: persist
+        to: done
+        event: "返回 exitCode"
+    notes:
+      - "checks 失败、artifact 缺失与信号中断都走 throw 到 finally：执行 cleanup 后写 manifest，但不做运行后工作区复检；只有成功路径才执行复检。"
+      - "checks 在 manifest 中按配置顺序输出；同 group 的 check 不会重叠，maxParallel 只限制并发总数。"
+      - "doctor 未通过时 cleanup 不执行（doctorPassed 为 false），但仍写入 inconclusive manifest 与 latest。"
+
+  - id: stages-and-evidence
+    title: "阶段报告与证据：stageReports 解析、终端阶段汇总、summary.md 阶段表、结构化 manifest 与 artifact 复制"
+    audience: "AI 提交者 / 人类验收者"
+    summary: "每个 check 结束后按 stageReports 声明顺序读取未被占用且 mtime 不早于 check 开始的报告，解析 steps 或 checks 格式并把 stages 写入该 check；终端打印阶段汇总与失败阶段，summary.md 输出阶段表。manifest 记录结构化字段与 artifact 的 evidence/size/bytes/sha256，缺失项记 missing:true 并使 run 失败。"
+    direction: TB
+    initial: check-done
+    states:
+      - id: check-done
+        label: "check 结果成形"
+        note: "记录 startedAt、durationMs、exitCode、signal、log；失败时 detail 取日志尾部错误行"
+        tone: info
+      - id: report-gate
+        label: "stageReports 门槛"
+        note: "未中断且已声明；报告 mtime 大于等于 check 开始时间；已被其他 check 占用的报告跳过；读取或解析失败静默跳过"
+        tone: neutral
+      - id: steps
+        label: "steps 格式解析"
+        note: "每项 name、status、durationMs、detail；status 为 pass 才 pass，否则 fail；detail 截断 500 字"
+        tone: neutral
+      - id: checks
+        label: "checks 格式解析"
+        note: "每项 name、ok、durationMs、detail；ok 为 true 才 pass，否则 fail"
+        tone: neutral
+      - id: stages
+        label: "stages 写入 check"
+        note: "stages 仅在非空时加入 manifest 的 check；同一报告只归属首个消费它的 check"
+        tone: info
+      - id: terminal
+        label: "终端阶段汇总"
+        note: "打印 阶段：x/y 通过；失败阶段：阶段名；阶段失败不改变 run 的 verdict"
+        tone: warning
+      - id: unattached
+        label: "无阶段或跳过的 check"
+        note: "未声明 stageReports、被中断或报告未生成时 check 不带 stages，不报错"
+        tone: neutral
+      - id: run-end
+        label: "全部 check 结束"
+        note: "按配置顺序汇入 manifest.checks，并汇总失败项"
+        tone: neutral
+      - id: artifact-copy
+        label: "artifact 收集"
+        note: "声明的文件与目录逐个复制到 .task/evidence/run-id/artifacts/原相对路径"
+        tone: neutral
+      - id: artifact-missing
+        label: "artifact 缺失"
+        note: "记录 missing:true，追加 artifacts 失败 check，exit 1"
+        tone: danger
+      - id: artifact-record
+        label: "artifact 元数据"
+        note: "每项记录 evidence、size、bytes、sha256；目录展开为文件条目"
+        tone: info
+      - id: manifest-write
+        label: "manifest 与 summary 落盘"
+        note: "顶层 branch、worktreeClean、durationMs、summary 与 run 级 started_at、ended_at、exit_code；summary.md 含阶段结果表"
+        tone: success
+    transitions:
+      - from: check-done
+        to: report-gate
+        guard: "未中断且声明 stageReports"
+        event: "检查阶段报告"
+      - from: check-done
+        to: unattached
+        guard: "未声明或被中断"
+        event: "跳过阶段读取"
+      - from: report-gate
+        to: steps
+        guard: "报告含 steps 数组"
+        event: "按 steps 解析"
+      - from: report-gate
+        to: checks
+        guard: "报告含 checks 数组"
+        event: "按 checks 解析"
+      - from: report-gate
+        to: unattached
+        guard: "未命中、已占用或解析失败"
+        event: "静默跳过"
+      - from: steps
+        to: stages
+        guard: "解析出阶段"
+        event: "写入 stages"
+      - from: checks
+        to: stages
+        guard: "解析出阶段"
+        event: "写入 stages"
+      - from: stages
+        to: terminal
+        guard: "stages 非空"
+        event: "打印阶段汇总"
+      - from: terminal
+        to: run-end
+        event: "该 check 结束"
+      - from: unattached
+        to: run-end
+        event: "该 check 结束"
+      - from: run-end
+        to: artifact-copy
+        guard: "声明了 artifacts"
+        event: "复制声明项"
+      - from: run-end
+        to: manifest-write
+        guard: "未声明 artifacts"
+        event: "直接写 manifest"
+      - from: artifact-copy
+        to: artifact-missing
+        guard: "存在缺失项"
+        event: "记录 missing:true"
+      - from: artifact-copy
+        to: artifact-record
+        guard: "全部存在"
+        event: "记录元数据"
+      - from: artifact-missing
+        to: artifact-record
+        guard: "记录 missing:true"
+        event: "继续记录其余项"
+      - from: artifact-record
+        to: manifest-write
+        event: "写 manifest、summary 与 latest"
+    notes:
+      - "stageReports 只在非中断的 check 结束后读取；被 claim 的报告不会再次归属后续 check。"
+      - "阶段失败只体现在 stages 与终端、summary 中，不直接改变 check 或 run 的 verdict；verdict 由 check 状态、artifacts 与复检决定。"
+      - "check 的结构化字段（startedAt、durationMs、exitCode、signal、log、stages）与顶层 branch、worktreeClean、durationMs、summary 都写入 manifest.json。"
+
+  - id: cli-and-output
+    title: "verify CLI 与输出模式：list、run --feature/--all/--changed、latest、json/ndjson 互斥与默认输出上限"
+    audience: "AI 提交者 / 人类验收者"
+    summary: "CLI 解析 verify 子命令：list 支持文本与 --json；run 需要 --feature、--all、--changed 三选一，--changed 支持 --base、--head 与 --dry-run并按 paths 映射选择，未匹配或无映射保守回退全部，全部忽略或全不匹配时跳过 exit 0；latest 支持默认、--brief 与 --json；--json 与 --ndjson 互斥，NDJSON 依次输出 run_start、doctor_check、check_start、check_end、run_end；默认 stdout 不超过 4KB，--verbose 实时透传。"
+    direction: TB
+    initial: parse
+    states:
+      - id: parse
+        label: "解析子命令与参数"
+        note: "verify list、doctor、run、latest；run 必须 --feature、--all、--changed 三选一；--json 与 --ndjson 互斥；--base、--head、--dry-run 仅与 --changed 一起使用"
+        tone: info
+      - id: usage-error
+        label: "参数错误 exit 2"
+        note: "模式互斥或缺少必需选项时打印错误并以 exit 2 结束"
+        tone: danger
+      - id: list
+        label: "list 文本或 --json"
+        note: "文本每行 feature 与制表符后的 finishCondition；--json 输出 schema_version 与 features，execution 转为 max_parallel、fail_fast"
+        tone: neutral
+      - id: latest
+        label: "latest 默认或 --brief 或 --json"
+        note: "读取 .task/verify/latest.json；--brief 打印 feature、verdict 与 checks 计数；--json 输出元数据"
+        tone: neutral
+      - id: mode
+        label: "run 模式选择"
+        note: "--feature 单个 feature、--all 全部、--changed 按改动选择"
+        tone: neutral
+      - id: changed
+        label: "changed 路径选择"
+        note: "--base 省略时依次尝试 wechat/main、origin/main、main 的 merge-base；--dry-run 只输出选择结果"
+        tone: info
+      - id: selected
+        label: "选择结果"
+        note: "命中 rules 或 feature.paths 则选中；ignore 路径跳过；存在未匹配路径或无映射时保守回退全部；全部忽略或全不匹配时跳过"
+        tone: info
+      - id: run
+        label: "执行 verify run"
+        note: "调度与落盘见 verify-run 图；默认 stdout 每个 check 一行加末尾摘要且不超过 4KB；--verbose 实时透传检查输出"
+        tone: neutral
+      - id: emit
+        label: "输出模式"
+        note: "--json 输出 manifest、plan 或 manifest 数组；--ndjson 逐行输出 run_start、doctor_check、check_start、check_end、run_end；json 或 ndjson 下 --verbose 被禁用"
+        tone: info
+      - id: exit
+        label: "退出码"
+        note: "pass 0；fail 1；参数、配置或 doctor 失败 2；SIGINT 130；SIGTERM 143；无匹配改动跳过 0"
+        tone: success
+    transitions:
+      - from: parse
+        to: usage-error
+        guard: "参数互斥或缺少必需选项"
+        event: "打印错误"
+      - from: parse
+        to: list
+        guard: "子命令 list"
+        event: "执行 list"
+      - from: parse
+        to: latest
+        guard: "子命令 latest"
+        event: "读取 latest"
+      - from: parse
+        to: mode
+        guard: "子命令 run"
+        event: "选择 run 模式"
+      - from: usage-error
+        to: exit
+        event: "exit 2"
+      - from: list
+        to: exit
+        guard: "输出成功或配置错误 exit 2"
+        event: "结束"
+      - from: latest
+        to: exit
+        event: "输出后结束"
+      - from: mode
+        to: changed
+        guard: "--changed"
+        event: "按改动选择 feature"
+      - from: mode
+        to: run
+        guard: "--feature 或 --all"
+        event: "开始运行"
+      - from: changed
+        to: selected
+        guard: "完成路径选择或生成 dry-run plan"
+        event: "得到选择结果"
+      - from: selected
+        to: run
+        guard: "选中 feature 非空且非 dry-run"
+        event: "开始运行"
+      - from: selected
+        to: exit
+        guard: "无匹配或全部忽略"
+        event: "打印跳过并 exit 0"
+      - from: run
+        to: emit
+        guard: "产生输出或事件"
+        event: "输出结果"
+      - from: emit
+        to: exit
+        event: "按 verdict 或信号决定退出码"
+    notes:
+      - "changed 混合命中时只选中命中路径映射的 feature；未匹配路径只要存在且无法映射就回退全部 feature；无 paths 映射的配置同样回退全部。"
+      - "NDJSON 事件顺序由 runner 发出：run_start、若干 doctor_check、每个 check 的 check_start 与 check_end、最后 run_end。"
+      - "默认终端输出每个 check 一行摘要，失败日志与阶段信息仍可见，tests/verify-r1.test.mjs 断言 stdout 不超过 4096 字节。"

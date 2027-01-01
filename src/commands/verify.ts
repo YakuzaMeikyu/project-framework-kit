@@ -1,24 +1,75 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { takeFlag, takeOption } from '../args.js';
-import { runDoctor, runFeature } from '../verify/runner.js';
+import { loadVerifyConfig, type VerifyConfig } from '../verify/config.js';
+import { planChangedRun, type ChangedPlan } from '../verify/paths.js';
+import { runDoctor, runFeature, type Manifest, type RunOptions, type VerifyEvent } from '../verify/runner.js';
 
 function usage(): void {
   console.log([
     'pfk verify —— 按 verify.config.json 运行项目验证并写证据 manifest',
     '',
     '用法:',
-    '  pfk verify doctor [--json] [--root <dir>]                     检查环境、配置、no-comment lint 与工作区是否干净',
-    '  pfk verify run --feature <name> [--note <text>] [--verbose] [--json] [--root <dir>]',
-    '                                                                 doctor → 依次运行 feature checks → 写 manifest 与证据',
-    '                                                                 --verbose 实时透传检查输出；完整日志始终写入 checks/*.log',
-    '  pfk verify latest [--json] [--root <dir>]                      查看最近一次运行的 manifest 与 verdict',
+    '  pfk verify doctor [--json] [--no-lint] [--root <dir>]              检查环境、配置、no-comment lint 与工作区是否干净',
+    '  pfk verify run --feature <name> [--note <text>] [--verbose] [--json] [--ndjson] [--no-lint] [--root <dir>]',
+    '  pfk verify run --all [--note <text>] [--verbose] [--json] [--ndjson] [--no-lint] [--root <dir>]',
+    '  pfk verify run --changed [--base <ref>] [--head <ref>] [--dry-run] [--json] [--verbose] [--no-lint] [--root <dir>]',
+    '                                                                 doctor → 运行 feature checks（支持 needs/group/maxParallel）→ 写 manifest、summary.md 与证据',
+    '                                                                 --verbose 实时透传检查输出；完整日志始终写入 checks/*.log；--ndjson 输出事件流',
+    '  pfk verify list [--json] [--root <dir>]                           列出 feature 与 finish condition',
+    '  pfk verify latest [--brief] [--json] [--root <dir>]               查看最近一次运行的 verdict 与 manifest',
     '',
     '配置入口是仓库根目录的 verify.config.json；每次 run 写出：',
     '  .task/evidence/<run-id>/manifest.json   退出码 0=pass，1=fail，2=inconclusive',
+    '  .task/evidence/<run-id>/summary.md      人读验证报告',
     '  .task/verify/latest.json                最近一次运行摘要',
     '  .task/decisions.tsv                     每次运行追加一行决策日志',
+    '',
+    'verify.config.json 支持 schemaVersion 1 与 2（v2 增加 paths、check 级 needs/group、feature 级 execution、doctor.lint）。',
   ].join('\n'));
+}
+
+function featureDescriptions(config: VerifyConfig): string[] {
+  return Object.keys(config.features);
+}
+
+function parseRunOptions(options: string[], root: string): { run: RunOptions; feature?: string; all: boolean; changed: boolean; base?: string; head?: string; dryRun: boolean; json: boolean; ndjson: boolean; verbose: boolean; noLint: boolean } {
+  const json = takeFlag(options, '--json');
+  const ndjson = takeFlag(options, '--ndjson');
+  const verbose = takeFlag(options, '--verbose');
+  const noLint = takeFlag(options, '--no-lint');
+  const all = takeFlag(options, '--all');
+  const changed = takeFlag(options, '--changed');
+  const dryRun = takeFlag(options, '--dry-run');
+  const feature = takeOption(options, '--feature');
+  const note = takeOption(options, '--note');
+  const base = takeOption(options, '--base');
+  const head = takeOption(options, '--head');
+  return {
+    run: { root, feature, note, json, verbose, ndjson, noLint },
+    feature,
+    all,
+    changed,
+    base,
+    head,
+    dryRun,
+    json,
+    ndjson,
+    verbose,
+    noLint,
+  };
+}
+
+function planForOutput(plan: ChangedPlan): Record<string, unknown> {
+  return {
+    base: plan.base,
+    head: plan.head,
+    paths: plan.paths,
+    features: plan.features,
+    fallbackAll: plan.fallbackAll,
+    ignored: plan.ignored,
+    unmatched: plan.unmatched,
+  };
 }
 
 export async function runVerify(rawArgs: string[]): Promise<number> {
@@ -32,15 +83,16 @@ export async function runVerify(rawArgs: string[]): Promise<number> {
   try {
     if (command === 'doctor') {
       const json = takeFlag(options, '--json');
+      const noLint = takeFlag(options, '--no-lint');
       const rootText = takeOption(options, '--root');
       if (options.length) {
         console.error('✘ verify doctor 不接受额外参数: ' + options.join(' '));
         return 2;
       }
       const root = rootText ? resolve(rootText) : process.cwd();
-      const outcome = await runDoctor(root);
+      const outcome = await runDoctor(root, { lint: !noLint });
       if (json) {
-        console.log(JSON.stringify({ root: outcome.root, git_sha: outcome.gitSha, checks: outcome.checks }, null, 2));
+        console.log(JSON.stringify({ root: outcome.root, git_sha: outcome.gitSha, branch: outcome.branch, worktree_clean: outcome.worktreeClean, checks: outcome.checks }, null, 2));
       } else {
         for (const check of outcome.checks) console.log((check.status === 'pass' ? 'PASS ' : 'FAIL ') + check.name + ' — ' + check.detail);
       }
@@ -48,23 +100,148 @@ export async function runVerify(rawArgs: string[]): Promise<number> {
     }
 
     if (command === 'run') {
-      const json = takeFlag(options, '--json');
-      const verbose = takeFlag(options, '--verbose');
-      const feature = takeOption(options, '--feature');
-      const note = takeOption(options, '--note');
+      const parsed = parseRunOptions(options, '');
       const rootText = takeOption(options, '--root');
       if (options.length) {
         console.error('✘ verify run 不接受额外参数: ' + options.join(' '));
         return 2;
       }
       const root = rootText ? resolve(rootText) : process.cwd();
-      const outcome = await runFeature({ root, feature, note, json, verbose });
-      for (const error of outcome.errors) console.error('✘ ' + error);
-      return outcome.exitCode;
+      parsed.run.root = root;
+      if (parsed.json && parsed.ndjson) {
+        console.error('✘ --json 与 --ndjson 不能同时使用');
+        return 2;
+      }
+      if (parsed.feature && parsed.all) {
+        console.error('✘ --feature 与 --all 不能同时使用');
+        return 2;
+      }
+      if (parsed.feature && parsed.changed) {
+        console.error('✘ --feature 与 --changed 不能同时使用');
+        return 2;
+      }
+      if (parsed.all && parsed.changed) {
+        console.error('✘ --all 与 --changed 不能同时使用');
+        return 2;
+      }
+      if (!parsed.feature && !parsed.all && !parsed.changed) {
+        console.error('✘ 需要 --feature <name>、--all 或 --changed');
+        return 2;
+      }
+      if ((parsed.base || parsed.head || parsed.dryRun) && !parsed.changed) {
+        console.error('✘ --base/--head/--dry-run 只能与 --changed 一起使用');
+        return 2;
+      }
+      const eventSink = parsed.ndjson ? (event: VerifyEvent) => console.log(JSON.stringify(event)) : undefined;
+
+      if (parsed.feature) {
+        const outcome = await runFeature({ ...parsed.run, feature: parsed.feature, onEvent: eventSink });
+        for (const error of outcome.errors) console.error('✘ ' + error);
+        if (parsed.json && !parsed.ndjson && outcome.manifest) console.log(JSON.stringify(outcome.manifest, null, 2));
+        return outcome.exitCode;
+      }
+
+      let config: VerifyConfig;
+      try {
+        config = loadVerifyConfig(root).config;
+      } catch (error) {
+        console.error('✘ ' + (error instanceof Error ? error.message : String(error)));
+        return 2;
+      }
+      let features: string[];
+      if (parsed.changed) {
+        const plan = planChangedRun(config, root, { base: parsed.base, head: parsed.head });
+        if (plan.error) {
+          console.error('✘ ' + plan.error);
+          return 2;
+        }
+        if (!parsed.json && !parsed.ndjson) {
+          if (plan.fallbackAll) console.error('! 无法确定改动基线，按保守策略选择全部 feature');
+          if (plan.paths === null) console.log('改动范围 ' + (plan.base ?? '(未知基线)') + '..' + plan.head + '：未解析到改动文件');
+          else console.log('改动范围 ' + plan.base + '..' + plan.head + '：' + plan.paths.length + ' 个文件');
+          console.log('按改动选择 feature：' + (plan.features.length > 0 ? plan.features.join(', ') : '无'));
+        }
+        if (parsed.dryRun) {
+          if (parsed.json && !parsed.ndjson) console.log(JSON.stringify(planForOutput(plan), null, 2));
+          return 0;
+        }
+        if (plan.features.length === 0) {
+          if (parsed.json && !parsed.ndjson) console.log('[]');
+          else if (!parsed.ndjson) console.log('改动不触发任何 verify feature，跳过');
+          return 0;
+        }
+        features = plan.features;
+      } else {
+        features = featureDescriptions(config);
+        if (features.length === 0) {
+          console.error('✘ verify.config.json 中还没有 feature');
+          return 2;
+        }
+      }
+
+      const manifests: Manifest[] = [];
+      let sawFail = false;
+      let sawInconclusive = false;
+      let signalCode = 0;
+      for (const featureName of features) {
+        const outcome = await runFeature({ ...parsed.run, feature: featureName, onEvent: eventSink });
+        for (const error of outcome.errors) console.error('✘ ' + error);
+        if (outcome.manifest) manifests.push(outcome.manifest);
+        if (outcome.exitCode >= 130) {
+          signalCode = outcome.exitCode;
+          break;
+        }
+        if (outcome.exitCode === 2) {
+          sawInconclusive = true;
+          break;
+        }
+        if (outcome.exitCode !== 0) sawFail = true;
+      }
+      if (parsed.json && !parsed.ndjson) console.log(JSON.stringify(manifests, null, 2));
+      if (signalCode) return signalCode;
+      if (sawInconclusive) return 2;
+      return sawFail ? 1 : 0;
+    }
+
+    if (command === 'list') {
+      const json = takeFlag(options, '--json');
+      const rootText = takeOption(options, '--root');
+      if (options.length) {
+        console.error('✘ verify list 不接受额外参数: ' + options.join(' '));
+        return 2;
+      }
+      const root = rootText ? resolve(rootText) : process.cwd();
+      let config: VerifyConfig;
+      try {
+        config = loadVerifyConfig(root).config;
+      } catch (error) {
+        console.error('✘ ' + (error instanceof Error ? error.message : String(error)));
+        return 2;
+      }
+      if (json) {
+        const features = Object.entries(config.features).map(([name, feature]) => ({
+          name,
+          description: feature.description ?? null,
+          finish_condition: feature.finishCondition,
+          checks: feature.checks.map((check) => ({
+            name: check.name,
+            needs: check.needs,
+            ...(check.group ? { group: check.group } : {}),
+          })),
+          execution: { max_parallel: feature.execution.maxParallel, fail_fast: feature.execution.failFast },
+          paths: feature.paths,
+          stage_reports: feature.stageReports,
+        }));
+        console.log(JSON.stringify({ schema_version: config.schemaVersion, features }, null, 2));
+      } else {
+        for (const [name, feature] of Object.entries(config.features)) console.log(name + '\t' + feature.finishCondition);
+      }
+      return 0;
     }
 
     if (command === 'latest') {
       const json = takeFlag(options, '--json');
+      const brief = takeFlag(options, '--brief');
       const rootText = takeOption(options, '--root');
       if (options.length) {
         console.error('✘ verify latest 不接受额外参数: ' + options.join(' '));
@@ -76,11 +253,26 @@ export async function runVerify(rawArgs: string[]): Promise<number> {
         console.error('✘ 还没有验证记录: ' + latestFile);
         return 1;
       }
-      const latest = JSON.parse(readFileSync(latestFile, 'utf8')) as { run_id?: string; feature?: string; git_sha?: string; manifest?: string; verdict?: string; exit_code?: number };
+      const latest = JSON.parse(readFileSync(latestFile, 'utf8')) as { run_id?: string; feature?: string; git_sha?: string; manifest?: string; summary?: string; verdict?: string; exit_code?: number; at?: string };
       const manifestPath = latest.manifest ? join(root, latest.manifest) : '';
-      const manifest = manifestPath && existsSync(manifestPath) ? (JSON.parse(readFileSync(manifestPath, 'utf8')) as { finish_condition?: string; checks?: Array<{ name: string; status: string; detail: string }> }) : null;
+      const manifest = manifestPath && existsSync(manifestPath) ? (JSON.parse(readFileSync(manifestPath, 'utf8')) as Manifest) : null;
       if (json) {
         console.log(JSON.stringify({ ...latest, manifest_path: latest.manifest, finish_condition: manifest?.finish_condition, checks: manifest?.checks }, null, 2));
+      } else if (brief) {
+        console.log('run_id: ' + latest.run_id);
+        console.log('feature: ' + latest.feature);
+        console.log('verdict: ' + latest.verdict + ' (exit ' + latest.exit_code + ')');
+        console.log('git_sha: ' + latest.git_sha);
+        console.log('manifest: ' + latest.manifest);
+        if (manifest?.checks) {
+          const passed = manifest.checks.filter((check) => check.status === 'pass').length;
+          const failed = manifest.checks.filter((check) => check.status === 'fail');
+          const skipped = manifest.checks.filter((check) => check.status === 'skip').length;
+          console.log('checks: ' + passed + ' pass / ' + failed.length + ' fail / ' + skipped + ' skip');
+          for (const check of manifest.checks.filter((item) => item.status !== 'pass')) {
+            console.log('  ' + check.status.toUpperCase() + ' ' + check.name + ' — ' + String(check.detail ?? '').replace(/\s+/g, ' ').slice(0, 300));
+          }
+        }
       } else {
         console.log('run_id: ' + latest.run_id);
         console.log('feature: ' + latest.feature);
@@ -89,7 +281,7 @@ export async function runVerify(rawArgs: string[]): Promise<number> {
         console.log('manifest: ' + latest.manifest);
         if (manifest?.finish_condition) console.log('finish_condition: ' + manifest.finish_condition);
         if (manifest?.checks) {
-          for (const check of manifest.checks) console.log((check.status === 'pass' ? '  PASS ' : '  FAIL ') + check.name + ' — ' + check.detail);
+          for (const check of manifest.checks) console.log((check.status === 'pass' ? '  PASS ' : check.status === 'skip' ? '  SKIP ' : '  FAIL ') + check.name + ' — ' + check.detail);
         }
       }
       return latest.verdict === 'pass' ? 0 : 1;
