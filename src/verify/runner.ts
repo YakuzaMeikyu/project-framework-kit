@@ -1,13 +1,14 @@
 import { execFile, spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync, writeSync } from 'node:fs';
+import { closeSync, cpSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import { sha256 } from '../hash.js';
 import { formatFindings, lintRepository } from '../lint/no-comments.js';
 import { excerpt, pad2, safeSlug, stamp } from '../output.js';
-import { loadVerifyConfig, resolveFeature, type VerifyConfig, type VerifyFeature } from './config.js';
+import { loadVerifyConfig, resolveFeature, type VerifyCheckSpec, type VerifyConfig, type VerifyFeature } from './config.js';
+import { readReportStages, stageSummaryLine, stageTableLines, type Stage } from './stages.js';
 
-export type CheckStatus = 'pass' | 'fail';
+export type CheckStatus = 'pass' | 'fail' | 'skip';
 export type Verdict = 'pass' | 'fail' | 'inconclusive';
 export type InterruptSignal = 'SIGINT' | 'SIGTERM';
 
@@ -15,31 +16,48 @@ export interface Check {
   name: string;
   status: CheckStatus;
   detail: string;
+  startedAt?: string;
+  durationMs?: number;
+  exitCode?: number;
+  signal?: string | null;
   log?: string;
+  stages?: Stage[];
   truncated?: boolean;
   omittedBytes?: number;
 }
 
 export interface Artifact {
   path: string;
-  sha256: string;
-  bytes: number;
+  sha256?: string;
+  bytes?: number;
+  size?: number;
+  evidence?: string;
+  missing?: boolean;
 }
 
 export interface Manifest {
   schema_version: number;
   run_id: string;
   git_sha: string;
+  branch: string;
+  worktreeClean: boolean;
   feature: string;
   command: string;
   finish_condition: string;
+  note: string | null;
   started_at: string;
   ended_at: string;
+  durationMs: number;
   exit_code: number;
   verdict: Verdict;
   checks: Check[];
   artifacts: Artifact[];
+  summary?: string;
   error?: string;
+}
+
+export interface DoctorOptions {
+  lint?: boolean;
 }
 
 export interface DoctorOutcome {
@@ -48,6 +66,8 @@ export interface DoctorOutcome {
   config: VerifyConfig | null;
   configError: string | null;
   gitSha: string;
+  branch: string;
+  worktreeClean: boolean;
 }
 
 interface ExecResult {
@@ -62,6 +82,9 @@ const DEFAULT_HEAD_BYTES = 2 * 1024 * 1024;
 const DEFAULT_TAIL_BYTES = 2 * 1024 * 1024;
 const DEFAULT_KILL_GRACE_MS = 10000;
 const DETAIL_MAX_CHARS = 800;
+const HUMAN_OUTPUT_BUDGET = 4096;
+
+export type VerifyEvent = Record<string, unknown> & { type: string };
 
 function posix(value: string): string {
   return value.split(sep).join('/');
@@ -224,23 +247,71 @@ class HeadTailBuffer {
   }
 }
 
+function clipToBytes(text: string, limit: number): string {
+  if (limit <= 0) return '';
+  let bytes = 0;
+  let out = '';
+  for (const char of text) {
+    const size = Buffer.byteLength(char, 'utf8');
+    if (bytes + size > limit) break;
+    out += char;
+    bytes += size;
+  }
+  return out;
+}
+
+class BoundedOutput {
+  private used = 0;
+  private readonly limit: number;
+
+  constructor(limit = HUMAN_OUTPUT_BUDGET) {
+    this.limit = limit;
+  }
+
+  write(text: string): void {
+    if (this.used >= this.limit) return;
+    const remaining = this.limit - this.used;
+    const line = text.endsWith('\n') ? text : text + '\n';
+    const size = Buffer.byteLength(line, 'utf8');
+    if (size <= remaining) {
+      process.stdout.write(line);
+      this.used += size;
+      return;
+    }
+    const clipped = clipToBytes(line, remaining);
+    if (clipped) process.stdout.write(clipped);
+    this.used = this.limit;
+  }
+}
+
 function workspaceStatusText(status: ExecResult): { ok: boolean; detail: string } {
   const dirty = status.code === 0 ? status.stdout.trim() : '';
   if (status.code === 0 && dirty === '') return { ok: true, detail: 'clean' };
   return { ok: false, detail: status.code === 0 ? '未忽略的改动:\n' + excerpt(dirty, 600) : excerpt(status.stderr || status.stdout || 'git status 失败', 600) };
 }
 
-export async function runDoctor(root: string): Promise<DoctorOutcome> {
+export async function runDoctor(root: string, options: DoctorOptions = {}): Promise<DoctorOutcome> {
   const resolvedRoot = resolve(root);
   const checks: Check[] = [];
+  let stepStart = Date.now();
   const add = (name: string, ok: boolean, passDetail: string, failDetail: string): void => {
-    checks.push({ name, status: ok ? 'pass' : 'fail', detail: ok ? passDetail : failDetail });
+    const now = Date.now();
+    checks.push({
+      name,
+      status: ok ? 'pass' : 'fail',
+      detail: ok ? passDetail : failDetail,
+      startedAt: new Date(stepStart).toISOString(),
+      durationMs: now - stepStart,
+    });
+    stepStart = Date.now();
   };
 
   add('node >= 20.12', nodeSupportsRuntime(), process.version, '需要 Node.js >= 20.12，当前 ' + process.version);
+  stepStart = Date.now();
 
   const gitVersion = await execResult('git', ['--version']);
   add('git 可用', gitVersion.code === 0, gitVersion.stdout.trim(), excerpt(gitVersion.stderr || gitVersion.stdout || 'git 无法执行'));
+  stepStart = Date.now();
 
   const topLevel = await execResult('git', ['rev-parse', '--show-toplevel'], { cwd: resolvedRoot });
   const topText = topLevel.code === 0 ? topLevel.stdout.trim() : '';
@@ -251,11 +322,15 @@ export async function runDoctor(root: string): Promise<DoctorOutcome> {
     posix(topText),
     topLevel.code === 0 ? 'verify 需要在 git 仓库顶层运行；当前根目录: ' + resolvedRoot + '，git 顶层: ' + topText : excerpt(topLevel.stderr || topLevel.stdout || '无法读取 git 顶层'),
   );
+  stepStart = Date.now();
 
   let gitSha = 'unknown';
+  let branch = '';
   if (topOk) {
     const rev = await execResult('git', ['rev-parse', 'HEAD'], { cwd: resolvedRoot });
     if (rev.code === 0) gitSha = rev.stdout.trim();
+    const branchResult = await execResult('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: resolvedRoot });
+    if (branchResult.code === 0) branch = branchResult.stdout.trim();
   }
 
   let config: VerifyConfig | null = null;
@@ -269,19 +344,26 @@ export async function runDoctor(root: string): Promise<DoctorOutcome> {
     configError = error instanceof Error ? error.message : String(error);
     add('verify.config.json 合法', false, '', excerpt(configError, 3000));
   }
+  stepStart = Date.now();
 
-  const lint = lintRepository(resolvedRoot);
-  add('no-comment lint', lint.findings.length === 0, lint.scanned + ' 个文件无注释', lint.findings.length + ' 处注释:\n' + formatFindings(lint.findings.slice(0, 20)));
+  const lintEnabled = options.lint === false ? false : (config ? config.doctor.lint : true);
+  if (lintEnabled) {
+    const lint = lintRepository(resolvedRoot);
+    add('no-comment lint', lint.findings.length === 0, lint.scanned + ' 个文件无注释', lint.findings.length + ' 处注释:\n' + formatFindings(lint.findings.slice(0, 20)));
+    stepStart = Date.now();
+  }
 
+  let worktreeClean = false;
   if (topOk) {
     const status = await execResult('git', ['status', '--porcelain'], { cwd: resolvedRoot });
     const workspace = workspaceStatusText(status);
+    worktreeClean = workspace.ok;
     add('工作区干净（manifest 的 git_sha 绑定代码）', workspace.ok, 'clean', workspace.detail);
   } else {
     add('工作区干净（manifest 的 git_sha 绑定代码）', false, '', '不是 git 工作树顶层，无法确认工作区状态');
   }
 
-  return { root: resolvedRoot, checks, config, configError, gitSha };
+  return { root: resolvedRoot, checks, config, configError, gitSha, branch, worktreeClean };
 }
 
 function killProcessTree(child: ChildProcess | null, signal: 'SIGTERM' | 'SIGKILL'): void {
@@ -330,9 +412,11 @@ interface ExecuteOptions {
 
 interface CheckExecution {
   code: number;
+  signal: string | null;
   timedOut: boolean;
   interrupted: InterruptSignal | null;
   durationMs: number;
+  startedAt: string;
   tailText: string;
   truncated: boolean;
   omittedBytes: number;
@@ -384,6 +468,7 @@ function executeCheck(options: ExecuteOptions): Promise<CheckExecution> {
     let settled = false;
     let killing = false;
     let exitCodeForSignal = 1;
+    let closeSignal: string | null = null;
     let killTimer: NodeJS.Timeout | null = null;
     let hardStopTimer: NodeJS.Timeout | null = null;
     const termination: string[] = [];
@@ -471,9 +556,11 @@ function executeCheck(options: ExecuteOptions): Promise<CheckExecution> {
       options.onActiveChild(null);
       resolvePromise({
         code,
+        signal: closeSignal ?? (interrupted ?? null),
         timedOut,
         interrupted,
         durationMs: elapsed,
+        startedAt: new Date(started).toISOString(),
         tailText: buffer.tailText(),
         truncated: buffer.omittedBytes() > 0,
         omittedBytes: buffer.omittedBytes(),
@@ -492,6 +579,7 @@ function executeCheck(options: ExecuteOptions): Promise<CheckExecution> {
       if (typeof code === 'number') exitCode = code;
       else if (signal) exitCode = 128 + (SIGNAL_NUMBERS[signal] ?? 0);
       exitCodeForSignal = exitCode;
+      closeSignal = signal ?? null;
       finish(exitCode);
     });
   });
@@ -499,7 +587,7 @@ function executeCheck(options: ExecuteOptions): Promise<CheckExecution> {
 
 function artifactFor(root: string, fullPath: string): Artifact {
   const data = readFileSync(fullPath);
-  return { path: posix(relative(root, fullPath)), sha256: sha256(data), bytes: data.length };
+  return { path: posix(relative(root, fullPath)), sha256: sha256(data), bytes: data.length, size: data.length };
 }
 
 function walkArtifactFiles(dir: string, out: string[]): void {
@@ -512,8 +600,8 @@ function walkArtifactFiles(dir: string, out: string[]): void {
   }
 }
 
-function collectDeclaredArtifacts(root: string, declared: string[], recorded: Artifact[]): { missing: string[]; added: number } {
-  const seen = new Set(recorded.map((artifact) => artifact.path));
+function collectDeclaredArtifacts(root: string, declared: string[], recorded: Artifact[], evidenceDir: string): { missing: string[]; added: number } {
+  const seen = new Set(recorded.filter((artifact) => !artifact.missing).map((artifact) => artifact.path));
   const missing: string[] = [];
   let added = 0;
   for (const declaredPath of declared) {
@@ -521,6 +609,7 @@ function collectDeclaredArtifacts(root: string, declared: string[], recorded: Ar
     const rel = relative(root, full);
     if (rel === '' || rel.startsWith('..' + sep) || isAbsolute(rel) || !existsSync(full)) {
       missing.push(declaredPath);
+      recorded.push({ path: posix(declaredPath), missing: true });
       continue;
     }
     const stat = statSync(full);
@@ -531,11 +620,57 @@ function collectDeclaredArtifacts(root: string, declared: string[], recorded: Ar
       const path = posix(relative(root, file));
       if (seen.has(path)) continue;
       seen.add(path);
-      recorded.push(artifactFor(root, file));
+      const copied = join(evidenceDir, 'artifacts', path);
+      mkdirSync(join(copied, '..'), { recursive: true });
+      cpSync(file, copied);
+      const data = readFileSync(file);
+      recorded.push({
+        path,
+        sha256: sha256(data),
+        bytes: data.length,
+        size: data.length,
+        evidence: posix(relative(root, copied)),
+      });
       added++;
     }
   }
   return { missing, added };
+}
+
+function writeSummary(manifest: Manifest, path: string): void {
+  const lines: string[] = [];
+  lines.push('# 验证报告 ' + manifest.feature, '');
+  lines.push('- run_id: `' + manifest.run_id + '`');
+  lines.push('- verdict: **' + manifest.verdict + '**');
+  lines.push('- git_sha: `' + manifest.git_sha + '`');
+  lines.push('- branch: `' + manifest.branch + '`');
+  lines.push('- worktreeClean: `' + manifest.worktreeClean + '`');
+  lines.push('- started_at: ' + manifest.started_at);
+  lines.push('- ended_at: ' + manifest.ended_at);
+  lines.push('- durationMs: ' + manifest.durationMs);
+  if (manifest.note) lines.push('- note: ' + manifest.note);
+  lines.push('');
+  lines.push('## Finish condition', '');
+  lines.push(manifest.finish_condition, '');
+  lines.push('## Checks', '');
+  lines.push('| check | status | exit | durationMs | log |');
+  lines.push('|---|---|---|---|---|');
+  for (const check of manifest.checks) {
+    lines.push('| ' + check.name.replaceAll('|', '\\|') + ' | ' + check.status + ' | ' + (check.exitCode ?? '') + ' | ' + (check.durationMs ?? '') + ' | ' + (check.log ?? '') + ' |');
+  }
+  lines.push('');
+  const stagedChecks = manifest.checks.filter((check) => Array.isArray(check.stages) && check.stages.length > 0);
+  if (stagedChecks.length > 0) {
+    lines.push('## 阶段结果', '');
+    for (const check of stagedChecks) lines.push(...stageTableLines(check.name, check.stages ?? []));
+  }
+  lines.push('## Artifacts', '');
+  for (const artifact of manifest.artifacts) {
+    if (artifact.missing) lines.push('- ' + artifact.path + ' (missing)');
+    else lines.push('- ' + artifact.path + ' (sha256 ' + artifact.sha256 + ', ' + artifact.size + ' bytes)');
+  }
+  lines.push('');
+  writeFileSync(path, lines.join('\n'));
 }
 
 export interface RunOptions {
@@ -544,6 +679,9 @@ export interface RunOptions {
   note?: string;
   json?: boolean;
   verbose?: boolean;
+  ndjson?: boolean;
+  noLint?: boolean;
+  onEvent?: (event: VerifyEvent) => void;
 }
 
 export interface RunOutcome {
@@ -557,8 +695,10 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
   const errors: string[] = [];
   let featureName = options.feature ?? '';
   let spec: VerifyFeature;
+  let loadedConfig: VerifyConfig;
   try {
     const loaded = loadVerifyConfig(root);
+    loadedConfig = loaded.config;
     const resolved = resolveFeature(loaded.config, options.feature);
     featureName = resolved.feature;
     spec = resolved.spec;
@@ -578,20 +718,32 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
   const checks: Check[] = [];
   const artifacts: Artifact[] = [];
   const secrets = spec.redact ?? [];
-  const verbose = Boolean(options.verbose) && !options.json;
+  const silent = Boolean(options.json) || Boolean(options.ndjson);
+  const verbose = Boolean(options.verbose) && !silent;
   const graceMs = killGraceMs();
   let exitCode = 1;
   let errorMessage = '';
   let gitSha = 'unknown';
+  let branch = '';
+  let worktreeClean = false;
   let manifest: Manifest | null = null;
   let doctorPassed = false;
   let cleanupDone = false;
   let interruptedSignal: InterruptSignal | null = null;
-  let activeChild: ChildProcess | null = null;
+  const activeChildren = new Set<ChildProcess>();
   const abortController = new AbortController();
+  const bounded = new BoundedOutput();
 
+  const emit = (event: VerifyEvent): void => {
+    options.onEvent?.(event);
+  };
   const say = (line: string): void => {
-    if (!options.json) console.log(line);
+    if (silent) return;
+    if (verbose) process.stdout.write(line + '\n');
+    else bounded.write(line);
+  };
+  const emitCheckEnd = (check: Check): void => {
+    emit({ type: 'check_end', ...check });
   };
 
   const recordLog = (relativeName: string, content: string): void => {
@@ -638,13 +790,13 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
     if (execution.code !== 0) {
       const warning = 'cleanup 退出码 ' + execution.code + (execution.timedOut ? '（超时）' : '') + '，日志见 cleanup.log';
       say('! ' + redactText(warning, secrets));
-      if (!options.json) console.error('! ' + redactText(warning, secrets));
+      if (!options.json && !options.ndjson) console.error('! ' + redactText(warning, secrets));
     }
   };
 
   const onProcessSignal = (signal: InterruptSignal): void => {
     if (interruptedSignal) {
-      killProcessTree(activeChild, 'SIGKILL');
+      for (const child of activeChildren) killProcessTree(child, 'SIGKILL');
       process.exit(signalExitCode(signal));
       return;
     }
@@ -658,11 +810,24 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
   process.on('SIGINT', onSigint);
   process.on('SIGTERM', onSigterm);
 
+  emit({
+    type: 'run_start',
+    run_id: runId,
+    feature: featureName,
+    command: 'pfk verify run --feature ' + featureName,
+    started_at: started.toISOString(),
+  });
+
   try {
-    const doctor = await runDoctor(root);
+    const doctor = await runDoctor(root, { lint: options.noLint ? false : loadedConfig.doctor.lint });
     gitSha = doctor.gitSha;
+    branch = doctor.branch;
+    worktreeClean = doctor.worktreeClean;
     checks.push(...doctor.checks);
-    for (const check of doctor.checks) say((check.status === 'pass' ? 'PASS ' : 'FAIL ') + check.name + ' — ' + check.detail);
+    for (const check of doctor.checks) {
+      say((check.status === 'pass' ? 'PASS ' : 'FAIL ') + check.name + ' — ' + check.detail);
+      emit({ type: 'doctor_check', name: check.name, status: check.status, detail: check.detail, startedAt: check.startedAt, durationMs: check.durationMs });
+    }
     recordLog('doctor.json', JSON.stringify(doctor.checks, null, 2) + '\n');
     if (doctor.checks.some((check) => check.status === 'fail')) {
       errorMessage = 'doctor 未通过，未执行 feature 检查';
@@ -672,20 +837,66 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
     doctorPassed = true;
     if (abortController.signal.aborted) throw new Error(errorMessage);
 
-    for (let index = 0; index < spec.checks.length; index++) {
-      if (abortController.signal.aborted) {
-        errorMessage = '被 ' + (interruptedSignal ?? 'SIGTERM') + ' 中断';
-        exitCode = signalExitCode(interruptedSignal ?? 'SIGTERM');
-        throw new Error(errorMessage);
+    const indexByName = new Map<string, number>();
+    spec.checks.forEach((check, index) => indexByName.set(check.name, index));
+    const results = new Map<string, Check>();
+    const pending = [...spec.checks];
+    const running = new Map<string, Promise<void>>();
+    const busyGroups = new Set<string>();
+    const claimedReports = new Set<string>();
+    const maxParallel = Math.max(1, Math.min(spec.execution.maxParallel, spec.checks.length));
+    const failFast = spec.execution.failFast;
+    let failedAny = false;
+    let stopLaunching = false;
+
+    const skipCheck = (check: VerifyCheckSpec, detail: string): void => {
+      const skipped: Check = {
+        name: check.name,
+        status: 'skip',
+        detail: redactText(detail, secrets),
+        startedAt: new Date().toISOString(),
+        durationMs: 0,
+      };
+      results.set(check.name, skipped);
+      say('SKIP ' + check.name + ' — ' + skipped.detail);
+      emitCheckEnd(skipped);
+    };
+
+    const markBlocked = (): void => {
+      let changed = true;
+      while (changed) {
+        changed = false;
+        for (let index = 0; index < pending.length; ) {
+          const check = pending[index];
+          const needs = check.needs ?? [];
+          const blocked = needs.filter((need) => {
+            const result = results.get(need);
+            return result !== undefined && (result.status === 'fail' || result.status === 'skip');
+          });
+          if (blocked.length === 0) {
+            index++;
+            continue;
+          }
+          pending.splice(index, 1);
+          skipCheck(check, '依赖未通过: ' + blocked.join(', '));
+          changed = true;
+        }
       }
-      const checkSpec = spec.checks[index];
-      const timeoutSeconds = checkSpec.timeoutSeconds ?? 300;
-      const logRelative = '.task/evidence/' + runId + '/checks/' + pad2(index + 1) + '-' + safeSlug(checkSpec.name) + '.log';
+    };
+
+    const runOne = async (check: VerifyCheckSpec): Promise<Check> => {
+      const index = indexByName.get(check.name) ?? 0;
+      const timeoutSeconds = check.timeoutSeconds ?? 300;
+      const logRelative = '.task/evidence/' + runId + '/checks/' + pad2(index + 1) + '-' + safeSlug(check.name) + '.log';
       const logPath = join(root, logRelative);
       mkdirSync(join(logPath, '..'), { recursive: true });
+      const checkStartedMs = Date.now();
+      say('▶ ' + check.name + ': ' + check.run);
+      emit({ type: 'check_start', name: check.name, run: check.run, startedAt: new Date(checkStartedMs).toISOString() });
+      let localChild: ChildProcess | null = null;
       const execution = await executeCheck({
         root,
-        command: checkSpec.run,
+        command: check.run,
         timeoutSeconds,
         env: checkEnv(),
         logPath,
@@ -694,74 +905,157 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
         graceMs,
         signal: abortController.signal,
         onActiveChild: (child) => {
-          activeChild = child;
+          if (child) {
+            activeChildren.add(child);
+            localChild = child;
+          } else if (localChild) {
+            activeChildren.delete(localChild);
+            localChild = null;
+          }
         },
         echo,
       });
       artifacts.push(artifactFor(root, logPath));
-      if (execution.interrupted || abortController.signal.aborted) {
-        const signal = execution.interrupted ?? interruptedSignal ?? 'SIGTERM';
-        const detail = execution.interrupted ? buildFailureDetail('被 ' + signal + ' 中断: ', execution, logRelative) : '被 ' + signal + ' 中断';
-        checks.push({ name: checkSpec.name, status: 'fail', detail: redactText(detail, secrets), log: logRelative, ...(execution.truncated ? { truncated: true, omittedBytes: execution.omittedBytes } : {}) });
-        say('FAIL ' + checkSpec.name + ' — ' + redactText(detail, secrets));
-        errorMessage = '被 ' + signal + ' 中断';
-        exitCode = signalExitCode(signal);
-        throw new Error(errorMessage);
-      }
-      const ok = execution.code === 0 && !execution.timedOut;
+      const interruptedNow = execution.interrupted || abortController.signal.aborted;
+      let status: CheckStatus = 'fail';
       let detail: string;
-      if (ok) {
-        detail = execution.durationMs + 'ms';
-      } else if (execution.timedOut) {
-        const steps = execution.termination.map((line) => line.replace(/^\[pfk] /, '').replace(/^[^；]*；/, ''));
-        const termNote = steps.length ? '；终止过程: ' + steps.join(' → ') : '';
-        const prefix = '超时 ' + timeoutSeconds + 's: ';
-        detail = buildFailureDetail(prefix, execution, logRelative) + termNote;
+      if (interruptedNow) {
+        const signal = execution.interrupted ?? interruptedSignal ?? 'SIGTERM';
+        detail = execution.interrupted ? buildFailureDetail('被 ' + signal + ' 中断: ', execution, logRelative) : '被 ' + signal + ' 中断';
       } else {
-        detail = buildFailureDetail('exit ' + execution.code + ': ', execution, logRelative);
+        const ok = execution.code === 0 && !execution.timedOut;
+        status = ok ? 'pass' : 'fail';
+        if (ok) {
+          detail = execution.durationMs + 'ms';
+        } else if (execution.timedOut) {
+          const steps = execution.termination.map((line) => line.replace(/^\[pfk] /, '').replace(/^[^；]*；/, ''));
+          const termNote = steps.length ? '；终止过程: ' + steps.join(' → ') : '';
+          detail = buildFailureDetail('超时 ' + timeoutSeconds + 's: ', execution, logRelative) + termNote;
+        } else {
+          detail = buildFailureDetail('exit ' + execution.code + ': ', execution, logRelative);
+        }
       }
-      detail = redactText(detail, secrets);
-      const check: Check = {
-        name: checkSpec.name,
-        status: ok ? 'pass' : 'fail',
-        detail,
+      let stages: Stage[] = [];
+      if (!interruptedNow && spec.stageReports.length > 0) {
+        const read = readReportStages(spec.stageReports, { root, sinceMs: checkStartedMs, claimed: claimedReports });
+        for (const claimed of read.claimed) claimedReports.add(claimed);
+        stages = read.stages;
+      }
+      const checkResult: Check = {
+        name: check.name,
+        status,
+        detail: redactText(detail, secrets),
+        startedAt: execution.startedAt,
+        durationMs: execution.durationMs,
+        exitCode: execution.code,
+        signal: execution.signal,
         log: logRelative,
+        ...(stages.length > 0 ? { stages } : {}),
         ...(execution.truncated ? { truncated: true, omittedBytes: execution.omittedBytes } : {}),
       };
-      checks.push(check);
-      say((ok ? 'PASS ' : 'FAIL ') + checkSpec.name + ' — ' + check.detail);
+      say((status === 'pass' ? 'PASS ' : 'FAIL ') + check.name + ' — ' + checkResult.detail);
+      if (stages.length > 0) say('  ' + stageSummaryLine(stages));
       if (execution.truncated) say('  输出超过保留上限：省略中间 ' + execution.omittedBytes + ' 字节，完整日志见 ' + logRelative);
-      if (!ok) {
-        say('  log: ' + logRelative);
-        errorMessage = '检查失败: ' + checkSpec.name;
-        exitCode = 1;
-        throw new Error(errorMessage);
+      if (status === 'fail') say('  log: ' + logRelative);
+      return checkResult;
+    };
+
+    for (;;) {
+      markBlocked();
+      if (!abortController.signal.aborted && !stopLaunching) {
+        let cursor = 0;
+        while (cursor < pending.length && running.size < maxParallel) {
+          const check = pending[cursor];
+          const ready = (check.needs ?? []).every((need) => results.get(need)?.status === 'pass');
+          if (!ready || (check.group && busyGroups.has(check.group))) {
+            cursor++;
+            continue;
+          }
+          pending.splice(cursor, 1);
+          if (check.group) busyGroups.add(check.group);
+          const task = runOne(check)
+            .then((result) => {
+              results.set(check.name, result);
+              if (check.group) busyGroups.delete(check.group);
+              emitCheckEnd(result);
+              if (result.status !== 'pass') {
+                failedAny = true;
+                if (failFast) stopLaunching = true;
+              }
+            })
+            .finally(() => {
+              running.delete(check.name);
+            });
+          running.set(check.name, task);
+        }
       }
+      if (running.size === 0) {
+        markBlocked();
+        if (pending.length > 0) {
+          if (abortController.signal.aborted || stopLaunching) {
+            pending.length = 0;
+          } else {
+            for (const check of pending) skipCheck(check, '依赖未运行');
+            pending.length = 0;
+          }
+        }
+        break;
+      }
+      await Promise.race(running.values());
     }
 
-    const collected = collectDeclaredArtifacts(root, spec.artifacts, artifacts);
+    const orderedChecks = spec.checks.map((check) => results.get(check.name)).filter((check): check is Check => Boolean(check));
+    checks.push(...orderedChecks);
+    const failedNames = orderedChecks.filter((check) => check.status === 'fail').map((check) => check.name);
+
+    if (abortController.signal.aborted) {
+      errorMessage = '被 ' + (interruptedSignal ?? 'SIGTERM') + ' 中断';
+      exitCode = signalExitCode(interruptedSignal ?? 'SIGTERM');
+      throw new Error(errorMessage);
+    }
+    if (failedAny || failedNames.length > 0) {
+      errorMessage = '检查失败: ' + failedNames.join(', ');
+      exitCode = 1;
+    } else {
+      exitCode = 0;
+    }
+
+    const collected = collectDeclaredArtifacts(root, spec.artifacts, artifacts, evidenceDir);
     if (spec.artifacts.length) {
+      const artifactsStarted = Date.now();
       const ok = collected.missing.length === 0;
-      checks.push({
+      const artifactCheck: Check = {
         name: 'artifacts: 声明的证据文件存在',
         status: ok ? 'pass' : 'fail',
         detail: ok ? spec.artifacts.length + ' 项声明，' + collected.added + ' 个文件' : '缺少: ' + collected.missing.join(', '),
-      });
-      say((ok ? 'PASS ' : 'FAIL ') + 'artifacts: 声明的证据文件存在 — ' + checks[checks.length - 1].detail);
+        startedAt: new Date(artifactsStarted).toISOString(),
+        durationMs: Date.now() - artifactsStarted,
+      };
+      checks.push(artifactCheck);
+      say((ok ? 'PASS ' : 'FAIL ') + artifactCheck.name + ' — ' + artifactCheck.detail);
+      emitCheckEnd(artifactCheck);
       if (!ok) {
-        errorMessage = '缺少声明的 artifact: ' + collected.missing.join(', ');
+        if (!errorMessage) errorMessage = '缺少声明的 artifact: ' + collected.missing.join(', ');
         exitCode = 1;
-        throw new Error(errorMessage);
       }
     }
+    if (exitCode !== 0) throw new Error(errorMessage);
 
     if (spec.cleanup) await runCleanup();
 
+    const cleanStarted = Date.now();
     const afterStatus = await execResult('git', ['status', '--porcelain'], { cwd: root });
     const clean = workspaceStatusText(afterStatus);
-    const cleanCheck: Check = { name: '工作区干净（运行后）', status: clean.ok ? 'pass' : 'fail', detail: clean.detail };
+    const cleanCheck: Check = {
+      name: '工作区干净（运行后）',
+      status: clean.ok ? 'pass' : 'fail',
+      detail: clean.detail,
+      startedAt: new Date(cleanStarted).toISOString(),
+      durationMs: Date.now() - cleanStarted,
+    };
     checks.push(cleanCheck);
     say((clean.ok ? 'PASS ' : 'FAIL ') + cleanCheck.name + ' — ' + cleanCheck.detail);
+    emitCheckEnd(cleanCheck);
     if (!clean.ok) {
       errorMessage = '运行后工作区不干净: ' + clean.detail;
       exitCode = 1;
@@ -779,7 +1073,7 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
       } catch (error) {
         const warning = 'cleanup 执行失败: ' + (error instanceof Error ? error.message : String(error));
         say('! ' + redactText(warning, secrets));
-        if (!options.json) console.error('! ' + redactText(warning, secrets));
+        if (!options.json && !options.ndjson) console.error('! ' + redactText(warning, secrets));
       }
     }
     process.removeListener('SIGINT', onSigint);
@@ -788,22 +1082,30 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
     const verdict: Verdict = exitCode === 0 ? 'pass' : exitCode === 2 ? 'inconclusive' : 'fail';
     const manifestPath = join(evidenceDir, 'manifest.json');
     const manifestRelative = posix(relative(root, manifestPath));
+    const summaryPath = join(evidenceDir, 'summary.md');
+    const summaryRelative = posix(relative(root, summaryPath));
     manifest = {
       schema_version: 1,
       run_id: runId,
       git_sha: gitSha,
+      branch,
+      worktreeClean,
       feature: featureName,
       command: 'pfk verify run --feature ' + featureName,
       finish_condition: spec.finishCondition,
+      note: options.note ?? null,
       started_at: started.toISOString(),
       ended_at: ended.toISOString(),
+      durationMs: ended.getTime() - started.getTime(),
       exit_code: exitCode,
       verdict,
       checks,
       artifacts,
+      summary: summaryRelative,
     };
     if (errorMessage) manifest.error = redactText(excerpt(errorMessage, 2000), secrets);
     writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+    writeSummary(manifest, summaryPath);
     try {
       const decisionsFile = join(tasksDir, 'decisions.tsv');
       if (!existsSync(decisionsFile)) writeFileSync(decisionsFile, 'run_id\tfeature\tgit_sha\tverdict\tmanifest\tnote\n', 'utf8');
@@ -814,16 +1116,39 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
     }
     try {
       mkdirSync(join(tasksDir, 'verify'), { recursive: true });
-      writeFileSync(join(tasksDir, 'verify', 'latest.json'), JSON.stringify({ run_id: runId, feature: featureName, git_sha: gitSha, manifest: manifestRelative, verdict, exit_code: exitCode }, null, 2) + '\n', 'utf8');
+      writeFileSync(join(tasksDir, 'verify', 'latest.json'), JSON.stringify({
+        run_id: runId,
+        feature: featureName,
+        git_sha: gitSha,
+        manifest: manifestRelative,
+        summary: summaryRelative,
+        verdict,
+        exit_code: exitCode,
+        at: new Date().toISOString(),
+      }, null, 2) + '\n', 'utf8');
     } catch (error) {
       console.error('latest.json 写入失败：' + (error instanceof Error ? error.message : String(error)));
     }
     say('');
     say('manifest: ' + manifestRelative);
     say('verdict: ' + verdict + ' (exit ' + exitCode + ')');
-    say('checks: ' + checks.filter((check) => check.status === 'pass').length + ' pass / ' + checks.filter((check) => check.status === 'fail').length + ' fail; artifacts: ' + artifacts.length);
+    say('checks: ' + checks.filter((check) => check.status === 'pass').length + ' pass / ' + checks.filter((check) => check.status === 'fail').length + ' fail / ' + checks.filter((check) => check.status === 'skip').length + ' skip; artifacts: ' + artifacts.length);
+    emit({
+      type: 'run_end',
+      run_id: runId,
+      feature: featureName,
+      git_sha: gitSha,
+      verdict,
+      exit_code: exitCode,
+      manifest: manifestRelative,
+      checks: {
+        pass: checks.filter((check) => check.status === 'pass').length,
+        fail: checks.filter((check) => check.status === 'fail').length,
+        skip: checks.filter((check) => check.status === 'skip').length,
+      },
+      artifacts: artifacts.length,
+    });
   }
 
-  if (manifest && options.json) console.log(JSON.stringify(manifest, null, 2));
   return { exitCode, manifest, errors };
 }
