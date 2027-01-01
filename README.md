@@ -399,6 +399,18 @@ pfk state-machine view --port 4389
   - `bundle-pack-runtime`（12 状态 / 16 迁移，PNG 8406×2790，SHA-256 `cbad789ec139ba6387321e827bad79a6b9f173c580d4c919293ea5d6556d7944`；SVG SHA-256 `cfe87bd2bf8f1c21e666235a06295df4694c7e076b738a7d2bb5d1fc139b1e14`）：esbuild 外置依赖构建 `dist/cli.js`、`npm pack --dry-run` 文件清单白名单，以及无 SEA 资源下 version/skills/init/state-machine render 运行与失败分支。
   - `tag-publish-workflow`（11 状态 / 14 迁移，PNG 7290×2594，SHA-256 `156285b22b4efebd7821abf82615eb36edc00f568bc8dd896b243f91be25c05e`；SVG SHA-256 `c400d304f89dab863d75b70630d5b12eb531fab7b038ce029990f42ede95b6e1`）：`v*` tag 校验版本、lint/typecheck/test，npm 已存在同版本跳过，否则 `npm publish --access public --provenance`（NPM_TOKEN 或 Trusted Publishing）。
 
+0.3.1 将 npm 包与发布启动器体积缩小 100 倍以上（npm 包不再打包字体、压缩构建；发布资产改为轻量启动器），由 subagent 直接读取实现提交 `91dca53` 的源码、测试与 diff 后绘制，存于 `state-machine-evidence/acceptance/size-reduction/`（kind=feature，ref=`v0.3.1`；按 0.2.3 规则 PNG/SVG/HTML 不入库，通过 PR 附件展示）：
+
+- 定义：`state-machine-evidence/acceptance/size-reduction/acceptance.yaml`（29176 bytes，SHA-256 `811031688adb94ea928a294051e1d4759ca63bad8237f8952da7ac43514a8a9e`）
+- 证据记录：`state-machine-evidence/acceptance/size-reduction/evidence.json`（5158 bytes，SHA-256 `ff606e516d63eb5eb48c92b8dccfbee24116e9befe77ed3a76f0a20403b8f2ac`）
+- 说明与附件链接：`state-machine-evidence/acceptance/size-reduction/README.md`
+- PR 附件（PNG/SVG，GitHub 托管，不提交进 git）：[PR #13 证据评论](https://github.com/YakuzaMeikyu/project-framework-kit/pull/13#issuecomment-8279779578)
+- 4 张状态机图（PNG/SVG 贴 PR 附件，不提交进 git）：
+  - `npm-package-flow`（14 状态 / 18 迁移，PNG 3904×3200，SHA-256 `82b570a4ed7e86520a4c7df3bbd99c82919d19bd9151cb64f7eb254e7c2ac0ec`；SVG SHA-256 `d0bf1d17c549312219795e62b28d8381c1fde849d8f4bbe4419bd68f12894d25`）：压缩构建 `dist/cli.js`、`npm pack` 白名单（不含 `assets/` 字体）与 packed.size ≤ 110,721 bytes 守卫，以及打包清单/体积/构建门/发布失败分支和 publish.yml 自动发布。
+  - `font-on-demand`（11 状态 / 16 迁移，PNG 5712×2114，SHA-256 `5509c8690edb18e1b417159370e04a9e4cca0571da04dbef4d17701eb1cce3cb`；SVG SHA-256 `e453a85a24edac27e113819e891826ddd5d4c8cc41a04d5d16fe99540ac04c72`）：`PFK_FONT_DIR`/仓库字体直读、缓存命中与复用、缓存缺失/损坏下载、bytes 与 SHA-256 校验、HTTP/校验/目录缺失失败退出码。
+  - `release-launcher`（12 状态 / 16 迁移，PNG 5794×2270，SHA-256 `c4d3670fd0dc20b1b2ef338e112fdd2afae493899bc772578ca674e197dd2949`；SVG SHA-256 `1612a1adc85c4ae828be59a5c69638f34d21f0ea4dd45a212b483a735feddf81`）：`build-binary` 生成 POSIX/.cmd 启动器、本地 fast path/PFK_DEV_CLI、node/npm 缺失与安装失败、目标不匹配与缓存安装执行路径。
+  - `ci-release-assets`（12 状态 / 17 迁移，PNG 5794×2300，SHA-256 `420908b8d6004f970889cc8b27cdd0660ea965d964ba5a8e9de4bbd6a3745c`；SVG SHA-256 `194faac0d75a379c5322218fafef589b06cfc899016b10b8f9890a4cef10fa37`）：check→binaries 六目标→产物上传、v* tag 或 push main 解析版本与已存在 Release 跳过、资产缺失/意外/超过 1,202,481 bytes 失败、`gh release create` 成功/并发已存在/失败。
+
 ## 开发本仓库
 
 ```bash
@@ -435,7 +447,7 @@ npm run verify -- run --feature framework
 
 ## 边界与限制
 
-- 0.3.1 起 `pfk` 不再发布 Node SEA 单文件二进制：npm 包打包体积由 0.3.0 的 11,072,161 bytes 降到约 76 KB（约 145 倍；解包体积 12,950,853 → 约 205 KB），字体移出 npm 包并按需下载；GitHub Release 改为约 1.2 KB 的启动器（0.3.0 Linux x64 172,558,048 bytes、Windows x64 120,248,136 bytes，下载体积缩小 10 万倍以上）。
+- 0.3.1 起 `pfk` 不再发布 Node SEA 单文件二进制：npm 包打包体积由 0.3.0 的 11,072,161 bytes 降到约 78 KB（约 142 倍；解包体积 12,950,853 → 约 209 KB），字体移出 npm 包并按需下载；GitHub Release 改为约 1.2 KB 的启动器（0.3.0 Linux x64 172,558,048 bytes、Windows x64 120,248,136 bytes，下载体积缩小 10 万倍以上）。
 - 启动器需要目标机器已安装 Node.js ≥ 20.12 与 npm，且首次运行需要网络从 npm 安装对应版本的包；安装后的包缓存于 `PFK_CACHE_DIR`（默认 `~/.cache/pfk/cli/<version>` 或 `%LOCALAPPDATA%\pfk\cli\<version>`）。当前启动器覆盖 Linux、macOS、Windows 的 x64 与 arm64（`scripts/binary-targets.mjs`）；其他 CPU 架构或操作系统直接使用 npm 包。
 - `pfk verify` 要求工作目录是 git 仓库顶层；manifest 用 git SHA 绑定代码，工作区不干净时只能得到 `inconclusive`。
 - 状态机 PNG 使用 Noto Sans CJK SC 子集（Latin、常用标点、全角符号与 U+4E00–U+9FFF 汉字）与 DejaVu Sans Mono；超出子集范围的字符（如日文假名、CJK 扩展 A 区、emoji）不会渲染。字体保留在仓库 `assets/fonts/`，npm 包不再打包；首次渲染在缺少本地字体时从 `v<version>` tag 下载到 `<缓存>/fonts/<version>` 并校验 SHA-256，离线使用可用 `PFK_FONT_DIR` 指向本地字体目录或用 `PFK_CACHE_DIR` 预置缓存；替换字体时同步更新 `src/assets.ts` 的 SHA-256 与 bytes。
