@@ -14,6 +14,7 @@
 project-framework-kit/
 ├── AGENTS.md                       本仓库的 Agent 规则（含开发、验证与证据要求）
 ├── README.md
+├── ROADMAP.md                      基于消费方使用情况的路线图（阶段、验收与状态）
 ├── LICENSE                         MITNA-1.0（MIT + NO ANTHROPIC）许可全文
 ├── package.json / tsconfig.json
 ├── src/                            CLI 源代码（TypeScript ESM）
@@ -443,6 +444,10 @@ npm run verify -- run --feature framework
 - `pfk evidence` 的真实窗口采集仅支持 Linux X11，且依赖系统安装的 Xvfb、Chrome/Chromium 与 xdotool（不会随二进制分发，`pfk evidence doctor` 给出缺失提示与安装建议）；macOS/Windows 仍按 `ui-evidence` skill 使用 `screencapture -V`、`ffmpeg -f avfoundation`/`-f gdigrab` 等本机工具采集并拼装 GIF。
 - `pfk evidence` 每次采样与截图都是真实窗口像素与真实输入；它不判断验收是否通过，也不自动创建 PR 或上传附件，证据 README 与附件仍按 `ui-evidence` / `state-machine-evidence` skill 人工审阅流程执行。
 - 本次只新建并交付本框架仓库；`git-relay` 仓库本身未改动，它迁移到本框架（用 `pfk` / 内置 skills 替换自带的 `scripts/verify-git-relay.ts`、`scripts/lint-no-comments.mjs`、`state-machine-evidence/`）是后续独立工作。
+
+## 路线图
+
+下一阶段计划、优先级与验收目标见 [`ROADMAP.md`](ROADMAP.md)：基于消费方 `wechat-push` 当前使用情况扫描，按阶段列出 `lint`/`init` 修复、verify 统一与并行、增量复用、Token 预算、CI 配合以及证据治理等事项。路线图只记录计划，不代表当前已实现的能力。
 
 ## 参与贡献
 
