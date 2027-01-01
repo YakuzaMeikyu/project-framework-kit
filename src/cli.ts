@@ -1,4 +1,5 @@
 import { COMMAND, PRODUCT, VERSION } from './version.js';
+import { runContext } from './commands/context.js';
 import { runEvidence } from './commands/evidence.js';
 import { runInit } from './commands/init.js';
 import { runLint } from './commands/lint.js';
@@ -16,7 +17,8 @@ function usage(): void {
     '  ' + COMMAND + ' verify <doctor|run|latest> ...               运行验证并写证据 manifest',
     '  ' + COMMAND + ' lint [path] [--json]                         检查禁止注释规则',
     '  ' + COMMAND + ' state-machine <validate|render|gallery|view> 状态机图示渲染与验收证据',
-    '  ' + COMMAND + ' evidence <doctor|start|shot|act|record|gif|metrics|stop|template|port> 真实窗口 UI 证据采集',
+    '  ' + COMMAND + ' evidence <doctor|start|shot|act|record|gif|metrics|capture|stop|template|port> 真实窗口 UI 证据采集',
+    '  ' + COMMAND + ' context [--type code|ui|docs|all] [--json] 按工单类型输出最小必读上下文',
     '  ' + COMMAND + ' version [--json]                             输出版本',
     '  ' + COMMAND + ' help | --help | -h                           显示帮助',
     '',
@@ -45,6 +47,7 @@ async function main(): Promise<number> {
   if (command === 'lint') return runLint(rest);
   if (command === 'state-machine') return runStateMachine(rest);
   if (command === 'evidence') return runEvidence(rest);
+  if (command === 'context') return runContext(rest);
   console.error('未知命令: ' + command);
   usage();
   return 2;

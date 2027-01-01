@@ -113,7 +113,7 @@ function e2eSkills() {
   writeFileSync(join(project, 'package.json'), JSON.stringify({ name: 'e2e-project', scripts: { test: 'echo existing' } }, null, 2) + '\n');
   writeFileSync(join(project, '.gitignore'), 'node_modules/\n');
   const init = JSON.parse(expectOk(pfk(['init', project, '--json']), 'init').stdout);
-  assert.equal(init.skills.written.length, 4);
+  assert.equal(init.skills.written.length, 8);
   assert.equal(init.skills.conflicts.length, 0);
   assert.equal(init.agents, 'written');
   assert.equal(init.verifyConfig, 'written');
@@ -132,6 +132,14 @@ function e2eSkills() {
   for (const name of ['verify', 'no-comment-lint', 'state-machine-evidence', 'ui-evidence']) {
     const generated = readFileSync(join(project, '.agents', 'skills', name, 'SKILL.md'), 'utf8');
     assert.equal(generated, readFileSync(join(root, '.agents', 'skills', name, 'SKILL.md'), 'utf8'));
+    const references = readdirSync(join(root, '.agents', 'skills', name, 'references'));
+    assert.ok(references.length >= 1);
+    for (const reference of references) {
+      assert.equal(
+        readFileSync(join(project, '.agents', 'skills', name, 'references', reference), 'utf8'),
+        readFileSync(join(root, '.agents', 'skills', name, 'references', reference), 'utf8'),
+      );
+    }
   }
   const generatedUiSkill = readFileSync(join(project, '.agents', 'skills', 'ui-evidence', 'SKILL.md'), 'utf8');
   assert.match(generatedUiSkill, /仅当改动涉及动效或动画反馈.*GIF/);
@@ -188,7 +196,7 @@ function e2eSkills() {
   assert.deepEqual(readJson(join(project, 'verify.config.json')), { schemaVersion: 1, features: {} });
   const again = JSON.parse(expectOk(pfk(['init', project, '--json']), 're-init').stdout);
   assert.equal(again.skills.written.length, 0);
-  assert.equal(again.skills.unchanged.length, 4);
+  assert.equal(again.skills.unchanged.length, 8);
   assert.equal(again.agents, 'exists');
   assert.equal(again.verifyConfig, 'exists');
   assert.equal(again.prTemplate, 'exists');
@@ -327,6 +335,85 @@ async function e2eStateMachine() {
   assert.ok(existsSync(join(accRoot, 'index.html')));
   expectOk(pfk(['state-machine', 'render', def, '--root', accRoot]), 'rerender');
   assert.equal(sha256(readFileSync(join(dir, 'flow.png'))), evidence.machines[0].png.sha256);
+  const renderedJson = expectOk(pfk(['state-machine', 'render', def, '--root', accRoot, '--json']), 'render json');
+  const digestLines = renderedJson.stdout.trim().split('\n');
+  assert.equal(digestLines.length, 1);
+  const digest = JSON.parse(digestLines[0]);
+  assert.equal(digest.acceptance.id, 'demo');
+  assert.equal(digest.machines[0].id, 'flow');
+  assert.deepEqual(digest.machines[0].terminal, ['rendered']);
+  assert.equal(digest.artifacts.length, 2);
+  const pngDigest = digest.artifacts.find((artifact) => artifact.format === 'png');
+  const svgDigest = digest.artifacts.find((artifact) => artifact.format === 'svg');
+  assert.equal(pngDigest.sha256, evidence.machines[0].png.sha256);
+  assert.equal(svgDigest.sha256, evidence.machines[0].svg.sha256);
+  assert.equal(digest.evidence.sha256, sha256(readFileSync(join(dir, 'evidence.json'))));
+  assert.equal(digest.source.sha256, sha256(readFileSync(def, 'utf8')));
+  assert.equal(digest.totalBytes, pngDigest.bytes + svgDigest.bytes);
+  const templateText = expectOk(pfk(['state-machine', 'template', 'feature', '--id', 'e2e-template']), 'template').stdout;
+  const templateDir = join(accRoot, 'e2e-template');
+  mkdirSync(templateDir, { recursive: true });
+  writeFileSync(join(templateDir, 'acceptance.yaml'), templateText);
+  expectOk(pfk(['state-machine', 'validate', join(templateDir, 'acceptance.yaml'), '--root', accRoot]), 'validate template');
+  const unknownTemplate = expectCode(pfk(['state-machine', 'template', 'nope']), 2, 'template unknown');
+  assert.match(unknownTemplate.stderr, /未知模板/);
+  const fragDef = join(accRoot, 'frag-demo', 'acceptance.yaml');
+  mkdirSync(dirname(fragDef), { recursive: true });
+  writeFileSync(fragDef, [
+    'schema_version: 1',
+    'acceptance:',
+    '  kind: feature',
+    '  id: frag-demo',
+    '  title: 片段复用验收',
+    'fragments:',
+    '  shared:',
+    '    states:',
+    '      - id: draft',
+    '        label: 草稿',
+    '      - id: review',
+    '        label: 评审中',
+    '        tone: info',
+    '    transitions:',
+    '      - from: draft',
+    '        to: review',
+    '        event: 提交评审',
+    'machines:',
+    '  - id: flow-a',
+    '    title: 流程 A',
+    '    initial: draft',
+    '    fragments: [shared]',
+    '    states:',
+    '      - id: done-a',
+    '        label: 完成 A',
+    '        tone: success',
+    '    transitions:',
+    '      - from: review',
+    '        to: done-a',
+    '        event: 通过',
+    '  - id: flow-b',
+    '    title: 流程 B',
+    '    initial: draft',
+    '    fragments: [shared]',
+    '    states:',
+    '      - id: done-b',
+    '        label: 完成 B',
+    '        tone: success',
+    '    transitions:',
+    '      - from: review',
+    '        to: done-b',
+    '        event: 通过',
+    '',
+  ].join('\n'));
+  const fragValidated = expectOk(pfk(['state-machine', 'validate', fragDef, '--root', accRoot]), 'validate fragments');
+  assert.match(fragValidated.stdout, /2 张状态机图/);
+  const fragRendered = expectOk(pfk(['state-machine', 'render', fragDef, '--root', accRoot, '--json']), 'render fragments');
+  const fragDigest = JSON.parse(fragRendered.stdout.trim());
+  assert.deepEqual(fragDigest.machines.map((machine) => machine.states), [3, 3]);
+  const badFragDef = join(accRoot, 'frag-bad', 'acceptance.yaml');
+  mkdirSync(dirname(badFragDef), { recursive: true });
+  writeFileSync(badFragDef, 'schema_version: 1\nacceptance:\n  kind: feature\n  id: frag-bad\n  title: 坏片段\nmachines:\n  - id: flow\n    title: 流程\n    initial: a\n    fragments: [missing]\n    states:\n      - id: a\n        label: A\n      - id: b\n        label: B\n    transitions:\n      - from: a\n        to: b\n        event: 走\n');
+  const badFrag = expectCode(pfk(['state-machine', 'validate', badFragDef, '--root', accRoot]), 1, 'validate bad fragment');
+  assert.match(badFrag.stderr, /片段/);
   const bad = join(dir, 'bad.yaml');
   writeFileSync(bad, 'schema_version: 1\nacceptance:\n  kind: feature\n  id: bad\n  title: 坏定义\nmachines:\n  - id: broken\n    title: 坏状态机\n    initial: missing\n    states:\n      - id: a\n        label: A\n      - id: b\n        label: B\n    transitions:\n      - from: a\n        to: b\n        event: 走\n');
   const invalid = expectCode(pfk(['state-machine', 'validate', bad]), 1, 'validate bad');
@@ -392,7 +479,7 @@ async function e2eStateMachine() {
       });
     });
   }
-  console.log('✔ e2e state-machine passed: 二进制校验/渲染 PNG+SVG+evidence 可复现，坏定义与越界输入被拒绝，只读预览仅 GET/HEAD');
+  console.log('✔ e2e state-machine passed: 二进制校验/渲染 PNG+SVG+evidence 可复现，fragments/template/render --json digest 可用，坏定义与越界输入被拒绝，只读预览仅 GET/HEAD');
 }
 
 async function e2eVerify() {
@@ -457,7 +544,14 @@ async function e2eVerify() {
   assert.equal(passManifest.verdict, 'pass');
   assert.equal(passManifest.git_sha, head);
   assert.equal(passManifest.exit_code, 0);
-  assert.equal(passManifest.finish_condition, config.features.demo.finishCondition);
+  assert.equal(passManifest.schema_version, 2);
+  assert.equal(passManifest.finish_condition, undefined);
+  assert.equal(passManifest.finish_condition_sha256, sha256(config.features.demo.finishCondition));
+  assert.equal(passManifest.finish_condition_ref, 'verify.config.json#features.demo.finishCondition');
+  assert.ok(passManifest.artifact_policy);
+  for (const check of passManifest.checks) {
+    for (const key of Object.keys(check)) assert.ok(['name', 'status', 'durationMs', 'stages'].includes(key), 'pass check key ' + key);
+  }
   assert.ok(passManifest.artifacts.some((artifact) => artifact.path === '.task/proof.txt' && artifact.bytes === 2));
   assert.equal(passManifest.checks.some((check) => check.name === '工作区干净（运行后）' && check.status === 'pass'), true);
   assert.equal(git(fixture, ['status', '--porcelain']), '');
@@ -473,12 +567,12 @@ async function e2eVerify() {
   const leakyManifest = JSON.parse(expectCode(pfk(['verify', 'run', '--feature', 'leaky', '--json'], { cwd: fixture }), 1, 'fixture leaky run').stdout);
   assert.equal(leakyManifest.verdict, 'fail');
   assert.equal(leakyManifest.checks.some((check) => check.name === '工作区干净（运行后）' && check.status === 'fail'), true);
-  assert.match(leakyManifest.checks.find((check) => check.name === '工作区干净（运行后）').detail, /leak\.txt/);
+  assert.match(leakyManifest.checks.find((check) => check.name === '工作区干净（运行后）').excerpt, /leak\.txt/);
   rmSync(join(fixture, 'leak.txt'), { force: true });
   const tailManifest = JSON.parse(expectCode(pfk(['verify', 'run', '--feature', 'tailfail', '--json'], { cwd: fixture }), 1, 'fixture tailfail run').stdout);
   const tailCheck = tailManifest.checks.find((check) => check.name === '尾部失败');
-  assert.match(tailCheck.detail, /Error: e2e tail marker/);
-  assert.ok(!tailCheck.detail.includes('noise-line-0'));
+  assert.match(tailCheck.excerpt, /Error: e2e tail marker/);
+  assert.ok(!tailCheck.excerpt.includes('noise-line-0'));
   const tailOut = expectCode(pfk(['verify', 'run', '--feature', 'tailfail'], { cwd: fixture }), 1, 'fixture tailfail output');
   assert.match(tailOut.stdout, /doctor: \d+\/\d+ 通过/);
   assert.match(tailOut.stdout, /FAIL 尾部失败 — exit 2: Error: e2e tail marker \[log: \.task\/evidence\/[^\]]+\]/);
@@ -591,16 +685,13 @@ async function e2eVerify() {
   const pChecks = r1Parallel.checks.filter((check) => ['p1', 'p2'].includes(check.name));
   assert.equal(pChecks.length, 2);
   for (const check of pChecks) {
-    assert.ok(!Number.isNaN(Date.parse(check.startedAt)));
+    assert.deepEqual(Object.keys(check).sort(), ['durationMs', 'name', 'status']);
     assert.equal(typeof check.durationMs, 'number');
-    assert.equal(check.exitCode, 0);
-    assert.equal(check.signal, null);
-    assert.ok(existsSync(join(r1, check.log)));
   }
+  assert.ok(r1Parallel.artifacts.some((artifact) => artifact.path.endsWith('-p1.log')));
+  assert.ok(r1Parallel.artifacts.some((artifact) => artifact.path.endsWith('-p2.log')));
   const pSum = pChecks.reduce((total, check) => total + check.durationMs, 0);
   assert.ok(r1Parallel.durationMs < pSum - 200, '并行总时长应明显小于各 check 耗时之和');
-  const pIntervals = pChecks.map((check) => ({ start: Date.parse(check.startedAt), end: Date.parse(check.startedAt) + check.durationMs }));
-  assert.ok(pIntervals[0].start < pIntervals[1].end && pIntervals[1].start < pIntervals[0].end, 'p1/p2 时间区间应重叠');
   assert.ok(existsSync(join(r1, r1Parallel.summary)));
 
   const r1Dag = JSON.parse(expectCode(pfk(['verify', 'run', '--feature', 'dag', '--json'], { cwd: r1 }), 1, 'r1 dag').stdout);
@@ -610,7 +701,7 @@ async function e2eVerify() {
   assert.equal(r1DagByName.child.status, 'skip');
   assert.equal(r1DagByName.leaf.status, 'skip');
   assert.equal(r1DagByName.independent.status, 'pass');
-  assert.match(r1DagByName.child.detail, /root/);
+  assert.match(r1DagByName.child.excerpt, /root/);
   assert.equal(existsSync(join(r1, '.task', 'child.txt')), false);
   assert.equal(existsSync(join(r1, '.task', 'leaf.txt')), false);
 
@@ -688,6 +779,81 @@ async function e2eVerify() {
   const ignoredRun = expectOk(pfk(['verify', 'run', '--changed', '--base', 'HEAD~1', '--head', 'HEAD'], { cwd: r1 }), 'r1 ignored run');
   assert.match(ignoredRun.stdout, /改动不触发任何 verify feature/);
 
+  const r3 = join(e2eDir, 'verify-r3-repo');
+  rmSync(r3, { recursive: true, force: true });
+  mkdirSync(r3, { recursive: true });
+  const r3Init = run('git', ['init', '-q', '-b', 'main'], { cwd: r3 });
+  if (r3Init.code !== 0) throw new Error('git init r3 失败: ' + r3Init.stderr);
+  writeFileSync(join(r3, '.gitignore'), '.task/\n');
+  writeFileSync(join(r3, 'README.md'), '# r3 fixture\n');
+  writeFileSync(join(r3, 'AGENTS.md'), '# agents rule\n');
+  const r3Config = {
+    schemaVersion: 2,
+    doctor: { lint: false },
+    budgets: { agents: 1000, readme: 1000, skills: 50000 },
+    features: {
+      artifacts: {
+        finishCondition: 'artifact 阈值、流式哈希与截断记录正确',
+        checks: [{ name: 'write', run: "node -e \"const fs=require('node:fs');fs.mkdirSync('.task/dir',{recursive:true});fs.writeFileSync('.task/big.bin','0123456789');fs.writeFileSync('.task/dir/a.txt','a');fs.writeFileSync('.task/dir/b.txt','b');fs.writeFileSync('.task/dir/c.txt','c')\"" }],
+        artifacts: ['.task/big.bin', '.task/dir'],
+      },
+      nolog: {
+        finishCondition: '日志 artifact 可关闭',
+        checks: [{ name: 'noop', run: 'echo ok' }],
+        logArtifacts: false,
+      },
+      ok: { finishCondition: 'ok passes', checks: [{ name: 'ok', run: 'echo ok' }] },
+      bad: { finishCondition: 'bad fails', checks: [{ name: 'bad', run: 'exit 1' }] },
+    },
+  };
+  writeFileSync(join(r3, 'verify.config.json'), JSON.stringify(r3Config, null, 2) + '\n');
+  git(r3, ['add', '-A']);
+  git(r3, ['commit', '-q', '-m', 'init']);
+  const r3Doctor = JSON.parse(expectOk(pfk(['verify', 'doctor', '--json'], { cwd: r3 }), 'r3 doctor').stdout);
+  assert.equal(r3Doctor.checks.every((check) => check.status === 'pass'), true);
+  assert.equal(r3Doctor.checks.some((check) => check.name === '文档字节预算' && check.status === 'pass'), true);
+  const r3Artifacts = JSON.parse(expectOk(pfk(['verify', 'run', '--feature', 'artifacts', '--json'], { cwd: r3, env: { PFK_ARTIFACT_MAX_FILES: '2', PFK_ARTIFACT_STREAM_HASH_BYTES: '4' } }), 'r3 artifacts').stdout);
+  assert.equal(r3Artifacts.schema_version, 2);
+  assert.equal(r3Artifacts.artifact_policy.max_files_per_directory, 2);
+  assert.equal(r3Artifacts.artifact_policy.stream_hash_threshold_bytes, 4);
+  const r3Big = r3Artifacts.artifacts.find((artifact) => artifact.path === '.task/big.bin');
+  assert.equal(r3Big.streamed, true);
+  assert.equal(r3Big.sha256, sha256('0123456789'));
+  const r3Dir = r3Artifacts.artifacts.filter((artifact) => artifact.path.startsWith('.task/dir/') && !artifact.truncated);
+  assert.deepEqual(r3Dir.map((artifact) => artifact.path), ['.task/dir/a.txt', '.task/dir/b.txt']);
+  assert.ok(r3Artifacts.artifacts.some((artifact) => artifact.path === '.task/dir' && artifact.truncated));
+  const r3NoLog = JSON.parse(expectOk(pfk(['verify', 'run', '--feature', 'artifacts', '--no-log-artifacts', '--json'], { cwd: r3 }), 'r3 no-log').stdout);
+  assert.equal(r3NoLog.artifact_policy.log_artifacts, false);
+  assert.equal(r3NoLog.artifacts.some((artifact) => artifact.path.includes('/checks/') || artifact.path.endsWith('doctor.json')), false);
+  const r3ConfigNoLog = JSON.parse(expectOk(pfk(['verify', 'run', '--feature', 'nolog', '--json'], { cwd: r3 }), 'r3 nolog').stdout);
+  assert.equal(r3ConfigNoLog.artifact_policy.log_artifacts, false);
+  assert.equal(r3ConfigNoLog.artifacts.length, 0);
+  for (const [feature, expected] of [['ok', 0], ['ok', 0], ['bad', 1], ['ok', 0], ['bad', 1]]) {
+    const result = await spawnPfkAsync(['verify', 'run', '--feature', feature, '--json'], { cwd: r3 });
+    const done = await result.done;
+    assert.equal(done.code, expected, feature + ' exit: ' + done.stderr);
+  }
+  const r3Prune = JSON.parse(expectOk(pfk(['verify', 'prune', '--keep', '0', '--json'], { cwd: r3 }), 'r3 prune').stdout);
+  assert.equal(r3Prune.dry_run, false);
+  assert.ok(r3Prune.deleted.length >= 2);
+  assert.ok(r3Prune.protected.latest);
+  assert.ok(r3Prune.protected.pass);
+  assert.ok(Array.isArray(r3Prune.kept) && r3Prune.kept.includes(r3Prune.protected.latest));
+  const r3LatestBrief = JSON.parse(expectCode(pfk(['verify', 'latest', '--json'], { cwd: r3 }), 1, 'r3 latest brief').stdout);
+  assert.equal(r3LatestBrief.feature, 'bad');
+  assert.equal(typeof r3LatestBrief.checks.fail, 'number');
+  assert.equal(r3LatestBrief.failed[0].name, 'bad');
+  const r3LatestFull = JSON.parse(expectCode(pfk(['verify', 'latest', '--full', '--json'], { cwd: r3 }), 1, 'r3 latest full').stdout);
+  assert.equal(r3LatestFull.finish_condition, 'bad fails');
+  assert.ok(Array.isArray(r3LatestFull.manifest.checks));
+  const r3Context = JSON.parse(expectOk(pfk(['context', '--type', 'ui', '--json'], { cwd: r3 }), 'r3 context').stdout);
+  assert.deepEqual(r3Context.skills.map((skill) => skill.name), ['verify', 'no-comment-lint', 'ui-evidence']);
+  assert.equal(r3Context.manifest.found, true);
+  assert.equal(r3Context.manifest.verdict, 'fail');
+  const r3ContextText = expectOk(pfk(['context', '--type', 'docs'], { cwd: r3 }), 'r3 context text');
+  assert.match(r3ContextText.stdout, /## 最新 manifest digest/);
+  assert.match(r3ContextText.stdout, /context_bytes: \d+/);
+
   const r1Summary = {
     doctor_checks: r1Doctor.checks.map((check) => check.name),
     list: r1List.features.map((feature) => feature.name),
@@ -714,13 +880,23 @@ async function e2eVerify() {
     fail: { run_id: failManifest.run_id, verdict: failManifest.verdict, error: failManifest.error },
     dirty: { run_id: dirtyManifest.run_id, verdict: dirtyManifest.verdict, error: dirtyManifest.error },
     leaky: { run_id: leakyManifest.run_id, verdict: leakyManifest.verdict, error: leakyManifest.error },
-    tailfail: { run_id: tailManifest.run_id, verdict: tailManifest.verdict, detail: tailCheck.detail, output: tailOut.stdout.split('\n').filter((line) => line.startsWith('checks:') || line.startsWith('FAIL ')) },
+    tailfail: { run_id: tailManifest.run_id, verdict: tailManifest.verdict, detail: tailCheck.excerpt, output: tailOut.stdout.split('\n').filter((line) => line.startsWith('checks:') || line.startsWith('FAIL ')) },
     digest: { chatty: summaryOut.stdout.split('\n').filter((line) => line.startsWith('doctor:') || line.startsWith('checks:')), verbose: verboseOut.stdout.split('\n').filter((line) => line.startsWith('PASS ')).slice(0, 1) },
     signals: signalResults,
     r1: r1Summary,
+    r3: {
+      doctor_budget: r3Doctor.checks.find((check) => check.name === '文档字节预算').status,
+      artifact_policy: r3Artifacts.artifact_policy,
+      streamed_sha256: r3Big.sha256,
+      truncated_dir: r3Artifacts.artifacts.find((artifact) => artifact.path === '.task/dir' && artifact.truncated) !== undefined,
+      no_log_artifacts: r3NoLog.artifact_policy.log_artifacts === false && r3NoLog.artifacts.every((artifact) => !artifact.path.includes('/checks/')),
+      prune: { deleted: r3Prune.deleted.length, kept: r3Prune.kept.length, protected: r3Prune.protected, reclaimed_bytes: r3Prune.reclaimed_bytes },
+      latest_full_checks: r3LatestFull.manifest.checks.length,
+      context_skills: r3Context.skills.map((skill) => skill.name),
+    },
   };
   writeFileSync(join(e2eDir, 'verify-summary.json'), JSON.stringify(summary, null, 2) + '\n');
-  console.log('✔ e2e verify passed: 启动器在独立 git 仓库得到 pass/fail/inconclusive，R1 schema v2/并发/依赖/分组/阶段报告/--changed/--all/NDJSON/latest --brief、x/y 摘要与失败项单行错误/位置/日志定位、工作区收尾与信号清理正确');
+  console.log('✔ e2e verify passed: 启动器在独立 git 仓库得到 pass/fail/inconclusive，R1 schema v2/并发/依赖/分组/阶段报告/--changed/--all/NDJSON、R3 manifest 精简/latest --full/artifact 阈值与流式哈希/logArtifacts/prune/文档预算/context、x/y 摘要与失败项单行错误/位置/日志定位、工作区收尾与信号清理正确');
 }
 
 function evidencePage() {
@@ -842,6 +1018,8 @@ async function e2eEvidence() {
   const url = 'http://127.0.0.1:' + port + '/';
   const beforeDir = join(baseDir, 'session-before');
   const motionDir = join(baseDir, 'session-motion');
+  const captureDir = join(baseDir, 'capture');
+  const captureLineDir = join(baseDir, 'capture-line');
   const beforeSessionFile = join(beforeDir, 'session.json');
   const motionSessionFile = join(motionDir, 'session.json');
   const summary = { url, doctor: null, port: null, templates: null, before: null, crop: null, act: null, record: null, gif: null, metrics_cli: null, stopped: [] };
@@ -963,6 +1141,55 @@ async function e2eEvidence() {
     assert.equal(processAlive(motionStarted.xvfbPid), false);
     assert.deepEqual(processesWithMarker('--user-data-dir=' + motionStarted.profileDir), []);
     summary.stopped.push({ session: 'motion', ok: stopMotion.ok, remaining: stopMotion.remaining.length });
+    const captureStepsFile = join(baseDir, 'capture-steps.json');
+    writeFileSync(
+      captureStepsFile,
+      JSON.stringify({
+        steps: [
+          { op: 'click', x: 120, y: 60 },
+          { op: 'type', text: 'cap', delay: 10 },
+          { op: 'click', x: 120, y: 145 },
+          { op: 'wait', ms: 300 },
+        ],
+      }, null, 2) + '\n',
+    );
+    const captureRecordSteps = join(baseDir, 'capture-record-steps.json');
+    writeFileSync(captureRecordSteps, JSON.stringify({ steps: [{ op: 'click', x: 120, y: 145, at: 0.3 }] }, null, 2) + '\n');
+    const captureShot = join(baseDir, 'capture.png');
+    const captureGif = join(baseDir, 'capture.gif');
+    const captured = JSON.parse(
+      expectOk(
+        pfk(['evidence', 'capture', '--url', url, '--dir', captureDir, '--size', '900x600', '--position', '20,20', '--settle', '900', '--steps', captureStepsFile, '--shot', captureShot, '--record', '1.2', '--record-steps', captureRecordSteps, '--gif', captureGif, '--clean-profile', '--json'], { timeout: 90000 }),
+        'evidence capture',
+      ).stdout,
+    );
+    assert.equal(captured.ok, true);
+    assert.equal(captured.steps.length, 4);
+    assert.equal(captured.shot.width, 900);
+    assert.ok(captured.record.frameCount >= 10);
+    assert.equal(captured.gif.bytes, readFileSync(captureGif).length);
+    assert.equal(captured.stop.ok, true);
+    assert.deepEqual(captured.stop.remaining, []);
+    assert.equal(captured.profile_removed, true);
+    assert.equal(existsSync(join(captureDir, 'profile')), false);
+    assert.equal(processAlive(captured.start.chromePid), false);
+    assert.equal(processAlive(captured.start.xvfbPid), false);
+    assert.deepEqual(processesWithMarker('--user-data-dir=' + captured.start.profileDir), []);
+    const captureLine = expectOk(
+      pfk(['evidence', 'capture', '--url', url, '--dir', captureLineDir, '--size', '900x600', '--position', '20,20', '--settle', '900', '--shot', join(baseDir, 'capture-line.png'), '--clean-profile'], { timeout: 90000 }),
+      'evidence capture line',
+    );
+    assert.match(captureLine.stdout.trim(), /^captured dir=.* steps=0 shot=.* frames=0 gif=none metrics=none stopped=ok profile_removed=true$/);
+    assert.equal(existsSync(join(captureLineDir, 'profile')), false);
+    summary.capture = {
+      steps: captured.steps.length,
+      shot: captured.shot.width,
+      frames: captured.record.frameCount,
+      gifBytes: captured.gif.bytes,
+      profileRemoved: captured.profile_removed,
+      stopped: captured.stop.ok,
+      lineSummary: captureLine.stdout.trim(),
+    };
     summary.act = { steps: acted.steps.length, afterSha256: afterSha };
     summary.record = {
       frameCount: recorded.frameCount,
@@ -987,12 +1214,16 @@ async function e2eEvidence() {
         recorded.metrics.frames +
         ' 帧)/metrics/gif(' +
         gifResult.frames +
-        ' 帧)/stop 回收；状态机图与 README 模板、端口分配可用',
+        ' 帧)/capture 一条命令（' +
+        captured.record.frameCount +
+        ' 帧，清理 profile）/stop 回收；状态机图与 README 模板、端口分配可用',
     );
   } finally {
     stopEvidenceSession(beforeSessionFile);
     stopEvidenceSession(motionSessionFile);
-    for (const marker of ['--user-data-dir=' + join(beforeDir, 'profile'), '--user-data-dir=' + join(motionDir, 'profile')]) {
+    stopEvidenceSession(join(captureDir, 'session.json'));
+    stopEvidenceSession(join(captureLineDir, 'session.json'));
+    for (const marker of ['--user-data-dir=' + join(beforeDir, 'profile'), '--user-data-dir=' + join(motionDir, 'profile'), '--user-data-dir=' + join(captureDir, 'profile'), '--user-data-dir=' + join(captureLineDir, 'profile')]) {
       for (const pid of processesWithMarker(marker)) {
         try {
           process.kill(pid, 'SIGKILL');

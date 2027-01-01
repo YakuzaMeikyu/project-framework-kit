@@ -2,7 +2,7 @@ import { execFile, spawn, spawnSync, type ChildProcess } from 'node:child_proces
 import { closeSync, cpSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
-import { sha256 } from '../hash.js';
+import { sha256, sha256FileStream } from '../hash.js';
 import { formatFindings, lintRepository } from '../lint/no-comments.js';
 import { excerpt, pad2, safeSlug, stamp } from '../output.js';
 import { loadVerifyConfig, resolveFeature, type VerifyCheckSpec, type VerifyConfig, type VerifyFeature } from './config.js';
@@ -26,6 +26,16 @@ export interface Check {
   omittedBytes?: number;
 }
 
+export interface ManifestCheck {
+  name: string;
+  status: CheckStatus;
+  durationMs?: number;
+  excerpt?: string;
+  exitCode?: number;
+  log?: string;
+  stages?: Stage[];
+}
+
 export interface Artifact {
   path: string;
   sha256?: string;
@@ -33,6 +43,16 @@ export interface Artifact {
   size?: number;
   evidence?: string;
   missing?: boolean;
+  streamed?: boolean;
+  truncated?: boolean;
+  directory?: boolean;
+}
+
+export interface ArtifactPolicy {
+  max_files_per_directory: number;
+  max_bytes_per_directory: number;
+  stream_hash_threshold_bytes: number;
+  log_artifacts: boolean;
 }
 
 export interface Manifest {
@@ -43,15 +63,17 @@ export interface Manifest {
   worktreeClean: boolean;
   feature: string;
   command: string;
-  finish_condition: string;
+  finish_condition_sha256: string;
+  finish_condition_ref: string;
   note: string | null;
   started_at: string;
   ended_at: string;
   durationMs: number;
   exit_code: number;
   verdict: Verdict;
-  checks: Check[];
+  checks: ManifestCheck[];
   artifacts: Artifact[];
+  artifact_policy?: ArtifactPolicy;
   summary?: string;
   error?: string;
 }
@@ -83,6 +105,23 @@ const DEFAULT_TAIL_BYTES = 2 * 1024 * 1024;
 const DEFAULT_KILL_GRACE_MS = 10000;
 const DETAIL_MAX_CHARS = 800;
 const HUMAN_OUTPUT_BUDGET = 4096;
+const DEFAULT_ARTIFACT_MAX_FILES = 50;
+const DEFAULT_ARTIFACT_MAX_BYTES = 50 * 1024 * 1024;
+const DEFAULT_ARTIFACT_STREAM_HASH_BYTES = 1024 * 1024;
+
+interface ArtifactLimits {
+  maxFiles: number;
+  maxBytes: number;
+  streamThreshold: number;
+}
+
+function artifactLimits(): ArtifactLimits {
+  return {
+    maxFiles: intFromEnv('PFK_ARTIFACT_MAX_FILES', DEFAULT_ARTIFACT_MAX_FILES, 1, 100000),
+    maxBytes: intFromEnv('PFK_ARTIFACT_MAX_BYTES', DEFAULT_ARTIFACT_MAX_BYTES, 1, 1024 ** 4),
+    streamThreshold: intFromEnv('PFK_ARTIFACT_STREAM_HASH_BYTES', DEFAULT_ARTIFACT_STREAM_HASH_BYTES, 1, 1024 ** 4),
+  };
+}
 
 export type VerifyEvent = Record<string, unknown> & { type: string };
 
@@ -472,6 +511,41 @@ function workspaceStatusText(status: ExecResult): { ok: boolean; detail: string 
   return { ok: false, detail: status.code === 0 ? '未忽略的改动:\n' + excerpt(dirty, 600) : excerpt(status.stderr || status.stdout || 'git status 失败', 600) };
 }
 
+function fileSize(file: string): number {
+  return existsSync(file) ? statSync(file).size : 0;
+}
+
+function skillDocumentBytes(root: string): number {
+  const dir = join(root, '.agents', 'skills');
+  if (!existsSync(dir)) return 0;
+  let total = 0;
+  const walk = (current: string): void => {
+    for (const entry of readdirSync(current, { withFileTypes: true })) {
+      const full = join(current, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile() && entry.name === 'SKILL.md') total += statSync(full).size;
+    }
+  };
+  walk(dir);
+  return total;
+}
+
+function budgetOutcome(root: string, config: VerifyConfig): { ok: boolean; detail: string } | null {
+  const budgets = config.budgets ?? {};
+  const entries: Array<{ label: string; bytes: number; limit: number }> = [];
+  if (budgets.agents !== undefined) entries.push({ label: 'AGENTS.md', bytes: fileSize(join(root, 'AGENTS.md')), limit: budgets.agents });
+  if (budgets.readme !== undefined) entries.push({ label: 'README.md', bytes: fileSize(join(root, 'README.md')), limit: budgets.readme });
+  if (budgets.skills !== undefined) entries.push({ label: 'skills/SKILL.md', bytes: skillDocumentBytes(root), limit: budgets.skills });
+  if (entries.length === 0) return null;
+  const exceeded = entries.filter((entry) => entry.bytes > entry.limit);
+  return {
+    ok: exceeded.length === 0,
+    detail: exceeded.length
+      ? '超出预算: ' + exceeded.map((entry) => entry.label + ' ' + entry.bytes + ' > ' + entry.limit + ' B').join('，')
+      : entries.map((entry) => entry.label + ' ' + entry.bytes + '/' + entry.limit + ' B').join('，'),
+  };
+}
+
 export async function runDoctor(root: string, options: DoctorOptions = {}): Promise<DoctorOutcome> {
   const resolvedRoot = resolve(root);
   const checks: Check[] = [];
@@ -533,6 +607,14 @@ export async function runDoctor(root: string, options: DoctorOptions = {}): Prom
     const lint = lintRepository(resolvedRoot);
     add('no-comment lint', lint.findings.length === 0, lint.scanned + ' 个文件无注释', lint.findings.length + ' 处注释:\n' + formatFindings(lint.findings.slice(0, 20)));
     stepStart = Date.now();
+  }
+
+  if (config) {
+    const budget = budgetOutcome(resolvedRoot, config);
+    if (budget) {
+      add('文档字节预算', budget.ok, budget.detail, budget.detail);
+      stepStart = Date.now();
+    }
   }
 
   let worktreeClean = false;
@@ -767,22 +849,48 @@ function executeCheck(options: ExecuteOptions): Promise<CheckExecution> {
   });
 }
 
-function artifactFor(root: string, fullPath: string): Artifact {
-  const data = readFileSync(fullPath);
-  return { path: posix(relative(root, fullPath)), sha256: sha256(data), bytes: data.length, size: data.length };
+function artifactFor(root: string, fullPath: string, streamThreshold: number): Artifact {
+  const size = statSync(fullPath).size;
+  const hashed = sha256FileStream(fullPath);
+  return {
+    path: posix(relative(root, fullPath)),
+    sha256: hashed.sha256,
+    bytes: hashed.bytes,
+    size,
+    ...(size > streamThreshold ? { streamed: true } : {}),
+  };
 }
 
-function walkArtifactFiles(dir: string, out: string[]): void {
+interface ArtifactWalkState {
+  files: string[];
+  bytes: number;
+  truncated: boolean;
+  stopped: boolean;
+}
+
+function collectArtifactFiles(dir: string, limits: ArtifactLimits, state: ArtifactWalkState): void {
   const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
   for (const entry of entries) {
+    if (state.stopped) return;
     if (entry.name === '.git' || entry.name === 'node_modules') continue;
     const full = join(dir, entry.name);
-    if (entry.isDirectory()) walkArtifactFiles(full, out);
-    else if (entry.isFile()) out.push(full);
+    if (entry.isDirectory()) {
+      collectArtifactFiles(full, limits, state);
+      continue;
+    }
+    if (!entry.isFile()) continue;
+    const size = statSync(full).size;
+    if (state.files.length >= limits.maxFiles || state.bytes + size > limits.maxBytes) {
+      state.truncated = true;
+      state.stopped = true;
+      return;
+    }
+    state.files.push(full);
+    state.bytes += size;
   }
 }
 
-function collectDeclaredArtifacts(root: string, declared: string[], recorded: Artifact[], evidenceDir: string): { missing: string[]; added: number } {
+function collectDeclaredArtifacts(root: string, declared: string[], recorded: Artifact[], evidenceDir: string, limits: ArtifactLimits): { missing: string[]; added: number } {
   const seen = new Set(recorded.filter((artifact) => !artifact.missing).map((artifact) => artifact.path));
   const missing: string[] = [];
   let added = 0;
@@ -795,9 +903,16 @@ function collectDeclaredArtifacts(root: string, declared: string[], recorded: Ar
       continue;
     }
     const stat = statSync(full);
-    const files: string[] = [];
-    if (stat.isDirectory()) walkArtifactFiles(full, files);
-    else if (stat.isFile()) files.push(full);
+    let files: string[] = [];
+    let truncated = false;
+    if (stat.isDirectory()) {
+      const state: ArtifactWalkState = { files: [], bytes: 0, truncated: false, stopped: false };
+      collectArtifactFiles(full, limits, state);
+      files = state.files;
+      truncated = state.truncated;
+    } else if (stat.isFile()) {
+      files.push(full);
+    }
     for (const file of files) {
       const path = posix(relative(root, file));
       if (seen.has(path)) continue;
@@ -805,21 +920,37 @@ function collectDeclaredArtifacts(root: string, declared: string[], recorded: Ar
       const copied = join(evidenceDir, 'artifacts', path);
       mkdirSync(join(copied, '..'), { recursive: true });
       cpSync(file, copied);
-      const data = readFileSync(file);
+      const hashed = sha256FileStream(file);
+      const size = statSync(file).size;
       recorded.push({
         path,
-        sha256: sha256(data),
-        bytes: data.length,
-        size: data.length,
+        sha256: hashed.sha256,
+        bytes: hashed.bytes,
+        size,
         evidence: posix(relative(root, copied)),
+        ...(size > limits.streamThreshold ? { streamed: true } : {}),
       });
       added++;
+    }
+    if (truncated) {
+      recorded.push({ path: posix(relative(root, full)), directory: true, truncated: true });
     }
   }
   return { missing, added };
 }
 
-function writeSummary(manifest: Manifest, path: string): void {
+function toManifestCheck(check: Check): ManifestCheck {
+  const slim: ManifestCheck = { name: check.name, status: check.status, durationMs: check.durationMs };
+  if (check.status !== 'pass') {
+    slim.excerpt = excerpt(check.detail, DETAIL_MAX_CHARS);
+    if (check.exitCode !== undefined) slim.exitCode = check.exitCode;
+    if (check.log) slim.log = check.log;
+  }
+  if (Array.isArray(check.stages) && check.stages.length > 0) slim.stages = check.stages;
+  return slim;
+}
+
+function writeSummary(manifest: Manifest, richChecks: Check[], finishCondition: string, path: string): void {
   const lines: string[] = [];
   lines.push('# 验证报告 ' + manifest.feature, '');
   lines.push('- run_id: `' + manifest.run_id + '`');
@@ -833,15 +964,15 @@ function writeSummary(manifest: Manifest, path: string): void {
   if (manifest.note) lines.push('- note: ' + manifest.note);
   lines.push('');
   lines.push('## Finish condition', '');
-  lines.push(manifest.finish_condition, '');
+  lines.push(finishCondition, '');
   lines.push('## Checks', '');
   lines.push('| check | status | exit | durationMs | log |');
   lines.push('|---|---|---|---|---|');
-  for (const check of manifest.checks) {
+  for (const check of richChecks) {
     lines.push('| ' + check.name.replaceAll('|', '\\|') + ' | ' + check.status + ' | ' + (check.exitCode ?? '') + ' | ' + (check.durationMs ?? '') + ' | ' + (check.log ?? '') + ' |');
   }
   lines.push('');
-  const stagedChecks = manifest.checks.filter((check) => Array.isArray(check.stages) && check.stages.length > 0);
+  const stagedChecks = richChecks.filter((check) => Array.isArray(check.stages) && check.stages.length > 0);
   if (stagedChecks.length > 0) {
     lines.push('## 阶段结果', '');
     for (const check of stagedChecks) lines.push(...stageTableLines(check.name, check.stages ?? []));
@@ -849,6 +980,7 @@ function writeSummary(manifest: Manifest, path: string): void {
   lines.push('## Artifacts', '');
   for (const artifact of manifest.artifacts) {
     if (artifact.missing) lines.push('- ' + artifact.path + ' (missing)');
+    else if (artifact.truncated) lines.push('- ' + artifact.path + ' (truncated: 超过目录登记阈值)');
     else lines.push('- ' + artifact.path + ' (sha256 ' + artifact.sha256 + ', ' + artifact.size + ' bytes)');
   }
   lines.push('');
@@ -863,6 +995,7 @@ export interface RunOptions {
   verbose?: boolean;
   ndjson?: boolean;
   noLint?: boolean;
+  noLogArtifacts?: boolean;
   onEvent?: (event: VerifyEvent) => void;
 }
 
@@ -899,6 +1032,8 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
 
   const checks: Check[] = [];
   const artifacts: Artifact[] = [];
+  const limits = artifactLimits();
+  const logArtifacts = options.noLogArtifacts ? false : spec.logArtifacts;
   const secrets = spec.redact ?? [];
   const silent = Boolean(options.json) || Boolean(options.ndjson);
   const verbose = Boolean(options.verbose) && !silent;
@@ -933,7 +1068,7 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
     const file = join(evidenceDir, relativeName);
     mkdirSync(join(file, '..'), { recursive: true });
     writeFileSync(file, content, 'utf8');
-    artifacts.push(artifactFor(root, file));
+    if (logArtifacts) artifacts.push(artifactFor(root, file, limits.streamThreshold));
   };
 
   const checkEnv = (): NodeJS.ProcessEnv => ({
@@ -969,7 +1104,7 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
       onActiveChild: () => {},
       echo,
     });
-    artifacts.push(artifactFor(root, logPath));
+    if (logArtifacts) artifacts.push(artifactFor(root, logPath, limits.streamThreshold));
     if (execution.code !== 0) {
       const warning = 'cleanup 退出码 ' + execution.code + (execution.timedOut ? '（超时）' : '') + '，日志见 cleanup.log';
       say('! ' + redactText(warning, secrets));
@@ -1104,7 +1239,7 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
         },
         echo,
       });
-      artifacts.push(artifactFor(root, logPath));
+      if (logArtifacts) artifacts.push(artifactFor(root, logPath, limits.streamThreshold));
       const interruptedNow = execution.interrupted || abortController.signal.aborted;
       let status: CheckStatus = 'fail';
       let detail: string;
@@ -1221,7 +1356,7 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
       exitCode = 0;
     }
 
-    const collected = collectDeclaredArtifacts(root, spec.artifacts, artifacts, evidenceDir);
+    const collected = collectDeclaredArtifacts(root, spec.artifacts, artifacts, evidenceDir, limits);
     if (spec.artifacts.length) {
       const artifactsStarted = Date.now();
       const ok = collected.missing.length === 0;
@@ -1288,27 +1423,34 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
     const summaryPath = join(evidenceDir, 'summary.md');
     const summaryRelative = posix(relative(root, summaryPath));
     manifest = {
-      schema_version: 1,
+      schema_version: 2,
       run_id: runId,
       git_sha: gitSha,
       branch,
       worktreeClean,
       feature: featureName,
       command: 'pfk verify run --feature ' + featureName,
-      finish_condition: spec.finishCondition,
+      finish_condition_sha256: sha256(spec.finishCondition),
+      finish_condition_ref: 'verify.config.json#features.' + featureName + '.finishCondition',
       note: options.note ?? null,
       started_at: started.toISOString(),
       ended_at: ended.toISOString(),
       durationMs: ended.getTime() - started.getTime(),
       exit_code: exitCode,
       verdict,
-      checks,
+      checks: checks.map(toManifestCheck),
       artifacts,
+      artifact_policy: {
+        max_files_per_directory: limits.maxFiles,
+        max_bytes_per_directory: limits.maxBytes,
+        stream_hash_threshold_bytes: limits.streamThreshold,
+        log_artifacts: logArtifacts,
+      },
       summary: summaryRelative,
     };
     if (errorMessage) manifest.error = redactText(excerpt(errorMessage, 2000), secrets);
     writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
-    writeSummary(manifest, summaryPath);
+    writeSummary(manifest, checks, spec.finishCondition, summaryPath);
     try {
       const decisionsFile = join(tasksDir, 'decisions.tsv');
       if (!existsSync(decisionsFile)) writeFileSync(decisionsFile, 'run_id\tfeature\tgit_sha\tverdict\tmanifest\tnote\n', 'utf8');
