@@ -662,7 +662,37 @@ test('default terminal output stays within 4KB while failure reasons remain visi
   assert.ok(Buffer.byteLength(burst.stdout, 'utf8') <= 4096, 'burst stdout bytes ' + Buffer.byteLength(burst.stdout, 'utf8'));
   assert.match(burst.stdout, /Error: budget tail marker/);
   assert.match(burst.stdout, /▶ first:/);
+  assert.match(burst.stdout, /doctor: \d+\/\d+ 通过/);
+  assert.match(burst.stdout, /FAIL first — exit 2: Error: budget tail marker \[log: \.task\/evidence\/[^\]]+\]/);
+  assert.match(burst.stdout, /checks: 0\/1 通过 · 1 失败 · 0 跳过/);
+  assert.ok(!burst.stdout.includes('PASS first'));
   const many = await spawnPfk(['verify', 'run', '--feature', 'many'], { cwd: root });
   assert.equal(many.code, 0, many.stderr);
   assert.ok(Buffer.byteLength(many.stdout, 'utf8') <= 4096, 'many stdout bytes ' + Buffer.byteLength(many.stdout, 'utf8'));
+  assert.match(many.stdout, /doctor: \d+\/\d+ 通过/);
+  assert.match(many.stdout, /checks: \d+\/\d+ 通过 · 0 失败 · 0 跳过/);
+  assert.ok(!many.stdout.includes('PASS check-0'));
+});
+
+test('long check commands cannot push failure lines or final summary past the 4KB budget', async (t) => {
+  const padding = ' '.repeat(1200);
+  const root = makeRepo(t, {
+    schemaVersion: 1,
+    features: {
+      longrun: {
+        finishCondition: 'failure line and x/y summary stay visible with long commands',
+        checks: Array.from({ length: 5 }, (_, index) => ({
+          name: 'long-' + index,
+          run: 'node -e "process.exit(' + (index === 4 ? 1 : 0) + ')"' + padding,
+        })),
+      },
+    },
+  });
+  const result = await spawnPfk(['verify', 'run', '--feature', 'longrun'], { cwd: root });
+  assert.equal(result.code, 1, result.stderr);
+  assert.ok(Buffer.byteLength(result.stdout, 'utf8') <= 4096, 'longrun stdout bytes ' + Buffer.byteLength(result.stdout, 'utf8'));
+  assert.match(result.stdout, /FAIL long-4 — exit 1: \(无输出\) \[log: \.task\/evidence\/[^\]]+\]/);
+  assert.match(result.stdout, /manifest: \.task\/evidence\//);
+  assert.match(result.stdout, /verdict: fail \(exit 1\)/);
+  assert.match(result.stdout, /checks: 4\/5 通过 · 1 失败 · 0 跳过/);
 });

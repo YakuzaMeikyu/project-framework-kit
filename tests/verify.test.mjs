@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { VerifyConfigError, parseVerifyConfig } from '../src/verify/config.ts';
-import { runDoctor, runFeature } from '../src/verify/runner.ts';
+import { failureSummary, runDoctor, runFeature } from '../src/verify/runner.ts';
 
 const pfkRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -483,4 +483,99 @@ test('SIGTERM and SIGINT interrupts stop the active check tree and exit with 143
     assert.match(log, /收到 SIG(?:TERM|INT)，终止当前检查/);
     assert.equal(processAlive(pid), false, signal + ' 后子进程仍在运行');
   }
+});
+
+test('failure summary prefers the error line and keeps a one-line location', () => {
+  assert.equal(
+    failureSummary('all good\nError: expected 1 to equal 2\n    at TestContext (file:///tmp/a.test.mjs:10:5)\n'),
+    'Error: expected 1 to equal 2 @ TestContext (file:///tmp/a.test.mjs:10:5)',
+  );
+  assert.equal(failureSummary('FAIL test-a\nall done\n'), 'FAIL test-a');
+  assert.equal(
+    failureSummary('TypeError: x\n    at f (/tmp/a.js:1:1)\n'),
+    'TypeError: x @ f (/tmp/a.js:1:1)',
+  );
+  assert.equal(
+    failureSummary("src/foo.ts(1,1): error TS2304: Cannot find name 'x'.\nnpm error Lifecycle script `build` failed\n"),
+    "src/foo.ts(1,1): error TS2304: Cannot find name 'x'.",
+  );
+  assert.equal(
+    failureSummary('Error: first\n    at a (/x.js:1:1)\nError: second\n    at b (/y.js:2:2)\n'),
+    'Error: second @ b (/y.js:2:2)',
+  );
+  assert.equal(failureSummary('sh: 1: nope: command not found\n'), 'sh: 1: nope: command not found');
+  assert.equal(failureSummary(''), '(无输出)');
+  assert.equal(failureSummary('see /tmp/project/file.mjs:12:3 for details\n'), 'see /tmp/project/file.mjs:12:3 for details');
+  assert.equal(
+    failureSummary('[2026-01-01 12:34:56] error: first problem\nError: final failure\n'),
+    'Error: final failure',
+  );
+  assert.equal(
+    failureSummary('request https://host.com:443 failed\nError: final failure\n'),
+    'Error: final failure',
+  );
+  assert.equal(
+    failureSummary('request https://host.com:443 failed\n'),
+    'request https://host.com:443 failed',
+  );
+  assert.equal(
+    failureSummary("thread 'main' panicked at src/main.rs:2:5:\nassertion `left == right` failed\n"),
+    'assertion `left == right` failed @ src/main.rs:2:5',
+  );
+  assert.equal(
+    failureSummary('Traceback (most recent call last):\n  File "/tmp/error-check.py", line 7, in <module>\n    print(1/0)\nZeroDivisionError: division by zero\n'),
+    'ZeroDivisionError: division by zero @ "/tmp/error-check.py", line 7, in <module>',
+  );
+  const longLocation = failureSummary('Error: ' + 'x'.repeat(300) + '\n    at f (/tmp/a.js:1:1)', 120);
+  assert.ok(longLocation.length <= 120);
+  assert.ok(longLocation.endsWith(' @ f (/tmp/a.js:1:1)'));
+  assert.equal(
+    failureSummary("src/a.ts(1,1): error TS2304: nope\nError: build failed\n"),
+    "src/a.ts(1,1): error TS2304: nope",
+  );
+  assert.equal(
+    failureSummary("src/a.ts(1,1): error TS2304: nope\nnpm ERR! Lifecycle script `build` failed with error:\n"),
+    "src/a.ts(1,1): error TS2304: nope",
+  );
+  assert.equal(
+    failureSummary("src/a.ts(1,1): error TS2304: nope\nerror Command failed with exit code 2.\n"),
+    "src/a.ts(1,1): error TS2304: nope",
+  );
+  assert.equal(
+    failureSummary('Error: boom\nsee https://host.com:443 for docs\n'),
+    'Error: boom',
+  );
+  const goFailure = failureSummary('--- FAIL: TestX (0.00s)\n    foo_test.go:12: expected ' + 'x'.repeat(300) + ' got bbb');
+  assert.ok(goFailure.length <= 240);
+  assert.ok(goFailure.startsWith('--- FAIL: TestX (0.00s) @ foo_test.go:12'));
+  assert.equal(
+    failureSummary('request https://host.com:443 failed\n    at f (/tmp/a.js:1:1)\n'),
+    'request https://host.com:443 failed @ f (/tmp/a.js:1:1)',
+  );
+  const deepLocation = failureSummary('Error: boom\n    at Object.<anonymous> (' + '/tmp/' + 'a'.repeat(230) + '.js:10:5)');
+  assert.ok(deepLocation.length <= 240);
+  assert.ok(deepLocation.endsWith('.js:10:5)'));
+  assert.equal(
+    failureSummary('[2026-01-01 12:34:56] File "/tmp/check.py", line 7, in <module>\n[2026-01-01 12:34:56] ZeroDivisionError: division by zero\n'),
+    '[2026-01-01 12:34:56] ZeroDivisionError: division by zero @ "/tmp/check.py", line 7, in <module>',
+  );
+  assert.equal(
+    failureSummary('/tmp/a.js\n  1:1  error  Unexpected var  no-var\n\n✖ 1 problem (1 error, 0 warnings)\n'),
+    '1:1 error Unexpected var no-var @ /tmp/a.js:1:1',
+  );
+  assert.equal(
+    failureSummary("src/a.ts:10:5 - error TS2304: Cannot find name 'x'.\n\nFound 1 error in src/a.ts:10:5\n"),
+    "src/a.ts:10:5 - error TS2304: Cannot find name 'x'.",
+  );
+  const inlineLong = failureSummary('Error: ' + 'x'.repeat(300) + ' (/tmp/a.js:1:1)');
+  assert.ok(inlineLong.length <= 240);
+  assert.ok(inlineLong.endsWith(' @ /tmp/a.js:1:1'));
+  assert.equal(
+    failureSummary('npm error Missing script: "nonexistent"\nnpm error\nnpm error To see a list of scripts, run:\nnpm error A complete log of this run can be found in: /home/x/_logs/debug.log\n'),
+    'npm error Missing script: "nonexistent"',
+  );
+  assert.equal(
+    failureSummary('npm error code ENOENT\nnpm error syscall open\nnpm error path /tmp/package.json\nnpm error enoent Could not read package.json\nnpm error A complete log of this run can be found in: /home/x/_logs/debug.log\n'),
+    'npm error enoent Could not read package.json',
+  );
 });

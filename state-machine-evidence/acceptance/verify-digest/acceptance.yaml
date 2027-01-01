@@ -1,0 +1,638 @@
+schema_version: 1
+acceptance:
+  kind: feature
+  id: verify-digest
+  title: "verify 默认 x/y 摘要、DigestOutput 优先级与失败项单行定位（v0.4.1）"
+  ref: "v0.4.1"
+machines:
+  - id: output-modes
+    title: "运行输出模式：默认 DigestOutput 缓冲摘要、--verbose、--json 与 --ndjson"
+    audience: "AI 提交者 / 人类验收者"
+    summary: "runFeature 由 RunOptions 派生 silent 与 verbose；默认模式的 say 行先进入 DigestOutput 缓冲，运行结束（!silent && !verbose）时 flush：缓冲总字节超过 4096 先打印省略提示，再按 closing → 诊断 → 进度优先级选行，选中行仍按原顺序输出；▶ 命令默认折叠空白并截到 80 字符。--verbose 实时透传并逐项打印，--json/--ndjson 不写 human 行；CLI 在进入 runFeature 前拒绝 --json 与 --ndjson 同时使用。"
+    direction: LR
+    initial: options
+    states:
+      - id: options
+        label: "runFeature 选项"
+        note: "silent=json||ndjson；verbose=verbose&&!silent；onEvent 仅由 --ndjson 传入"
+        tone: info
+      - id: default
+        label: "默认摘要缓冲模式"
+        note: "say 只做 digest.add(line)；check 的 ▶ 命令 label=clipChars(折叠空白并 trim 的 run, 80)；运行中不写 stdout"
+        tone: info
+      - id: verbose
+        label: "verbose 透传模式"
+        note: "say 直写 stdout；executeCheck 通过 echo 实时透传子进程 stdout/stderr；▶ 打印完整 run"
+        tone: info
+      - id: json
+        label: "JSON 静默模式"
+        note: "silent=true，runFeature 不写 human 行；CLI 最后打印完整 manifest JSON"
+        tone: neutral
+      - id: ndjson
+        label: "NDJSON 事件流"
+        note: "silent=true；onEvent 逐行打印 run_start/doctor_check/check_start/check_end/run_end"
+        tone: neutral
+      - id: rejected
+        label: "参数冲突返回 2"
+        note: "CLI 在 runFeature 之前打印错误并 return 2，不创建 evidence、不写 manifest"
+        tone: danger
+      - id: flush-check
+        label: "flush 触发与总字节判断"
+        note: "finally 结束后 !silent && !verbose 调用 digest.flush()；统计全部缓冲行（含换行）字节，>4096 则先写省略提示并扣除提示字节"
+        tone: info
+      - id: note-emit
+        label: "4KB 省略提示"
+        note: "打印（输出超过 4KB，已省略部分进度行；完整日志见对应 check 日志）并令 effectiveLimit=4096−提示字节；总字节≤4096 时不打印"
+        tone: warning
+      - id: closing
+        label: "closing 行优先"
+        note: "manifest:/verdict:/checks:/✘ 前缀；总字节≤预算则全部选入，否则从最后一条 closing 向前装入，预算耗尽即停"
+        tone: danger
+      - id: diagnostics
+        label: "诊断行其次"
+        note: "FAIL /SKIP /!/阶段：/双空格 前缀；按缓冲顺序在剩余预算内选入，可能被裁剪或省略"
+        tone: warning
+      - id: progress
+        label: "进度行按剩余预算"
+        note: "▶、doctor: 等其余行按缓冲顺序用剩余预算填充；放不下则丢弃或裁剪"
+        tone: neutral
+      - id: done
+        label: "输出完成"
+        note: "选中的行按原始插入顺序写出并按剩余字节裁剪；stdout 总量≤4096；--json 在 CLI 侧追加 manifest JSON"
+        tone: success
+    transitions:
+      - from: options
+        to: default
+        guard: "未开启 verbose 且未给出 --json/--ndjson"
+        event: "默认摘要模式"
+      - from: options
+        to: verbose
+        guard: "开启 --verbose 且未给出 --json/--ndjson"
+        event: "verbose 模式"
+      - from: options
+        to: json
+        guard: "给出 --json 且未给出 --ndjson"
+        event: "JSON 静默模式"
+      - from: options
+        to: ndjson
+        guard: "给出 --ndjson 且未给出 --json"
+        event: "事件流模式"
+      - from: options
+        to: rejected
+        guard: "--json 与 --ndjson 同时使用"
+        event: "CLI 参数冲突"
+        action: "打印错误并返回 2"
+      - from: default
+        to: flush-check
+        event: "run 结束"
+        action: "finally 后调用 digest.flush()"
+      - from: flush-check
+        to: note-emit
+        guard: "缓冲总字节 > 4096"
+        event: "先打印省略提示"
+        action: "effectiveLimit 扣除提示字节"
+      - from: flush-check
+        to: closing
+        guard: "缓冲总字节 ≤ 4096"
+        event: "正常按优先级选行"
+      - from: note-emit
+        to: closing
+        event: "进入选行"
+      - from: closing
+        to: diagnostics
+        event: "closing 选行完成"
+        action: "预算可能已被 closing 占满"
+      - from: diagnostics
+        to: progress
+        event: "诊断行选完"
+        action: "按剩余预算填入进度行"
+      - from: progress
+        to: done
+        event: "按原顺序输出选中行"
+        action: "逐行按剩余字节裁剪"
+      - from: verbose
+        to: done
+        event: "run 结束"
+        action: "PASS/FAIL 详情与实时输出不受预算限制"
+      - from: json
+        to: done
+        event: "run 结束"
+        action: "仅 CLI 打印 manifest JSON"
+      - from: ndjson
+        to: done
+        event: "run 结束"
+        action: "仅打印事件流"
+      - from: rejected
+        to: done
+        event: "返回"
+        action: "exit 2，不进入 runFeature"
+    notes:
+      - "默认模式不再用 BoundedOutput 流式输出：所有 say 行先在 DigestOutput 缓冲，flush 时才写 stdout；完整 check 日志仍由 executeCheck 实时写入 .task/evidence/<run-id>/checks/*.log。"
+      - "flush 先判断全部缓冲行（含结尾换行）的总字节：>4096 时先打印“（输出超过 4KB，已省略部分进度行；完整日志见对应 check 日志）”并从 4096 预算中扣除其字节；未超限则无提示。"
+      - "选行优先级：closing（manifest:/verdict:/checks:/✘）→ 诊断（FAIL /SKIP /!/阶段：/双空格）→ 进度（▶/doctor: 等）。选中行仍按原始插入顺序输出并逐行按剩余字节裁剪；closing 放不下时从最后一条 closing 向前保留。"
+      - "默认 ▶ 行命令 label=clipChars(空白折叠并 trim 的 check.run, 80)，超长以 … 结尾；--verbose 打印完整 run。测试覆盖 30 个 check 的 many 与 5 个 1200 字符长命令的 longrun：stdout 均≤4096 且 FAIL、manifest、verdict、checks 仍可见。"
+      - "silent 由 --json 或 --ndjson 触发；两种模式下所有 human 行都不打印，但 manifest/summary/latest/decisions 仍落盘；--verbose 与 --json/--ndjson 同给时 silent 优先；--json 与 --ndjson 互斥，CLI 参数冲突直接返回 2。"
+      - "--json 输出完整 manifest（--all/--changed 为数组）；--ndjson 每行一个 VerifyEvent，最后一行是 run_end，含 checks 计数与 artifacts 数。"
+
+  - id: doctor-digest
+    title: "doctor 阶段：配置/feature 前置、x/y 摘要与失败即 inconclusive"
+    audience: "AI 提交者 / 人类验收者"
+    summary: "配置或 feature 非法时 runFeature 直接返回 exit 2 且不写 manifest；配置合法后先运行 doctor，默认只打印失败项单行（空白折叠并截到 300 字符）并追加 doctor: x/y 通过，verbose 逐项打印，json/ndjson 不写 human 行；默认行全部进入 DigestOutput，flush 时 FAIL 属诊断优先级、doctor: 汇总属进度优先级；任一 doctor check 失败则跳过 feature checks，在 finally 落盘 verdict=inconclusive。"
+    direction: LR
+    initial: load
+    states:
+      - id: load
+        label: "解析配置与 feature"
+        note: "loadVerifyConfig 与 resolveFeature 均成功才继续；失败提前 return，不建 evidence 目录"
+        tone: info
+      - id: config-reject
+        label: "配置或 feature 非法"
+        note: "runFeature 返回 exit 2、manifest=null；CLI 打印 ✘ 错误，无 run_start 事件"
+        tone: danger
+      - id: doctor-run
+        label: "执行 runDoctor"
+        note: "node、git、工作树根、配置、可选 lint、工作区干净；固定顺序收集 Check"
+        tone: info
+      - id: default-emit
+        label: "默认 doctor 输出"
+        note: "只对 fail 项 digest.add(FAIL <name> — oneLineDetail(detail))，随后追加 doctor: x/y 通过；不打印 pass 项"
+        tone: neutral
+      - id: verbose-emit
+        label: "verbose doctor 输出"
+        note: "逐项打印 PASS/FAIL <name> — <detail>，随后打印 doctor: x/y 通过"
+        tone: neutral
+      - id: silent-emit
+        label: "json/ndjson doctor 输出"
+        note: "不写 human 行；逐项 emit doctor_check 事件（ndjson 可见），json 最后打印 manifest"
+        tone: neutral
+      - id: proceed
+        label: "doctor 全部通过"
+        note: "doctor.json 记录为 artifact；进入 needs/group/maxParallel 的 checks 调度"
+        tone: success
+      - id: blocked
+        label: "doctor 存在失败"
+        note: "errorMessage=doctor 未通过，未执行 feature 检查；exit 2"
+        tone: danger
+      - id: inconclusive
+        label: "inconclusive 落盘"
+        note: "finally 写 manifest/summary/latest/decisions；verdict=inconclusive；doctorPassed=false 不跑 cleanup"
+        tone: warning
+    transitions:
+      - from: load
+        to: config-reject
+        guard: "loadVerifyConfig 或 resolveFeature 抛错"
+        event: "提前 return"
+        action: "exit 2，不写 manifest"
+      - from: load
+        to: doctor-run
+        guard: "配置与 feature 合法"
+        event: "创建证据目录"
+        action: "emit run_start"
+      - from: doctor-run
+        to: default-emit
+        guard: "非 silent 且非 verbose"
+        event: "默认模式"
+      - from: doctor-run
+        to: verbose-emit
+        guard: "verbose 且非 silent"
+        event: "verbose 模式"
+      - from: doctor-run
+        to: silent-emit
+        guard: "json 或 ndjson"
+        event: "静默模式"
+      - from: default-emit
+        to: proceed
+        guard: "所有 doctor checks 均 pass"
+        event: "doctor 全部通过"
+      - from: default-emit
+        to: blocked
+        guard: "存在 fail 的 doctor check"
+        event: "doctor 未通过"
+      - from: verbose-emit
+        to: proceed
+        guard: "所有 doctor checks 均 pass"
+        event: "doctor 全部通过"
+      - from: verbose-emit
+        to: blocked
+        guard: "存在 fail 的 doctor check"
+        event: "doctor 未通过"
+      - from: silent-emit
+        to: proceed
+        guard: "所有 doctor checks 均 pass"
+        event: "doctor 全部通过"
+      - from: silent-emit
+        to: blocked
+        guard: "存在 fail 的 doctor check"
+        event: "doctor 未通过"
+      - from: blocked
+        to: inconclusive
+        event: "throw 进入 finally"
+        action: "exit 2，verdict=inconclusive"
+    notes:
+      - "doctor: x/y 通过 的 x 为 pass 数、y 为 doctor checks 总数；默认模式不打印通过的 doctor 项。"
+      - "默认模式 doctor 失败项的 detail 经 oneLineDetail 折叠空白并截到 300 字符；verbose 保留完整多行 detail。FAIL 行属诊断优先级，doctor: 汇总属进度优先级，catch 的 ✘ 行属 closing（默认 oneLineDetail 400 字符、verbose 完整）。"
+      - "doctor 失败时跳过 feature checks 与运行后工作区检查；finally 仍写 manifest、summary、latest、decisions，errorMessage 写入 manifest.error。"
+      - "doctorPassed=false 时不执行 finally 的 cleanup 兜底；未写 run_start 的配置/feature 失败路径也不写任何 manifest。"
+      - "doctor.json 作为 artifact 记录全部 doctor checks；--no-lint 或 doctor.lint=false 会跳过 no-comment lint。"
+
+  - id: check-outcomes
+    title: "check 调度与输出：pass、fail、超时、中断、skip、failFast、阶段摘要与缓冲"
+    audience: "AI 提交者 / 人类验收者"
+    summary: "dispatch 按 needs 就绪、group 互斥、maxParallel 并发启动 check；markBlocked 级联 skip，failFast 停止启动新 check；executeCheck 的结果分为 pass、fail、超时（exit 124）与 SIGINT/SIGTERM 中断（130/143）。默认只把 ▶（命令折叠空白并截到 80 字符）、失败单行、SKIP 与阶段摘要写入 DigestOutput，flush 时按优先级保留。"
+    direction: LR
+    initial: dispatch
+    states:
+      - id: dispatch
+        label: "调度入口"
+        note: "markBlocked → 启动就绪 checks → 等待 running 中任一完成；running=0 时收尾 pending"
+        tone: info
+      - id: running
+        label: "执行 check"
+        note: "executeCheck 写完整日志与头尾缓冲；verbose 实时透传；超时/中断先 SIGTERM 后 SIGKILL"
+        tone: info
+      - id: pass
+        label: "pass"
+        note: "detail=<duration>ms；默认只缓冲 ▶ 行、不打印 PASS，verbose 打印 PASS <name> — <detail>"
+        tone: success
+      - id: fail
+        label: "fail（exit 非 0）"
+        note: "默认 digest.add(FAIL <name> — exit N: <failureSummary> [log: 路径])；verbose 打印完整失败 detail 与 log 行"
+        tone: danger
+      - id: timeout
+        label: "fail（超时）"
+        note: "exit 124；前缀 超时 Ns:；detail 追加终止过程；默认单行仍用 failureSummary 并附 log"
+        tone: danger
+      - id: interrupted
+        label: "fail（信号中断）"
+        note: "SIGINT/SIGTERM→130/143；前缀 被 SIGNAL 中断:；check 记 fail，整个 run 以信号退出码结束"
+        tone: danger
+      - id: skip
+        label: "skip"
+        note: "默认与 verbose 打印 SKIP <name> — <detail>；默认写入 DigestOutput，属诊断优先级；detail 说明依赖未通过或依赖未运行"
+        tone: warning
+      - id: done
+        label: "check 队列结束"
+        note: "orderedChecks 按配置顺序加入 checks；随后进入 artifacts、cleanup 与运行后复检"
+        tone: success
+    transitions:
+      - from: dispatch
+        to: running
+        guard: "needs 均 pass、group 空闲、并发未满"
+        event: "启动就绪 check"
+      - from: dispatch
+        to: skip
+        guard: "needs 中存在 fail 或 skip"
+        event: "markBlocked 级联跳过"
+        action: "SKIP 依赖未通过: <needs>"
+      - from: dispatch
+        to: skip
+        guard: "running=0 且剩余 pending 依赖未运行"
+        event: "跳过剩余 pending"
+        action: "SKIP 依赖未运行"
+      - from: dispatch
+        to: done
+        guard: "running=0 且 pending 为空或被清空"
+        event: "check 队列结束"
+      - from: running
+        to: pass
+        guard: "exit 0 且未超时/中断"
+        event: "记录 pass"
+      - from: running
+        to: fail
+        guard: "exit 非 0 且未超时/中断"
+        event: "记录 fail"
+      - from: running
+        to: timeout
+        guard: "超时触发终止"
+        event: "记录 fail（exit 124）"
+      - from: running
+        to: interrupted
+        guard: "run 被 SIGINT/SIGTERM 中断"
+        event: "记录 fail（130/143）"
+      - from: pass
+        to: dispatch
+        event: "results.set 并 emit check_end"
+      - from: fail
+        to: dispatch
+        event: "results.set；failFast 时停止启动"
+      - from: timeout
+        to: dispatch
+        event: "记录超时详情并 emit check_end"
+      - from: interrupted
+        to: dispatch
+        event: "abort 后等待收尾"
+      - from: skip
+        to: dispatch
+        event: "记录 skip 并 emit check_end"
+    notes:
+      - "默认模式每个 check 启动只缓冲 ▶ <name>: <label>，label 为空白折叠并 trim 后截到 80 字符的 check.run（超长以 … 结尾）；通过 check 不产生 PASS 行；失败 check 产生单行 FAIL，SKIP 同样保留，二者属诊断优先级。"
+      - "verbose 模式打印 PASS/FAIL 详情、阶段摘要、截断说明与 log 行，并实时透传子进程输出；json/ndjson 不写这些 human 行。"
+      - "失败前缀由原因决定：exit N:、超时 Ns:、被 SIGINT 中断:、被 SIGTERM 中断:；默认行使用 failureSummary(execution.tailText)，detail 仍走 buildFailureDetail，FAIL 行最终由 DigestOutput 按预算保留或裁剪。"
+      - "阶段摘要行以两个空格开头（诊断优先级），只要 stages.length>0，默认与 verbose 都在 check 结束后产生；stageReports 读取失败或报告过期时 stages 为空，manifest.checks[].stages 原样保留。"
+      - "failFast=true 时首个非 pass 置 stopLaunching，剩余 pending 不启动也不打印 SKIP；已因 needs fail/skip 被 markBlocked 的下游仍会打印 SKIP。"
+      - "超时与中断先向进程树发 SIGTERM，宽限期后 SIGKILL；中断退出码由信号决定，check 记 fail 并保留 log artifact。"
+
+  - id: failure-summary
+    title: "failureSummary：错误行选择、ESLint/tsc/npm 规则、位置提取与超长裁剪"
+    audience: "AI 提交者 / 人类验收者"
+    summary: "failureSummary 先 stripAnsi 并去 CR 逐行 trim，提取错误候选，剔除 npm/Yarn 包装行与 ESLint ✖ N problems、Found N errors in、Tests: ... failed 汇总行，再从候选中剔除 npm code/syscall/path/A complete log 等噪声；优先从后向前选带位置的错误行，位置可来自当前行、前 6 行的 ESLint 文件路径、后 6 行栈/Python/位置或前 3 行 panic，URL 被剥离；行内位置在消息超长时转 @ 后缀保留，最后按 max 裁剪消息与位置尾部。"
+    direction: LR
+    initial: input
+    states:
+      - id: input
+        label: "输入输出文本"
+        note: "verify 默认失败行传入 execution.tailText；测试直接调用 failureSummary(output, max)"
+        tone: info
+      - id: normalize
+        label: "规范化文本"
+        note: "stripAnsi → 去 \r → 按行拆分 → trim → 丢弃空行；全空返回 (无输出)"
+        tone: info
+      - id: candidates
+        label: "扫描错误候选"
+        note: "isErrorLine：不是 '^at ' 栈行、不是 Python File 行，且命中 error/fail/assert/exception/traceback/panic/not ok/✘ 等"
+        tone: info
+      - id: pool
+        label: "剔除包装与汇总行"
+        note: "剔除 npm error/ERR!、error Command failed、Command failed、ELIFECYCLE，以及 ✖ N problems、Found N errors in、Tests: ... failed；主候选为空时退回全部候选"
+        tone: neutral
+      - id: noise
+        label: "过滤 npm 噪声"
+        note: "从 basePool 剔除 code/syscall/errno/path/location/command/node -v/npm -v/A complete log 等 npm 包装噪声；仍有实质候选则用，否则退回 basePool"
+        tone: neutral
+      - id: selected
+        label: "选择错误行"
+        note: "从 pool 末尾向前取最后一个 hasLocation；均无位置时 primary 非空取最后一项，primary 为空取首项（跳过噪声后的第一条实质错误）"
+        tone: info
+      - id: fallback
+        label: "无错误行兜底"
+        note: "候选为空时取最后一条非空行；location 为空"
+        tone: warning
+      - id: locate
+        label: "提取位置"
+        note: "当前行无位置时：ESLint 行:列 向前 6 行回溯最近独立文件路径；再向后 6 行查栈/Python/位置；向前 3 行查 panic/Python；URL 先剥离"
+        tone: info
+      - id: inline
+        label: "行内位置转 @ 后缀"
+        note: "locationNear 为空、错误行本身含内联位置且 message>max 时，用 findLocation(error.line) 作为 @ 后缀以保留被截掉的尾部"
+        tone: warning
+      - id: clip
+        label: "压缩与裁剪"
+        note: "message 空白折叠；location 超限保留尾部；按剩余预算裁剪 message"
+        tone: neutral
+      - id: done
+        label: "单行结果"
+        note: "输出 <message> @ <location> 或仅 message；调用方再 redactText 脱敏"
+        tone: success
+    transitions:
+      - from: input
+        to: normalize
+        event: "进入 failureSummary"
+      - from: normalize
+        to: done
+        guard: "所有行 trim 后为空"
+        event: "无输出"
+        action: "返回 (无输出)"
+      - from: normalize
+        to: candidates
+        guard: "存在非空行"
+        event: "扫描错误行"
+      - from: candidates
+        to: fallback
+        guard: "没有任何 isErrorLine 命中"
+        event: "无错误关键字"
+      - from: candidates
+        to: pool
+        guard: "至少一条命中"
+        event: "进入候选池"
+      - from: pool
+        to: noise
+        event: "包装与汇总行过滤完成"
+        action: "primary 为空时退回全部候选"
+      - from: noise
+        to: selected
+        guard: "候选池非空"
+        event: "进入错误行选择"
+      - from: selected
+        to: locate
+        event: "选中错误行"
+        action: "从后向前优先带位置，否则按 primary 状态兜底"
+      - from: locate
+        to: inline
+        guard: "location 为空且错误行有内联位置且 message>max"
+        event: "行内位置超长"
+        action: "findLocation(error.line)"
+      - from: locate
+        to: clip
+        guard: "已有 location 或无内联位置/消息未超长"
+        event: "折叠 message 并拼位置"
+      - from: inline
+        to: clip
+        event: "拼 @ 内联位置"
+      - from: fallback
+        to: clip
+        event: "selected=最后一条非空行"
+        action: "location 为空"
+      - from: clip
+        to: done
+        event: "按 max 裁剪"
+    notes:
+      - "调用方：默认失败行对 failureSummary(tailText) 的返回值再做 redactText(secrets)，然后拼 [log: 相对日志路径]；failureSummary 自身不做脱敏。"
+      - "包装/汇总行只在 primary 非空时剔除；若输出只有包装/汇总行，primary 为空，basePool 退回全部候选，再由 noise 过滤。ESLint ✖ N problems、Found N errors in、Tests: ... failed 均在此阶段降为包装/汇总行。"
+      - "噪声行（npm code/syscall/errno/path/location/command/node -v/npm -v/A complete log）在 basePool 中剔除；有意义候选非空用其，否则退回 basePool。无位置时 primary 为空取首条实质错误（测试断言 Missing script 与 ENOENT 选中第一条真正错误），primary 非空仍取最后一条。"
+      - "带位置优先于更靠后的无位置错误行：先在 pool 中找最后一个 hasLocation；测试覆盖 TypeError 栈、Go 测试、Python、panic、ESLint 1:1 error @ /tmp/a.js:1:1 与 tsc 错误行自身位置。"
+      - "findLocation 先剥离非 file: URL；ESLint 判定 ^行:列 error/warning，向前 6 行找独立文件路径并拼 path:line:col；行内位置在 message>max 时转 @ 后缀（测试 Error: xxxx… (/tmp/a.js:1:1) 截到 ≤240 且以 @ /tmp/a.js:1:1 结尾）。"
+      - "位置超长时按 max 的 60%（至少 20）保留尾部并前置 …，例如 .js:10:5)；消息按剩余预算裁剪；无位置时消息截到 max；Python File 与 '^at ' 栈行/panic 位置来源保持原规则。"
+
+  - id: run-finalize
+    title: "收尾：artifacts/clean 检查、cleanup、最终 x/y 摘要与 closing flush"
+    audience: "AI 提交者 / 人类验收者"
+    summary: "checks 结束后无论成败先收集声明 artifacts 并做缺失检查；默认模式下 artifacts/运行后工作区失败折叠为单行，catch 的 ✘ 折叠截到 400 字符；失败统一在 finally 落盘，成功路径才执行 cleanup 与运行后 git status 复检；最终 manifest、verdict 与不含 doctor 的 checks: x/y 通过 · A 失败 · B 跳过; artifacts: N 属 closing 优先级，由运行结束的 digest.flush 输出，并按 0/1 退出。"
+    direction: LR
+    initial: after-checks
+    states:
+      - id: after-checks
+        label: "汇总 check 结果"
+        note: "failedAny 或 failedNames 非空 → errorMessage=检查失败: …，exitCode=1；否则 0"
+        tone: info
+      - id: collect-artifacts
+        label: "收集声明 artifacts"
+        note: "collectDeclaredArtifacts 复制并登记；无论 checks 成败都执行；缺失项列表保留"
+        tone: info
+      - id: artifact-check
+        label: "artifacts 检查"
+        note: "仅声明 artifacts 时追加；缺失默认 digest.add(FAIL <name> — oneLineDetail(detail)) 并 exit 1；通过默认不打印，verbose 打印 PASS"
+        tone: neutral
+      - id: cleanup
+        label: "cleanup 收尾"
+        note: "成功路径在 try 内运行；非 0 只告警；失败路径由 finally 在 doctorPassed 时兜底一次"
+        tone: neutral
+      - id: clean-check
+        label: "运行后工作区检查"
+        note: "仅成功路径执行 git status --porcelain；干净默认不打印，不干净默认 FAIL + oneLineDetail(detail) 并 exit 1"
+        tone: neutral
+      - id: fail-path
+        label: "失败路径 throw"
+        note: "checks、artifacts 或运行后工作区失败；exitCode 非 2 且 <128 时归一为 1；catch 的 ✘ 默认折叠截到 400 字符"
+        tone: danger
+      - id: pass-done
+        label: "pass 收尾"
+        note: "exit 0，verdict=pass；finally 写 manifest/summary/latest/decisions 并把 manifest:/verdict:/checks: 行加入 closing"
+        tone: success
+      - id: fail-done
+        label: "fail 收尾"
+        note: "exit 1，verdict=fail；同样落盘；✘ 默认 oneLineDetail(errorMessage,400)，verbose 完整；errorMessage 写入 manifest.error"
+        tone: danger
+      - id: flush
+        label: "默认摘要 flush"
+        note: "finally 之后 !silent && !verbose 调用 digest.flush：closing 必保优先，再填诊断与进度并受 4096 字节预算限制；verbose 已直写、json/ndjson 静默"
+        tone: info
+    transitions:
+      - from: after-checks
+        to: collect-artifacts
+        event: "进入 artifacts 收集"
+        action: "不论 checks 成败"
+      - from: collect-artifacts
+        to: artifact-check
+        guard: "feature 声明了 artifacts"
+        event: "追加 artifacts 检查"
+      - from: collect-artifacts
+        to: cleanup
+        guard: "未声明 artifacts 且 exitCode=0"
+        event: "无 artifacts 检查"
+      - from: collect-artifacts
+        to: fail-path
+        guard: "未声明 artifacts 且 checks 已失败"
+        event: "throw 检查失败"
+      - from: artifact-check
+        to: cleanup
+        guard: "artifact 完整且 exitCode=0"
+        event: "继续收尾"
+      - from: artifact-check
+        to: fail-path
+        guard: "artifact 缺失或此前已有失败"
+        event: "throw 进入 finally"
+      - from: cleanup
+        to: clean-check
+        event: "cleanup 完成后复检"
+      - from: clean-check
+        to: pass-done
+        guard: "clean.ok 且 exitCode=0"
+        event: "exitCode=0"
+      - from: clean-check
+        to: fail-path
+        guard: "工作区不干净"
+        event: "exitCode=1 并 throw"
+      - from: fail-path
+        to: fail-done
+        event: "finally 收尾"
+        action: "兜底 cleanup 后落盘"
+      - from: pass-done
+        to: flush
+        event: "finally 完成"
+        action: "默认模式 digest.flush()"
+      - from: fail-done
+        to: flush
+        event: "finally 完成"
+        action: "默认模式 digest.flush()"
+    notes:
+      - "最终摘要格式：checks: x/y 通过 · A 失败 · B 跳过; artifacts: N；只统计 checks.slice(doctorCheckCount)，不含 doctor，含 artifacts 检查与运行后干净检查。"
+      - "manifest:、verdict: 与 checks: 行属 DigestOutput closing 优先级；默认模式在 finally 后与 ✘、诊断、▶/doctor 进度一起按 4096 字节预算 flush，非空 featureChecks 才产生 checks 行。"
+      - "运行后工作区检查只在 checks 与 artifacts 全部通过后执行；check 失败时 manifest 不含该检查，cleanup 仍由 finally 兜底运行。"
+      - "artifacts 收集在任何 check 失败后仍会执行，声明 artifacts 时缺失检查也会追加；errorMessage 仅在未设置时补为缺少声明的 artifact。"
+      - "finally 始终写 manifest.json、summary.md、latest.json 并追加 decisions.tsv；check/artifact/clean 失败 verdict=fail，doctor 失败 verdict=inconclusive；默认 artifacts/clean 失败折叠单行（oneLineDetail 300），✘ 折叠截到 400。"
+      - "cleanup 非 0 只输出 ! 告警（json/ndjson 时只 stderr），不直接改变 exitCode；后续工作区复检或既有失败决定最终退出码。"
+
+  - id: latest-compat
+    title: "未改动入口：verify doctor、latest 默认/--brief/--json 与退出码"
+    audience: "AI 提交者 / 人类验收者"
+    summary: "src/commands/verify.ts 在 0c3aad8 与 c23d2a9 均未修改；verify doctor 保持逐项 PASS/FAIL 与 --json，latest 默认、--brief 与 --json 的字段、格式和退出码保持原样，不采用 run 的 x/y 摘要或 DigestOutput 缓冲。"
+    direction: LR
+    initial: entry
+    states:
+      - id: entry
+        label: "CLI 命令入口"
+        note: "verify doctor/latest 的参数解析未变；verify list 与 --changed/--all 选择逻辑也未变"
+        tone: info
+      - id: doctor-text
+        label: "doctor 文本输出"
+        note: "逐项 PASS/FAIL <name> — <detail>；有 fail 时 exit 2"
+        tone: neutral
+      - id: doctor-json
+        label: "doctor --json"
+        note: "输出 {root, git_sha, branch, worktree_clean, checks}；有 fail 时 exit 2"
+        tone: neutral
+      - id: latest-missing
+        label: "缺少 latest 记录"
+        note: "读不到 .task/verify/latest.json 时打印 ✘ 并 exit 1"
+        tone: danger
+      - id: latest-default
+        label: "latest 默认输出"
+        note: "打印 run_id/feature/git_sha/verdict/manifest 与 finish_condition；有 manifest 时逐项 PASS/SKIP/FAIL"
+        tone: neutral
+      - id: latest-brief
+        label: "latest --brief"
+        note: "头部字段 + checks: x pass / y fail / z skip + 仅非 pass 项单行摘要（detail 截 300）"
+        tone: neutral
+      - id: latest-json
+        label: "latest --json"
+        note: "latest 字段 + manifest_path/finish_condition/checks；缺 manifest 时 checks 为 undefined"
+        tone: neutral
+      - id: done
+        label: "返回退出码"
+        note: "latest.verdict=pass → 0，否则 1；无 latest → 1；多余参数或检查失败 → 2"
+        tone: success
+    transitions:
+      - from: entry
+        to: doctor-text
+        guard: "verify doctor 且未带 --json"
+        event: "执行 doctor"
+      - from: entry
+        to: doctor-json
+        guard: "verify doctor --json"
+        event: "执行 doctor"
+      - from: entry
+        to: latest-missing
+        guard: "verify latest 且 latest.json 不存在"
+        event: "读取 latest"
+      - from: entry
+        to: latest-default
+        guard: "verify latest 且无 --brief/--json"
+        event: "读取 latest"
+      - from: entry
+        to: latest-brief
+        guard: "verify latest --brief"
+        event: "读取 latest"
+      - from: entry
+        to: latest-json
+        guard: "verify latest --json"
+        event: "读取 latest"
+      - from: doctor-text
+        to: done
+        event: "检查结束"
+        action: "有 fail 则 2，否则 0"
+      - from: doctor-json
+        to: done
+        event: "检查结束"
+        action: "有 fail 则 2，否则 0"
+      - from: latest-missing
+        to: done
+        event: "错误返回"
+        action: "exit 1"
+      - from: latest-default
+        to: done
+        event: "打印完毕"
+        action: "verdict=pass ? 0 : 1"
+      - from: latest-brief
+        to: done
+        event: "打印完毕"
+        action: "verdict=pass ? 0 : 1"
+      - from: latest-json
+        to: done
+        event: "打印完毕"
+        action: "verdict=pass ? 0 : 1"
+    notes:
+      - "latest 默认输出与 --brief、--json 在 0c3aad8 与 c23d2a9 中均未修改；verify doctor 仍逐项打印 PASS/FAIL 或 --json 输出，不采用 run 的 doctor: x/y 摘要。"
+      - "latest --brief 保持 checks: x pass / y fail / z skip 格式并只列非 pass 项；运行摘要的 checks: x/y 通过 · A 失败 · B 跳过; artifacts: N 与它互不影响。"
+      - "latest 返回码只看 latest.verdict：pass → 0，其他 → 1；缺少 latest.json → 1；多余参数 → 2。"
+      - "latest --json 在有 manifest 时附带 finish_condition 与 checks；--brief 额外把每项 detail 空白折叠并截到 300 字符。"
+      - "verify list、run --all、run --changed 的 --base/--head/--dry-run 与 --json 的 manifest 数组形态保持 R1 行为不变。"

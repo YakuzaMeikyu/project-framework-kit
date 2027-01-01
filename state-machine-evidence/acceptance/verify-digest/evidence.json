@@ -1,0 +1,185 @@
+{
+  "schema_version": 1,
+  "generator": {
+    "name": "state-machine-evidence",
+    "version": "0.4.1",
+    "png_scale": 2
+  },
+  "acceptance": {
+    "kind": "feature",
+    "id": "verify-digest",
+    "title": "verify 默认 x/y 摘要、DigestOutput 优先级与失败项单行定位（v0.4.1）",
+    "ref": "v0.4.1"
+  },
+  "source": {
+    "file": "acceptance.yaml",
+    "bytes": 32827,
+    "sha256": "b3eebf95a6b136bc12ff3ce58705bfd5668fe1a13f8be1ff7e2530f96b458f12"
+  },
+  "machines": [
+    {
+      "id": "output-modes",
+      "title": "运行输出模式：默认 DigestOutput 缓冲摘要、--verbose、--json 与 --ndjson",
+      "initial": "options",
+      "direction": "LR",
+      "terminal_states": [
+        "done"
+      ],
+      "state_count": 12,
+      "transition_count": 16,
+      "svg": {
+        "file": "output-modes.svg",
+        "bytes": 22563,
+        "sha256": "99a2f105ada5d864a612c8a596b3cd031cd8d300b5f551594f93a24a499817de",
+        "width": 3468,
+        "height": 1082
+      },
+      "png": {
+        "file": "output-modes.png",
+        "bytes": 619883,
+        "sha256": "0fbe1e618f3d579e672333609f49db8b68ce82321bbdb6988752b932106456fc",
+        "width": 6936,
+        "height": 2164
+      },
+      "audience": "AI 提交者 / 人类验收者",
+      "summary": "runFeature 由 RunOptions 派生 silent 与 verbose；默认模式的 say 行先进入 DigestOutput 缓冲，运行结束（!silent && !verbose）时 flush：缓冲总字节超过 4096 先打印省略提示，再按 closing → 诊断 → 进度优先级选行，选中行仍按原顺序输出；▶ 命令默认折叠空白并截到 80 字符。--verbose 实时透传并逐项打印，--json/--ndjson 不写 human 行；CLI 在进入 runFeature 前拒绝 --json 与 --ndjson 同时使用。"
+    },
+    {
+      "id": "doctor-digest",
+      "title": "doctor 阶段：配置/feature 前置、x/y 摘要与失败即 inconclusive",
+      "initial": "load",
+      "direction": "LR",
+      "terminal_states": [
+        "config-reject",
+        "proceed",
+        "inconclusive"
+      ],
+      "state_count": 9,
+      "transition_count": 12,
+      "svg": {
+        "file": "doctor-digest.svg",
+        "bytes": 18902,
+        "sha256": "9326d56fec5031f67c2ced40393f45757d17e3025805ab90c4431c388dc8ebe5",
+        "width": 2372,
+        "height": 1011
+      },
+      "png": {
+        "file": "doctor-digest.png",
+        "bytes": 517676,
+        "sha256": "a3ebdd7dc2c32180d9263d1c12eeeb66d645e27e1957da8115040565e8210d02",
+        "width": 4744,
+        "height": 2022
+      },
+      "audience": "AI 提交者 / 人类验收者",
+      "summary": "配置或 feature 非法时 runFeature 直接返回 exit 2 且不写 manifest；配置合法后先运行 doctor，默认只打印失败项单行（空白折叠并截到 300 字符）并追加 doctor: x/y 通过，verbose 逐项打印，json/ndjson 不写 human 行；默认行全部进入 DigestOutput，flush 时 FAIL 属诊断优先级、doctor: 汇总属进度优先级；任一 doctor check 失败则跳过 feature checks，在 finally 落盘 verdict=inconclusive。"
+    },
+    {
+      "id": "check-outcomes",
+      "title": "check 调度与输出：pass、fail、超时、中断、skip、failFast、阶段摘要与缓冲",
+      "initial": "dispatch",
+      "direction": "LR",
+      "terminal_states": [
+        "done"
+      ],
+      "state_count": 8,
+      "transition_count": 13,
+      "svg": {
+        "file": "check-outcomes.svg",
+        "bytes": 18745,
+        "sha256": "2a958f218f15a32b33ab05d94eec5716d408615f134e7b213ba2f03a048178af",
+        "width": 1952,
+        "height": 1011
+      },
+      "png": {
+        "file": "check-outcomes.png",
+        "bytes": 511405,
+        "sha256": "597bc6dcb71a90f27b6b31205fe215d83075af23a6a06289ceb8893330054050",
+        "width": 3904,
+        "height": 2022
+      },
+      "audience": "AI 提交者 / 人类验收者",
+      "summary": "dispatch 按 needs 就绪、group 互斥、maxParallel 并发启动 check；markBlocked 级联 skip，failFast 停止启动新 check；executeCheck 的结果分为 pass、fail、超时（exit 124）与 SIGINT/SIGTERM 中断（130/143）。默认只把 ▶（命令折叠空白并截到 80 字符）、失败单行、SKIP 与阶段摘要写入 DigestOutput，flush 时按优先级保留。"
+    },
+    {
+      "id": "failure-summary",
+      "title": "failureSummary：错误行选择、ESLint/tsc/npm 规则、位置提取与超长裁剪",
+      "initial": "input",
+      "direction": "LR",
+      "terminal_states": [
+        "done"
+      ],
+      "state_count": 11,
+      "transition_count": 13,
+      "svg": {
+        "file": "failure-summary.svg",
+        "bytes": 20466,
+        "sha256": "18c08efaccd4bb3f356abb6b9d7ed7a3e2697b32b5cda617b120c290fb4c9f47",
+        "width": 4460,
+        "height": 861
+      },
+      "png": {
+        "file": "failure-summary.png",
+        "bytes": 668424,
+        "sha256": "870a79183fba752d42916457d2950521b94f271c1d21e940ad2ab8a9caa4131a",
+        "width": 8920,
+        "height": 1722
+      },
+      "audience": "AI 提交者 / 人类验收者",
+      "summary": "failureSummary 先 stripAnsi 并去 CR 逐行 trim，提取错误候选，剔除 npm/Yarn 包装行与 ESLint ✖ N problems、Found N errors in、Tests: ... failed 汇总行，再从候选中剔除 npm code/syscall/path/A complete log 等噪声；优先从后向前选带位置的错误行，位置可来自当前行、前 6 行的 ESLint 文件路径、后 6 行栈/Python/位置或前 3 行 panic，URL 被剥离；行内位置在消息超长时转 @ 后缀保留，最后按 max 裁剪消息与位置尾部。"
+    },
+    {
+      "id": "run-finalize",
+      "title": "收尾：artifacts/clean 检查、cleanup、最终 x/y 摘要与 closing flush",
+      "initial": "after-checks",
+      "direction": "LR",
+      "terminal_states": [
+        "flush"
+      ],
+      "state_count": 9,
+      "transition_count": 12,
+      "svg": {
+        "file": "run-finalize.svg",
+        "bytes": 18602,
+        "sha256": "d656b53b0a7c5e1a7e3bceb729bd785bb0ce7a5e908ea040e15004400f21cc06",
+        "width": 3646,
+        "height": 822
+      },
+      "png": {
+        "file": "run-finalize.png",
+        "bytes": 505538,
+        "sha256": "a9a2cd4a1b0a80ecc44cbab326b0089c9c3a214386101e494607f25a4d31a3ca",
+        "width": 7292,
+        "height": 1644
+      },
+      "audience": "AI 提交者 / 人类验收者",
+      "summary": "checks 结束后无论成败先收集声明 artifacts 并做缺失检查；默认模式下 artifacts/运行后工作区失败折叠为单行，catch 的 ✘ 折叠截到 400 字符；失败统一在 finally 落盘，成功路径才执行 cleanup 与运行后 git status 复检；最终 manifest、verdict 与不含 doctor 的 checks: x/y 通过 · A 失败 · B 跳过; artifacts: N 属 closing 优先级，由运行结束的 digest.flush 输出，并按 0/1 退出。"
+    },
+    {
+      "id": "latest-compat",
+      "title": "未改动入口：verify doctor、latest 默认/--brief/--json 与退出码",
+      "initial": "entry",
+      "direction": "LR",
+      "terminal_states": [
+        "done"
+      ],
+      "state_count": 8,
+      "transition_count": 12,
+      "svg": {
+        "file": "latest-compat.svg",
+        "bytes": 16548,
+        "sha256": "77c268ace5d064c7bc755c560d9304896a8946e6b1e2afe924ae6dbcd067bb88",
+        "width": 1358,
+        "height": 1111
+      },
+      "png": {
+        "file": "latest-compat.png",
+        "bytes": 391357,
+        "sha256": "fdd162ab93908fc2744294b100f8c97fa0ad43af7ada673d636bc2eb2d973ce2",
+        "width": 2716,
+        "height": 2222
+      },
+      "audience": "AI 提交者 / 人类验收者",
+      "summary": "src/commands/verify.ts 在 0c3aad8 与 c23d2a9 均未修改；verify doctor 保持逐项 PASS/FAIL 与 --json，latest 默认、--brief 与 --json 的字段、格式和退出码保持原样，不采用 run 的 x/y 摘要或 DigestOutput 缓冲。"
+    }
+  ]
+}

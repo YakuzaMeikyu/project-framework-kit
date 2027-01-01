@@ -114,6 +114,130 @@ function signalExitCode(signal: InterruptSignal): number {
   return 128 + (SIGNAL_NUMBERS[signal] ?? 0);
 }
 
+const ANSI_PATTERN = /\u001b\[[0-9;?]*[A-Za-z]/g;
+const ERROR_LINE_PATTERNS: RegExp[] = [
+  /\berrors?\b/i,
+  /\b[A-Za-z_$][\w$]*Error\b/,
+  /\bfail(?:s|ed|ure|ures)?\b/i,
+  /\bassert\w*/i,
+  /\bexception\b/i,
+  /\btraceback\b/i,
+  /\bpanic(?:ked)?\b/i,
+  /\bnot ok\b/i,
+  /错误|失败|未通过|超时|异常/,
+  /[✘✗✖]/,
+];
+const WRAPPER_LINE_PATTERNS: RegExp[] = [
+  /^npm (?:error\b|ERR!)/i,
+  /^error Command failed with exit code \d+/i,
+  /^error: Process completed with exit code \d+/i,
+  /^Command failed\b/i,
+  /^ELIFECYCLE\b/,
+  /^\s*✖\s+\d+\s+problems?/,
+  /^Found \d+ errors? in /,
+  /^Tests:\s+.*\bfailed\b/,
+];
+const NOISE_WRAPPER_PATTERNS: RegExp[] = [
+  /^npm (?:error|ERR!)\s+(?:A complete log of this run can be found in:|code |syscall |errno |path |location |command |node -v|npm -v)/i,
+];
+const STACK_LINE_PATTERN = /^at\s+/;
+const PYTHON_FILE_PATTERN = /(?:^|\s)File\s+".+",\s+line\s+\d+/;
+const PANIC_LINE_PATTERN = /\bpanicked?\s+at\b/i;
+const ESLINT_POSITION_PATTERN = /^(\d+):(\d+)\s+(?:error|warning)\b/;
+const STANDALONE_PATH_PATTERN = /^(?:[A-Za-z]:)?[\\/]?[\w.@+-]+(?:[\\/][\w.@+-]+)*\.[A-Za-z0-9]+$/;
+const LOCATION_PATTERN = /(?:[A-Za-z]:[\\/][^\s:()]*|[^\s:()]*[\\/][^\s:()]*|[^\s:()]+\.[A-Za-z0-9]+)(?::\d+(?::\d+)?|\(\d+(?:,\s*\d+)?\))/g;
+const URL_PATTERN = /\b(?!file:)[A-Za-z][A-Za-z0-9+.-]*:\/\/[^\s]+/gi;
+
+export function stripAnsi(text: string): string {
+  return text.replace(ANSI_PATTERN, '');
+}
+
+function pythonLocation(line: string): string {
+  const index = line.search(/File\s+"/);
+  return index >= 0 ? line.slice(index).replace(/^File\s+/, '') : '';
+}
+
+function isErrorLine(line: string): boolean {
+  return !STACK_LINE_PATTERN.test(line) && !PYTHON_FILE_PATTERN.test(line) && ERROR_LINE_PATTERNS.some((pattern) => pattern.test(line));
+}
+
+function findLocation(line: string): string {
+  const sanitized = line.replace(URL_PATTERN, ' ');
+  const pattern = new RegExp(LOCATION_PATTERN.source, 'g');
+  for (const match of sanitized.matchAll(pattern)) return match[0];
+  return '';
+}
+
+function locationNear(lines: string[], index: number): string {
+  const line = lines[index];
+  if (findLocation(line)) return '';
+  const eslint = ESLINT_POSITION_PATTERN.exec(line);
+  if (eslint) {
+    for (let offset = 1; offset <= 6 && index - offset >= 0; offset++) {
+      const previous = lines[index - offset];
+      if (STANDALONE_PATH_PATTERN.test(previous) && !isErrorLine(previous)) return previous + ':' + eslint[1] + ':' + eslint[2];
+    }
+  }
+  for (let offset = 1; offset <= 6 && index + offset < lines.length; offset++) {
+    const next = lines[index + offset];
+    if (isErrorLine(next)) break;
+    if (STACK_LINE_PATTERN.test(next)) return next.replace(STACK_LINE_PATTERN, '');
+    if (PYTHON_FILE_PATTERN.test(next)) return pythonLocation(next);
+    const nextLocation = findLocation(next);
+    if (nextLocation) return nextLocation;
+  }
+  for (let offset = 1; offset <= 3 && index - offset >= 0; offset++) {
+    const previous = lines[index - offset];
+    if (PANIC_LINE_PATTERN.test(previous)) {
+      const panicLocation = findLocation(previous);
+      if (panicLocation) return panicLocation;
+    }
+    if (isErrorLine(previous)) break;
+    if (PYTHON_FILE_PATTERN.test(previous)) return pythonLocation(previous);
+  }
+  return '';
+}
+
+function hasLocation(lines: string[], index: number): boolean {
+  return Boolean(findLocation(lines[index]) || locationNear(lines, index));
+}
+
+export function failureSummary(output: string, max = 240): string {
+  const lines = stripAnsi(output).replace(/\r/g, '').split('\n').map((line) => line.trim()).filter(Boolean);
+  if (!lines.length) return '(无输出)';
+  const candidates = lines.map((line, index) => ({ line, index })).filter((item) => isErrorLine(item.line));
+  const primary = candidates.filter((item) => !WRAPPER_LINE_PATTERNS.some((pattern) => pattern.test(item.line)));
+  const basePool = primary.length ? primary : candidates;
+  const meaningful = basePool.filter((item) => !NOISE_WRAPPER_PATTERNS.some((pattern) => pattern.test(item.line)));
+  const pool = meaningful.length ? meaningful : basePool;
+  let error: { line: string; index: number } | null = null;
+  for (let index = pool.length - 1; index >= 0; index--) {
+    if (hasLocation(lines, pool[index].index)) {
+      error = pool[index];
+      break;
+    }
+  }
+  if (!error && pool.length) error = primary.length ? pool[pool.length - 1] : pool[0];
+  const chosen = error ? error.line : lines[lines.length - 1];
+  const message = chosen.replace(/\s+/g, ' ').trim();
+  let location = error ? locationNear(lines, error.index).replace(/\s+/g, ' ').trim() : '';
+  if (!location && error && message.length > max) {
+    const inline = findLocation(error.line);
+    if (inline) location = inline;
+  }
+  if (location) {
+    const locationLimit = Math.max(20, Math.floor(max * 0.6));
+    const clippedLocation = location.length > locationLimit ? '…' + location.slice(location.length - (locationLimit - 1)) : location;
+    const suffix = ' @ ' + clippedLocation;
+    const budget = max - suffix.length;
+    if (budget >= 0) {
+      const clipped = message.length > budget ? (budget > 1 ? message.slice(0, budget - 1) + '…' : message.slice(0, budget)) : message;
+      return (clipped + suffix).trim();
+    }
+  }
+  return message.length > max ? message.slice(0, Math.max(1, max - 1)) + '…' : message;
+}
+
 function execResult(file: string, args: string[], options: { cwd?: string; timeout?: number } = {}): Promise<ExecResult> {
   return new Promise((resolvePromise) => {
     execFile(file, args, {
@@ -260,27 +384,85 @@ function clipToBytes(text: string, limit: number): string {
   return out;
 }
 
-class BoundedOutput {
-  private used = 0;
+function clipChars(text: string, max: number): string {
+  return text.length > max ? text.slice(0, Math.max(1, max - 1)) + '…' : text;
+}
+
+function oneLineDetail(text: string, max = 300): string {
+  return clipChars(text.replace(/\s+/g, ' ').trim(), max);
+}
+
+class DigestOutput {
+  private readonly lines: string[] = [];
   private readonly limit: number;
 
   constructor(limit = HUMAN_OUTPUT_BUDGET) {
     this.limit = limit;
   }
 
-  write(text: string): void {
-    if (this.used >= this.limit) return;
-    const remaining = this.limit - this.used;
-    const line = text.endsWith('\n') ? text : text + '\n';
-    const size = Buffer.byteLength(line, 'utf8');
-    if (size <= remaining) {
-      process.stdout.write(line);
-      this.used += size;
-      return;
+  add(text: string): void {
+    this.lines.push(text);
+  }
+
+  flush(): void {
+    if (!this.lines.length) return;
+    const closing = (line: string): boolean => /^(?:manifest: |verdict: |checks: |✘ )/.test(line);
+    const diagnostic = (line: string): boolean => /^(?:FAIL |SKIP |! |阶段：|  )/.test(line);
+    const note = '（输出超过 4KB，已省略部分进度行；完整日志见对应 check 日志）';
+    const noteLine = note + '\n';
+    const totalBytes = this.lines.reduce((sum, line) => sum + Buffer.byteLength(line + '\n', 'utf8'), 0);
+    const omitNote = totalBytes > this.limit;
+    let effectiveLimit = this.limit;
+    if (omitNote) {
+      process.stdout.write(noteLine);
+      effectiveLimit = Math.max(0, this.limit - Buffer.byteLength(noteLine, 'utf8'));
     }
-    const clipped = clipToBytes(line, remaining);
-    if (clipped) process.stdout.write(clipped);
-    this.used = this.limit;
+    const indices = this.lines.map((_, index) => index);
+    const selected = new Set<number>();
+    let used = 0;
+    const consider = (index: number): void => {
+      if (selected.has(index) || used >= effectiveLimit) return;
+      const remaining = effectiveLimit - used;
+      const raw = this.lines[index] + '\n';
+      const clipped = clipToBytes(raw, remaining);
+      if (!clipped) return;
+      selected.add(index);
+      used += Buffer.byteLength(clipped, 'utf8');
+    };
+    const closingIndices = indices.filter((index) => closing(this.lines[index]));
+    const closingBytes = closingIndices.reduce((sum, index) => sum + Buffer.byteLength(this.lines[index] + '\n', 'utf8'), 0);
+    if (closingBytes <= effectiveLimit) {
+      for (const index of closingIndices) consider(index);
+    } else {
+      let remaining = effectiveLimit;
+      for (let cursor = closingIndices.length - 1; cursor >= 0; cursor--) {
+        const index = closingIndices[cursor];
+        const line = this.lines[index] + '\n';
+        const size = Buffer.byteLength(line, 'utf8');
+        if (size <= remaining) {
+          selected.add(index);
+          remaining -= size;
+        } else if (remaining > 1) {
+          selected.add(index);
+          remaining = 0;
+        }
+      }
+      used = effectiveLimit;
+    }
+    for (const index of indices) {
+      if (!closing(this.lines[index]) && diagnostic(this.lines[index])) consider(index);
+    }
+    for (const index of indices) {
+      if (!closing(this.lines[index]) && !diagnostic(this.lines[index])) consider(index);
+    }
+    let remaining = this.limit - (omitNote ? Buffer.byteLength(noteLine, 'utf8') : 0);
+    for (const index of indices) {
+      if (!selected.has(index) || remaining <= 0) continue;
+      const clipped = clipToBytes(this.lines[index] + '\n', remaining);
+      if (!clipped) continue;
+      process.stdout.write(clipped);
+      remaining -= Buffer.byteLength(clipped, 'utf8');
+    }
   }
 }
 
@@ -728,11 +910,12 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
   let worktreeClean = false;
   let manifest: Manifest | null = null;
   let doctorPassed = false;
+  let doctorCheckCount = 0;
   let cleanupDone = false;
   let interruptedSignal: InterruptSignal | null = null;
   const activeChildren = new Set<ChildProcess>();
   const abortController = new AbortController();
-  const bounded = new BoundedOutput();
+  const digest = new DigestOutput();
 
   const emit = (event: VerifyEvent): void => {
     options.onEvent?.(event);
@@ -740,7 +923,7 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
   const say = (line: string): void => {
     if (silent) return;
     if (verbose) process.stdout.write(line + '\n');
-    else bounded.write(line);
+    else digest.add(line);
   };
   const emitCheckEnd = (check: Check): void => {
     emit({ type: 'check_end', ...check });
@@ -824,9 +1007,14 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
     branch = doctor.branch;
     worktreeClean = doctor.worktreeClean;
     checks.push(...doctor.checks);
+    doctorCheckCount = doctor.checks.length;
     for (const check of doctor.checks) {
-      say((check.status === 'pass' ? 'PASS ' : 'FAIL ') + check.name + ' — ' + check.detail);
+      if (verbose) say((check.status === 'pass' ? 'PASS ' : 'FAIL ') + check.name + ' — ' + check.detail);
+      else if (check.status === 'fail') say('FAIL ' + check.name + ' — ' + oneLineDetail(check.detail));
       emit({ type: 'doctor_check', name: check.name, status: check.status, detail: check.detail, startedAt: check.startedAt, durationMs: check.durationMs });
+    }
+    if (doctor.checks.length > 0) {
+      say('doctor: ' + doctor.checks.filter((check) => check.status === 'pass').length + '/' + doctor.checks.length + ' 通过');
     }
     recordLog('doctor.json', JSON.stringify(doctor.checks, null, 2) + '\n');
     if (doctor.checks.some((check) => check.status === 'fail')) {
@@ -891,7 +1079,8 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
       const logPath = join(root, logRelative);
       mkdirSync(join(logPath, '..'), { recursive: true });
       const checkStartedMs = Date.now();
-      say('▶ ' + check.name + ': ' + check.run);
+      const runLabel = verbose ? check.run : clipChars(check.run.replace(/\s+/g, ' ').trim(), 80);
+      say('▶ ' + check.name + ': ' + runLabel);
       emit({ type: 'check_start', name: check.name, run: check.run, startedAt: new Date(checkStartedMs).toISOString() });
       let localChild: ChildProcess | null = null;
       const execution = await executeCheck({
@@ -919,8 +1108,10 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
       const interruptedNow = execution.interrupted || abortController.signal.aborted;
       let status: CheckStatus = 'fail';
       let detail: string;
+      let failurePrefix = '';
       if (interruptedNow) {
         const signal = execution.interrupted ?? interruptedSignal ?? 'SIGTERM';
+        failurePrefix = '被 ' + signal + ' 中断: ';
         detail = execution.interrupted ? buildFailureDetail('被 ' + signal + ' 中断: ', execution, logRelative) : '被 ' + signal + ' 中断';
       } else {
         const ok = execution.code === 0 && !execution.timedOut;
@@ -928,10 +1119,12 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
         if (ok) {
           detail = execution.durationMs + 'ms';
         } else if (execution.timedOut) {
+          failurePrefix = '超时 ' + timeoutSeconds + 's: ';
           const steps = execution.termination.map((line) => line.replace(/^\[pfk] /, '').replace(/^[^；]*；/, ''));
           const termNote = steps.length ? '；终止过程: ' + steps.join(' → ') : '';
           detail = buildFailureDetail('超时 ' + timeoutSeconds + 's: ', execution, logRelative) + termNote;
         } else {
+          failurePrefix = 'exit ' + execution.code + ': ';
           detail = buildFailureDetail('exit ' + execution.code + ': ', execution, logRelative);
         }
       }
@@ -953,10 +1146,18 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
         ...(stages.length > 0 ? { stages } : {}),
         ...(execution.truncated ? { truncated: true, omittedBytes: execution.omittedBytes } : {}),
       };
-      say((status === 'pass' ? 'PASS ' : 'FAIL ') + check.name + ' — ' + checkResult.detail);
-      if (stages.length > 0) say('  ' + stageSummaryLine(stages));
-      if (execution.truncated) say('  输出超过保留上限：省略中间 ' + execution.omittedBytes + ' 字节，完整日志见 ' + logRelative);
-      if (status === 'fail') say('  log: ' + logRelative);
+      if (verbose) {
+        say((status === 'pass' ? 'PASS ' : 'FAIL ') + check.name + ' — ' + checkResult.detail);
+        if (stages.length > 0) say('  ' + stageSummaryLine(stages));
+        if (execution.truncated) say('  输出超过保留上限：省略中间 ' + execution.omittedBytes + ' 字节，完整日志见 ' + logRelative);
+        if (status === 'fail') say('  log: ' + logRelative);
+      } else {
+        if (status === 'fail') {
+          const summary = redactText(failureSummary(execution.tailText), secrets);
+          say('FAIL ' + check.name + ' — ' + failurePrefix + summary + ' [log: ' + logRelative + ']');
+        }
+        if (stages.length > 0) say('  ' + stageSummaryLine(stages));
+      }
       return checkResult;
     };
 
@@ -1032,7 +1233,8 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
         durationMs: Date.now() - artifactsStarted,
       };
       checks.push(artifactCheck);
-      say((ok ? 'PASS ' : 'FAIL ') + artifactCheck.name + ' — ' + artifactCheck.detail);
+      if (verbose) say((ok ? 'PASS ' : 'FAIL ') + artifactCheck.name + ' — ' + artifactCheck.detail);
+      else if (!ok) say('FAIL ' + artifactCheck.name + ' — ' + oneLineDetail(artifactCheck.detail));
       emitCheckEnd(artifactCheck);
       if (!ok) {
         if (!errorMessage) errorMessage = '缺少声明的 artifact: ' + collected.missing.join(', ');
@@ -1054,7 +1256,8 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
       durationMs: Date.now() - cleanStarted,
     };
     checks.push(cleanCheck);
-    say((clean.ok ? 'PASS ' : 'FAIL ') + cleanCheck.name + ' — ' + cleanCheck.detail);
+    if (verbose) say((clean.ok ? 'PASS ' : 'FAIL ') + cleanCheck.name + ' — ' + cleanCheck.detail);
+    else if (!clean.ok) say('FAIL ' + cleanCheck.name + ' — ' + oneLineDetail(cleanCheck.detail));
     emitCheckEnd(cleanCheck);
     if (!clean.ok) {
       errorMessage = '运行后工作区不干净: ' + clean.detail;
@@ -1065,7 +1268,7 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
   } catch (error) {
     if (!errorMessage) errorMessage = error instanceof Error ? error.message : String(error);
     if (exitCode !== 2 && exitCode < 128) exitCode = 1;
-    say('✘ ' + redactText(errorMessage, secrets));
+    say('✘ ' + redactText(verbose ? errorMessage : oneLineDetail(errorMessage, 400), secrets));
   } finally {
     if (doctorPassed && spec.cleanup && !cleanupDone) {
       try {
@@ -1132,7 +1335,13 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
     say('');
     say('manifest: ' + manifestRelative);
     say('verdict: ' + verdict + ' (exit ' + exitCode + ')');
-    say('checks: ' + checks.filter((check) => check.status === 'pass').length + ' pass / ' + checks.filter((check) => check.status === 'fail').length + ' fail / ' + checks.filter((check) => check.status === 'skip').length + ' skip; artifacts: ' + artifacts.length);
+    const featureChecks = checks.slice(doctorCheckCount);
+    if (featureChecks.length > 0) {
+      const passed = featureChecks.filter((check) => check.status === 'pass').length;
+      const failed = featureChecks.filter((check) => check.status === 'fail').length;
+      const skipped = featureChecks.filter((check) => check.status === 'skip').length;
+      say('checks: ' + passed + '/' + featureChecks.length + ' 通过 · ' + failed + ' 失败 · ' + skipped + ' 跳过; artifacts: ' + artifacts.length);
+    }
     emit({
       type: 'run_end',
       run_id: runId,
@@ -1150,5 +1359,6 @@ export async function runFeature(options: RunOptions): Promise<RunOutcome> {
     });
   }
 
+  if (!silent && !verbose) digest.flush();
   return { exitCode, manifest, errors };
 }

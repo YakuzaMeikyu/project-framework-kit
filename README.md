@@ -247,7 +247,7 @@ pfk verify run --feature <name>
 - `doctor`（v2，可选）：`lint=false` 时 doctor 与 run 跳过 `no-comment lint` 检查；`--no-lint` 可对单次命令覆盖。
 - `artifacts`（可选）：声明必须存在的证据文件或目录（仓库内相对路径）；缺失则 fail 并在 `artifacts` 记录 `{ path, missing: true }`；存在的文件复制到 `.task/evidence/<run-id>/artifacts/<path>`，按 `path`、`sha256`、`bytes`、`size`、`evidence` 写入 manifest（目录展开为其中每个文件）。
 - `env`（可选）：追加给 checks 的环境变量。runner 额外注入 `PFK_VERIFY_RUN_ID`、`PFK_VERIFY_FEATURE`、`PFK_VERIFY_ROOT`、`PFK_VERIFY_EVIDENCE_DIR`。
-- `redact`（可选）：日志、check detail、错误与 manifest 中出现这些字面量时替换为 `***`。不要把秘密写进配置，检查脚本应自行脱敏。
+- `redact`（可选）：日志、check detail、错误、阶段名称/明细与 manifest 中出现这些字面量时替换为 `***`。不要把秘密写进配置，检查脚本应自行脱敏。
 - `cleanup`（可选）：一次运行结束（pass、fail、超时或收到信号）后执行的 shell 清理钩子，用于释放临时资源；超时由 `PFK_VERIFY_CLEANUP_TIMEOUT_SECONDS` 控制（默认 30s），输出写入 `cleanup.log` 并登记为 artifact；非 0 退出只告警，不改变 verdict。
 - `features` 可以为空（`pfk init` 写入的骨架），此时 `run` 会提示需要先写 feature；未知字段在 v1 与 v2 中都拒绝。
 
@@ -256,10 +256,24 @@ pfk verify run --feature <name>
 `pfk verify run` 的额外语义：
 
 - 运行结束前重新执行 `git status --porcelain`；检查过程留下未忽略的改动时追加 `工作区干净（运行后）` 失败 check，manifest 不会是 pass（`.task/` 由 `pfk init` 写入 `.gitignore`，证据与日志不会弄脏工作区）。
-- 默认按 check 输出起止与失败摘要（`stdout` 总量上限 4KB，超出截断）：通过只显示耗时，失败 detail 取输出尾部与错误关键字行并列出日志路径；`--verbose` 实时透传检查输出（不受 4KB 摘要上限限制）；`--json` 时 stdout 只输出 manifest JSON（`--all`/`--changed` 输出数组）；`--ndjson` 输出逐行 JSON 事件流（`run_start`、`doctor_check`、`check_start`、`check_end`、`run_end`，与 `--json` 互斥）。完整输出始终写入 `checks/*.log`；内存预览保留头尾（`PFK_VERIFY_HEAD_BYTES`/`PFK_VERIFY_TAIL_BYTES`，默认各 2MB），超过时在 detail、终端摘要与 manifest `checks[]` 的 `truncated`/`omittedBytes` 标注省略字节数。
+- 默认输出省 Token 的 x/y 摘要（`stdout` 总量上限 4KB，在运行结束时按优先级输出：失败/跳过/阶段/artifacts/收尾摘要优先，进度行按剩余预算填充，超出时省略较早进度行并打印省略提示）：`▶ <check>: <命令截断>`，doctor 只输出失败项单行与 `doctor: x/y 通过`，检查通过只计入最终 `checks: x/y 通过 · A 失败 · B 跳过; artifacts: N`（不含 doctor 项，`y` 仅统计已产出结果的 feature checks——`failFast` 或中断时未启动的 check 不记入，含已执行的 artifacts 与运行后工作区检查）；失败项各输出一行 `FAIL <name> — exit N/超时 Ns/被信号中断: <错误行> @ <同错误上下文栈/位置> [log: .task/evidence/...]`（优先最后一个带位置的错误行，过滤 npm/Yarn 包装行与汇总行，位置提取时忽略 URL，ESLint `行:列` 行回溯最近文件路径，超长位置保留尾部；doctor/artifacts/运行后工作区失败在默认摘要中折叠为单行），跳过项输出 `SKIP <name> — <原因>`，阶段摘要仍输出 `阶段：x/y 通过；失败阶段：...`；manifest 的失败 `detail` 仍保留尾部与错误关键字行（最多 800 字符摘要，完整输出在 `checks/*.log`）。`--verbose` 实时透传检查输出并逐项打印 `PASS`/`FAIL` 详情与截断提示（不受 4KB 摘要上限限制）；`--json` 时 stdout 只输出 manifest JSON（`--all`/`--changed` 输出数组）；`--ndjson` 输出逐行 JSON 事件流（`run_start`、`doctor_check`、`check_start`、`check_end`、`run_end`，与 `--json` 互斥）。内存预览保留头尾（`PFK_VERIFY_HEAD_BYTES`/`PFK_VERIFY_TAIL_BYTES`，默认各 2MB），超过时在 detail 与 manifest `checks[]` 的 `truncated`/`omittedBytes` 标注省略字节数。
 - 收到 SIGINT/SIGTERM 时终止当前检查的进程树（先 SIGTERM，宽限期后 SIGKILL；Windows 用 `taskkill /T`），执行 `cleanup` 钩子并写入 fail manifest，分别以 130/143 退出；第二次信号立即结束进程。超时同样走 SIGTERM → 宽限期 → SIGKILL，并在日志记录终止过程。
 - `pfk verify list` 默认每行 `<feature>\t<finishCondition>`（与 `wechat-push` 原 runner 一致），`--json` 输出 `{ schema_version, features: [{ name, description, finish_condition, checks, execution, paths, stage_reports }] }`。
 - `pfk verify latest` 默认输出 run、finish condition 与全部 checks；`--brief` 输出 run、verdict、git_sha、manifest 与 pass/fail/skip 计数及非通过 check 摘要；`--json` 输出 latest 元数据加 checks。
+
+默认终端摘要示例：
+
+```
+doctor: 6/6 通过
+▶ 真实流程: node scripts/e2e.mjs
+FAIL 真实流程 — exit 1: AssertionError: expected ok @ flow.mjs:12:5 [log: .task/evidence/<run-id>/checks/02-real-flow.log]
+  阶段：1/2 通过；失败阶段：部署
+SKIP 清理 — 依赖未通过: 真实流程
+✘ 检查失败: 真实流程
+manifest: .task/evidence/<run-id>/manifest.json
+verdict: fail (exit 1)
+checks: 1/3 通过 · 1 失败 · 1 跳过; artifacts: 4
+```
 
 ### 一次 `verify run` 写出什么
 
@@ -462,6 +476,20 @@ pfk state-machine view --port 4389
   - `release-launcher`（12 状态 / 16 迁移，PNG 5794×2270，SHA-256 `c4d3670fd0dc20b1b2ef338e112fdd2afae493899bc772578ca674e197dd2949`；SVG SHA-256 `1612a1adc85c4ae828be59a5c69638f34d21f0ea4dd45a212b483a735feddf81`）：`build-binary` 生成 POSIX/.cmd 启动器、本地 fast path/PFK_DEV_CLI、node/npm 缺失与安装失败、目标不匹配与缓存安装执行路径。
   - `ci-release-assets`（12 状态 / 17 迁移，PNG 5794×2300，SHA-256 `420908b8d6004f970889cc8b27cdd0660ea965d964ba5a8e9de4bbd6a3745c`；SVG SHA-256 `194faac0d75a379c5322218fafef589b06cfc899016b10b8f9890a4cef10fa37`）：check→binaries 六目标→产物上传、v* tag 或 push main 解析版本与已存在 Release 跳过、资产缺失/意外/超过 1,202,481 bytes 失败、`gh release create` 成功/并发已存在/失败。
 
+0.4.1 把 `pfk verify` 默认终端输出改为省 Token 的 x/y 摘要与失败项单行错误/位置/日志定位（`DigestOutput` 按 closing/诊断/进度优先级在 4KB 内保留收尾行与失败项、`failureSummary`、doctor 摘要、check 通过/跳过 x/y 计数、失败行 `[log: ...]`、`--verbose` 保留逐项输出、`--json`/`--ndjson` 与 `latest --brief` 不变），由 subagent 直接读取实现提交 `c23d2a9` 的源码、测试与 diff 后绘制，存于 `state-machine-evidence/acceptance/verify-digest/`（kind=feature，ref=`v0.4.1`；按 0.2.3 规则 PNG/SVG/HTML 不入库，通过 PR 附件展示）：
+
+- 定义：`state-machine-evidence/acceptance/verify-digest/acceptance.yaml`（32827 bytes，SHA-256 `b3eebf95a6b136bc12ff3ce58705bfd5668fe1a13f8be1ff7e2530f96b458f12`）
+- 证据记录：`state-machine-evidence/acceptance/verify-digest/evidence.json`（7978 bytes，SHA-256 `3ddfc4e029410f0eaf1fa129e0010b2825b0c00bb606ecc7927f7207026dbc6a`）
+- 说明与附件链接：`state-machine-evidence/acceptance/verify-digest/README.md`
+- PR 附件（PNG/SVG，GitHub 托管，不提交进 git）：[PR #15 证据评论](https://github.com/YakuzaMeikyu/project-framework-kit/pull/15#issuecomment-8281525427)
+- 6 张状态机图（PNG/SVG 贴 PR 附件，不提交进 git）：
+  - `output-modes`（12 状态 / 16 迁移，PNG 6936×2164，SHA-256 `0fbe1e618f3d579e672333609f49db8b68ce82321bbdb6988752b932106456fc`；SVG SHA-256 `99a2f105ada5d864a612c8a596b3cd031cd8d300b5f551594f93a24a499817de`）：默认 DigestOutput 缓冲与 4KB 优先级输出、`▶` 截断、`--verbose`、`--json` 与 `--ndjson` 的分支与静默规则。
+  - `doctor-digest`（9 状态 / 12 迁移，PNG 4744×2022，SHA-256 `a3ebdd7dc2c32180d9263d1c12eeeb66d645e27e1957da8115040565e8210d02`；SVG SHA-256 `9326d56fec5031f67c2ced40393f45757d17e3025805ab90c4431c388dc8ebe5`）：配置/feature 前置、doctor 全通过摘要、失败项折叠单行与 inconclusive 阻断。
+  - `check-outcomes`（8 状态 / 13 迁移，PNG 3904×2022，SHA-256 `597bc6dcb71a90f27b6b31205fe215d83075af23a6a06289ceb8893330054050`；SVG SHA-256 `2a958f218f15a32b33ab05d94eec5716d408615f134e7b213ba2f03a048178af`）：check pass/fail/超时/中断/skip、failFast、阶段摘要与缓冲。
+  - `failure-summary`（11 状态 / 13 迁移，PNG 8920×1722，SHA-256 `870a79183fba752d42916457d2950521b94f271c1d21e940ad2ab8a9caa4131a`；SVG SHA-256 `18c08efaccd4bb3f356abb6b9d7ed7a3e2697b32b5cda617b120c290fb4c9f47`）：错误行优先、包装/汇总行与 npm 噪声过滤、ESLint 文件回溯、位置提取、同错误上下文与超长位置尾部裁剪。
+  - `run-finalize`（9 状态 / 12 迁移，PNG 7292×1644，SHA-256 `a9a2cd4a1b0a80ecc44cbab326b0089c9c3a214386101e494607f25a4d31a3ca`；SVG SHA-256 `d656b53b0a7c5e1a7e3bceb729bd785bb0ce7a5e908ea040e15004400f21cc06`）：artifacts/clean 检查、cleanup、最终 x/y 摘要与 closing flush。
+  - `latest-compat`（8 状态 / 12 迁移，PNG 2716×2222，SHA-256 `fdd162ab93908fc2744294b100f8c97fa0ad43af7ada673d636bc2eb2d973ce2`；SVG SHA-256 `77c268ace5d064c7bc755c560d9304896a8946e6b1e2afe924ae6dbcd067bb88`）：未改动入口 `verify doctor`、`latest` 默认/`--brief`/`--json` 与退出码兼容。
+
 ## 开发本仓库
 
 ```bash
@@ -474,8 +502,8 @@ npm run build:binary  # 轻量启动器（POSIX shell / Windows cmd）
 npm run verify -- run --feature framework
 ```
 
-- 单元/集成测试覆盖：npm 包清单与发布工作流（含发布后版本校验与 `pfk --version` 断言）、npm 打包体积 ≤ 0.3.0 的 1/100、多架构启动器目标清单与 CI 构建/发布矩阵及发布资产完整性/体积上限守卫、打包文件清单（不再打包字体）与内置 bundle 的 init/状态机渲染、字体按需下载/SHA-256 校验/缓存复用与坏响应拒绝、禁止注释扫描覆盖 `.ts/.tsx/.js/.jsx/.mjs/.cjs/.mts/.cts/.yaml/.sh/.css/Dockerfile/.gitignore/.dockerignore` 与 git ignore、内置 skills 校验/安装/冲突保护（含 `ui-evidence`、`state-machine-evidence` 与模板的 UI 证据/PR 内容规则：静态改动只需截图，仅动效/动画反馈改动要求 GIF 与动画性能指标，GUI 样式与动画效果更新不需要状态机证据，证据图片/GIF/HTML 不入 git、改为贴 PR 附件、README 记录链接与 SHA-256）、`templates/PULL_REQUEST_TEMPLATE.md` 与仓库 `.github/PULL_REQUEST_TEMPLATE.md` 逐字节一致、`pfk init` 补全 `.gitignore` 忽略规则（`.task/` 与证据图片/HTML；written/updated/unchanged/skipped）、状态机 schema/图结构/渲染/画廊/只读预览、verify 的 doctor/pass/fail/inconclusive/缺 artifact/超时（含 SIGTERM→SIGKILL 升级）/信号中断进程树清理/cleanup 钩子/运行后工作区干净检查/输出头尾保留与截断标注/失败 detail 尾部错误关键字/脱敏/配置校验（v1 兼容 stageReports、v2 paths/needs/group/execution/doctor.lint、未知键拒绝/环检测）、DAG 依赖跳过、并发与分组互斥、stageReports 两种报告格式、结构化 manifest 与 summary.md/artifact 复制、list/run --all/--changed/--dry-run/latest --brief/NDJSON/--no-lint 与默认输出 4KB 上限、evidence 的步骤/尺寸/裁剪解析、PNG 编解码与裁剪/缩放/灰度缩略图、帧差与动画性能指标计算、GIF 帧选取/裁剪/编码、工具查找与 display/端口分配、会话进程回收。
-- 启动器用户流程由 `verify.config.json` 的 `framework` feature 驱动：`scripts/e2e.mjs` 分别在子进程驱动 `dist/bin/pfk` 的 `init`/`skills`、`lint`、`state-machine`（validate/render/重新渲染一致性/坏定义/越界/`view`）、`verify`（独立 git 仓库里的 pass/fail/inconclusive、`init` 生成 `.task/` 忽略后运行结束工作区干净、运行后脏工作区拒绝 pass、尾部错误摘要、`--verbose` 透传、SIGTERM/SIGINT 终止进程树并以 143/130 退出且无残留；v1 消费方配置 `stageReports`、v2 并发/依赖/分组/阶段报告、`verify list`、`run --all`、`run --changed --base/--head/--dry-run` 选择与回退、`latest --brief`、`--ndjson` 与默认输出上限）与 `evidence`（真实 Xvfb + 非 headless Chrome + xdotool：doctor、start、shot/裁剪、act 真实输入、record 录制与指标、gif 本地编码、stop 回收无残留）。
+- 单元/集成测试覆盖：npm 包清单与发布工作流（含发布后版本校验与 `pfk --version` 断言）、npm 打包体积 ≤ 0.3.0 的 1/100、多架构启动器目标清单与 CI 构建/发布矩阵及发布资产完整性/体积上限守卫、打包文件清单（不再打包字体）与内置 bundle 的 init/状态机渲染、字体按需下载/SHA-256 校验/缓存复用与坏响应拒绝、禁止注释扫描覆盖 `.ts/.tsx/.js/.jsx/.mjs/.cjs/.mts/.cts/.yaml/.sh/.css/Dockerfile/.gitignore/.dockerignore` 与 git ignore、内置 skills 校验/安装/冲突保护（含 `ui-evidence`、`state-machine-evidence` 与模板的 UI 证据/PR 内容规则：静态改动只需截图，仅动效/动画反馈改动要求 GIF 与动画性能指标，GUI 样式与动画效果更新不需要状态机证据，证据图片/GIF/HTML 不入 git、改为贴 PR 附件、README 记录链接与 SHA-256）、`templates/PULL_REQUEST_TEMPLATE.md` 与仓库 `.github/PULL_REQUEST_TEMPLATE.md` 逐字节一致、`pfk init` 补全 `.gitignore` 忽略规则（`.task/` 与证据图片/HTML；written/updated/unchanged/skipped）、状态机 schema/图结构/渲染/画廊/只读预览、verify 的 doctor/pass/fail/inconclusive/缺 artifact/超时（含 SIGTERM→SIGKILL 升级）/信号中断进程树清理/cleanup 钩子/运行后工作区干净检查/输出头尾保留与截断标注/失败 detail 尾部错误关键字/脱敏/配置校验（v1 兼容 stageReports、v2 paths/needs/group/execution/doctor.lint、未知键拒绝/环检测）、DAG 依赖跳过、并发与分组互斥、stageReports 两种报告格式、结构化 manifest 与 summary.md/artifact 复制、list/run --all/--changed/--dry-run/latest --brief/NDJSON/--no-lint、默认 x/y 摘要/失败项单行错误行与位置/日志定位（failureSummary）与默认输出 4KB 上限、evidence 的步骤/尺寸/裁剪解析、PNG 编解码与裁剪/缩放/灰度缩略图、帧差与动画性能指标计算、GIF 帧选取/裁剪/编码、工具查找与 display/端口分配、会话进程回收。
+- 启动器用户流程由 `verify.config.json` 的 `framework` feature 驱动：`scripts/e2e.mjs` 分别在子进程驱动 `dist/bin/pfk` 的 `init`/`skills`、`lint`、`state-machine`（validate/render/重新渲染一致性/坏定义/越界/`view`）、`verify`（独立 git 仓库里的 pass/fail/inconclusive、`init` 生成 `.task/` 忽略后运行结束工作区干净、运行后脏工作区拒绝 pass、尾部错误摘要、默认 x/y 摘要与失败项单行错误/位置/日志定位、`--verbose` 透传、SIGTERM/SIGINT 终止进程树并以 143/130 退出且无残留；v1 消费方配置 `stageReports`、v2 并发/依赖/分组/阶段报告、`verify list`、`run --all`、`run --changed --base/--head/--dry-run` 选择与回退、`latest --brief`、`--ndjson` 与默认输出上限）与 `evidence`（真实 Xvfb + 非 headless Chrome + xdotool：doctor、start、shot/裁剪、act 真实输入、record 录制与指标、gif 本地编码、stop 回收无残留）。
 - evidence 的 e2e 需要本机具备 Xvfb、xdotool 与 Chrome/Chromium；本地可用 `PFK_XVFB`/`PFK_CHROME`/`PFK_XDOTOOL` 指定，CI 的 `check` job 安装 `xvfb` 与 `xdotool`。
 - 完成门槛：提交后运行 `npm run verify -- run --feature framework`，取得 `.task/evidence/<run-id>/manifest.json` 的 `verdict=pass`（`git_sha` 为当前提交、工作区干净）；`manifest.artifacts` 登记构建出的 `dist/bin/pfk`、e2e 渲染与证据采集产物、生成到目标项目的 skill 与摘要文件。
 

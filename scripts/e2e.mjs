@@ -479,9 +479,16 @@ async function e2eVerify() {
   const tailCheck = tailManifest.checks.find((check) => check.name === '尾部失败');
   assert.match(tailCheck.detail, /Error: e2e tail marker/);
   assert.ok(!tailCheck.detail.includes('noise-line-0'));
+  const tailOut = expectCode(pfk(['verify', 'run', '--feature', 'tailfail'], { cwd: fixture }), 1, 'fixture tailfail output');
+  assert.match(tailOut.stdout, /doctor: \d+\/\d+ 通过/);
+  assert.match(tailOut.stdout, /FAIL 尾部失败 — exit 2: Error: e2e tail marker \[log: \.task\/evidence\/[^\]]+\]/);
+  assert.match(tailOut.stdout, /checks: 0\/1 通过 · 1 失败 · 0 跳过/);
+  assert.ok(!tailOut.stdout.includes('PASS 尾部失败'));
   const summaryOut = expectOk(pfk(['verify', 'run', '--feature', 'chatty'], { cwd: fixture }), 'fixture chatty summary run');
   assert.ok(!summaryOut.stdout.includes('noise-line-137'));
-  assert.match(summaryOut.stdout, /PASS 大量输出 — \d+ms/);
+  assert.match(summaryOut.stdout, /doctor: \d+\/\d+ 通过/);
+  assert.match(summaryOut.stdout, /checks: 2\/2 通过 · 0 失败 · 0 跳过/);
+  assert.ok(!summaryOut.stdout.includes('PASS 大量输出'));
   const verboseOut = expectOk(pfk(['verify', 'run', '--feature', 'chatty', '--verbose'], { cwd: fixture }), 'fixture chatty verbose run');
   assert.ok(verboseOut.stdout.includes('noise-line-137'));
   assert.match(verboseOut.stdout, /PASS 大量输出 — \d+ms/);
@@ -707,12 +714,13 @@ async function e2eVerify() {
     fail: { run_id: failManifest.run_id, verdict: failManifest.verdict, error: failManifest.error },
     dirty: { run_id: dirtyManifest.run_id, verdict: dirtyManifest.verdict, error: dirtyManifest.error },
     leaky: { run_id: leakyManifest.run_id, verdict: leakyManifest.verdict, error: leakyManifest.error },
-    tailfail: { run_id: tailManifest.run_id, verdict: tailManifest.verdict, detail: tailCheck.detail },
+    tailfail: { run_id: tailManifest.run_id, verdict: tailManifest.verdict, detail: tailCheck.detail, output: tailOut.stdout.split('\n').filter((line) => line.startsWith('checks:') || line.startsWith('FAIL ')) },
+    digest: { chatty: summaryOut.stdout.split('\n').filter((line) => line.startsWith('doctor:') || line.startsWith('checks:')), verbose: verboseOut.stdout.split('\n').filter((line) => line.startsWith('PASS ')).slice(0, 1) },
     signals: signalResults,
     r1: r1Summary,
   };
   writeFileSync(join(e2eDir, 'verify-summary.json'), JSON.stringify(summary, null, 2) + '\n');
-  console.log('✔ e2e verify passed: 启动器在独立 git 仓库得到 pass/fail/inconclusive，R1 schema v2/并发/依赖/分组/阶段报告/--changed/--all/NDJSON/latest --brief 与工作区收尾、信号清理正确');
+  console.log('✔ e2e verify passed: 启动器在独立 git 仓库得到 pass/fail/inconclusive，R1 schema v2/并发/依赖/分组/阶段报告/--changed/--all/NDJSON/latest --brief、x/y 摘要与失败项单行错误/位置/日志定位、工作区收尾与信号清理正确');
 }
 
 function evidencePage() {
