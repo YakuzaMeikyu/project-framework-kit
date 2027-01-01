@@ -1,12 +1,61 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { VerifyConfigError, parseVerifyConfig } from '../src/verify/config.ts';
 import { runDoctor, runFeature } from '../src/verify/runner.ts';
+
+const pfkRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+function sleep(ms) {
+  return new Promise((resolveSleep) => setTimeout(resolveSleep, ms));
+}
+
+function spawnPfk(args, env = {}) {
+  const child = spawn(process.execPath, ['--import', 'tsx', join(pfkRoot, 'src', 'cli.ts'), ...args], {
+    cwd: pfkRoot,
+    env: { ...process.env, ...env },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let stdout = '';
+  let stderr = '';
+  child.stdout.on('data', (chunk) => {
+    stdout += chunk.toString('utf8');
+  });
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk.toString('utf8');
+  });
+  const done = new Promise((resolveExit) => {
+    child.on('close', (code, signal) => resolveExit({ code, signal, stdout, stderr }));
+  });
+  return { child, done };
+}
+
+async function waitForPidFile(file, timeoutMs = 15000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (existsSync(file)) {
+      const text = readFileSync(file, 'utf8').trim();
+      const pid = Number(text);
+      if (Number.isInteger(pid) && pid > 0) return pid;
+    }
+    await sleep(25);
+  }
+  throw new Error('等待 pid 文件超时: ' + file);
+}
+
+function processAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error && error.code === 'EPERM';
+  }
+}
 
 function git(root, ...args) {
   return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -249,4 +298,180 @@ test('check timeout fails with an explicit timeout detail', async (t) => {
   assert.equal(check.status, 'fail');
   assert.match(check.detail, /超时 1s/);
   assert.ok(Date.now() - started < 4000);
+});
+
+test('run rechecks the worktree and refuses pass when a check leaves unignored files', async (t) => {
+  const root = makeRepo(t, {
+    schemaVersion: 1,
+    features: {
+      leaky: {
+        finishCondition: 'checks must not leave unignored changes',
+        checks: [{ name: 'leak', run: 'printf leak > leak.txt' }],
+      },
+    },
+  });
+  const outcome = await runFeature({ root, feature: 'leaky' });
+  assert.equal(outcome.exitCode, 1);
+  assert.equal(outcome.manifest.verdict, 'fail');
+  const clean = outcome.manifest.checks.find((check) => check.name === '工作区干净（运行后）');
+  assert.ok(clean);
+  assert.equal(clean.status, 'fail');
+  assert.match(clean.detail, /leak\.txt/);
+  assert.match(outcome.manifest.error, /工作区不干净/);
+  rmSync(join(root, 'leak.txt'), { force: true });
+});
+
+test('failure detail uses tail and error keyword lines, truncates previews and keeps the full log', async (t) => {
+  const root = makeRepo(t, {
+    schemaVersion: 1,
+    features: {
+      noisy: {
+        finishCondition: 'error keywords in the tail must be visible',
+        checks: [
+          {
+            name: 'noisy-fail',
+            run: "node -e \"for (let i = 0; i < 400; i++) console.log('noise ' + i + ' HEADMARK'); console.log('Error: tail failure marker'); console.log('last line context'); process.exit(2)\"",
+          },
+        ],
+      },
+    },
+  });
+  const outcome = await runFeature({ root, feature: 'noisy' });
+  assert.equal(outcome.exitCode, 1);
+  const check = outcome.manifest.checks.find((item) => item.name === 'noisy-fail');
+  assert.equal(check.status, 'fail');
+  assert.match(check.detail, /^exit 2: /);
+  assert.match(check.detail, /Error: tail failure marker/);
+  assert.match(check.detail, /last line context/);
+  assert.ok(!check.detail.includes('noise 0'));
+  assert.ok(check.log);
+  const log = readFileSync(join(root, check.log), 'utf8');
+  assert.ok(log.includes('noise 0 HEADMARK'));
+  assert.ok(log.includes('Error: tail failure marker'));
+  assert.match(log, /exit: 2 in \d+ms/);
+});
+
+test('oversized output keeps head and tail previews with truncation marker while the log stays complete', async (t) => {
+  const root = makeRepo(t, {
+    schemaVersion: 1,
+    features: {
+      huge: {
+        finishCondition: 'head and tail retention with truncation marker',
+        checks: [
+          {
+            name: 'huge',
+            run: "node -e \"process.stdout.write('HEADMARK:'); process.stdout.write('x'.repeat(5000)); process.stdout.write(':TAILMARK-ERROR'); process.exit(3)\"",
+            timeoutSeconds: 30,
+          },
+        ],
+      },
+    },
+  });
+  const previousHead = process.env.PFK_VERIFY_HEAD_BYTES;
+  const previousTail = process.env.PFK_VERIFY_TAIL_BYTES;
+  process.env.PFK_VERIFY_HEAD_BYTES = '128';
+  process.env.PFK_VERIFY_TAIL_BYTES = '64';
+  try {
+    const outcome = await runFeature({ root, feature: 'huge' });
+    assert.equal(outcome.exitCode, 1);
+    const check = outcome.manifest.checks.find((item) => item.name === 'huge');
+    assert.equal(check.status, 'fail');
+    assert.equal(check.truncated, true);
+    assert.ok(check.omittedBytes > 4000);
+    assert.match(check.detail, /TAILMARK-ERROR/);
+    assert.match(check.detail, /输出已截断/);
+    assert.ok(!check.detail.includes('HEADMARK'));
+    const log = readFileSync(join(root, check.log), 'utf8');
+    assert.ok(log.includes('HEADMARK:'));
+    assert.ok(log.includes('x'.repeat(5000)));
+    assert.ok(log.includes(':TAILMARK-ERROR'));
+  } finally {
+    if (previousHead === undefined) delete process.env.PFK_VERIFY_HEAD_BYTES;
+    else process.env.PFK_VERIFY_HEAD_BYTES = previousHead;
+    if (previousTail === undefined) delete process.env.PFK_VERIFY_TAIL_BYTES;
+    else process.env.PFK_VERIFY_TAIL_BYTES = previousTail;
+  }
+});
+
+test('timeout escalates from SIGTERM to SIGKILL after the grace period and records the termination log', { skip: process.platform === 'win32' }, async (t) => {
+  const root = makeRepo(t, {
+    schemaVersion: 1,
+    features: {
+      stubborn: {
+        finishCondition: 'timeout must kill the whole process tree',
+        checks: [{ name: 'stubborn', run: "trap '' TERM; sleep 30 & echo $! > .task/child.pid; wait", timeoutSeconds: 1 }],
+      },
+    },
+  });
+  const previousGrace = process.env.PFK_VERIFY_KILL_GRACE_MS;
+  process.env.PFK_VERIFY_KILL_GRACE_MS = '300';
+  try {
+    const started = Date.now();
+    const outcome = await runFeature({ root, feature: 'stubborn' });
+    const elapsed = Date.now() - started;
+    assert.equal(outcome.exitCode, 1);
+    const check = outcome.manifest.checks.find((item) => item.name === 'stubborn');
+    assert.equal(check.status, 'fail');
+    assert.match(check.detail, /超时 1s/);
+    assert.match(check.detail, /SIGTERM/);
+    assert.match(check.detail, /SIGKILL/);
+    assert.ok(elapsed >= 1100 && elapsed < 6000);
+    const log = readFileSync(join(root, check.log), 'utf8');
+    assert.match(log, /宽限期 300ms 内未退出/);
+    assert.match(log, /SIGKILL/);
+    const pid = Number(readFileSync(join(root, '.task', 'child.pid'), 'utf8').trim());
+    assert.equal(processAlive(pid), false);
+  } finally {
+    if (previousGrace === undefined) delete process.env.PFK_VERIFY_KILL_GRACE_MS;
+    else process.env.PFK_VERIFY_KILL_GRACE_MS = previousGrace;
+  }
+});
+
+test('cleanup hook runs after failures and its log is recorded', async (t) => {
+  const root = makeRepo(t, {
+    schemaVersion: 1,
+    features: {
+      hooked: {
+        finishCondition: 'cleanup runs even when a check fails',
+        checks: [{ name: 'boom', run: 'exit 4' }],
+        cleanup: 'printf cleaned > .task/cleanup-ran.txt',
+      },
+    },
+  });
+  const outcome = await runFeature({ root, feature: 'hooked' });
+  assert.equal(outcome.exitCode, 1);
+  assert.equal(readFileSync(join(root, '.task', 'cleanup-ran.txt'), 'utf8'), 'cleaned');
+  const cleanupLog = outcome.manifest.artifacts.find((artifact) => artifact.path.endsWith('/cleanup.log'));
+  assert.ok(cleanupLog);
+  assert.ok(readFileSync(join(root, cleanupLog.path), 'utf8').includes('exit: 0'));
+});
+
+test('SIGTERM and SIGINT interrupts stop the active check tree and exit with 143 / 130', { skip: process.platform === 'win32' }, async (t) => {
+  const root = makeRepo(t, {
+    schemaVersion: 1,
+    features: {
+      slow: {
+        finishCondition: 'interrupt kills the process tree and fails the run',
+        checks: [{ name: 'slow', run: 'sleep 30 & echo $! > .task/child.pid; wait', timeoutSeconds: 60 }],
+      },
+    },
+  });
+  for (const [signal, expectedCode] of [['SIGTERM', 143], ['SIGINT', 130]]) {
+    rmSync(join(root, '.task', 'child.pid'), { force: true });
+    const { child, done } = spawnPfk(['verify', 'run', '--feature', 'slow', '--root', root, '--json'], { PFK_VERIFY_KILL_GRACE_MS: '200' });
+    const pid = await waitForPidFile(join(root, '.task', 'child.pid'));
+    child.kill(signal);
+    const result = await done;
+    assert.equal(result.code, expectedCode, signal + ' exit code: ' + result.stderr);
+    const manifest = JSON.parse(result.stdout);
+    assert.equal(manifest.verdict, 'fail');
+    assert.equal(manifest.exit_code, expectedCode);
+    assert.match(manifest.error, new RegExp(signal));
+    assert.equal(manifest.checks.some((check) => check.name === 'slow' && check.status === 'fail'), true);
+    const logArtifact = manifest.artifacts.find((artifact) => artifact.path.endsWith('-slow.log'));
+    assert.ok(logArtifact);
+    const log = readFileSync(join(root, logArtifact.path), 'utf8');
+    assert.match(log, /收到 SIG(?:TERM|INT)，终止当前检查/);
+    assert.equal(processAlive(pid), false, signal + ' 后子进程仍在运行');
+  }
 });

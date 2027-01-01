@@ -36,6 +36,7 @@ const NPM_SCRIPTS: Record<string, string> = {
 };
 
 const EVIDENCE_IGNORE_PATTERNS = [
+  '.task/',
   'state-machine-evidence/acceptance/**/*.png',
   'state-machine-evidence/acceptance/**/*.svg',
   'state-machine-evidence/acceptance/**/index.html',
@@ -96,7 +97,7 @@ function usage(): void {
     '  2. 缺少 AGENTS.md 时写入框架指引模板；已存在则保留不改',
     '  3. 缺少 verify.config.json 时写入空配置骨架；已存在则保留不改',
     '  4. 缺少 .github/PULL_REQUEST_TEMPLATE.md 时写入 PR 模板；已存在则保留不改',
-    '  5. 把状态机与 UI 证据图片/HTML 的忽略规则补进 .gitignore；已有内容保留，已存在的规则不重复',
+    '  5. 把 .task/ 与状态机/UI 证据图片/HTML 的忽略规则补进 .gitignore（--no-evidence-ignore 跳过）；已有内容保留，已存在的规则不重复',
     '  6. 目标已有 package.json 时缺省补上 npm scripts（verify、lint、state-machine），已有同名脚本不改',
     '',
     '内置 skills 是框架仓库 .agents/skills/ 中的那一组（verify、no-comment-lint、state-machine-evidence、ui-evidence）。',

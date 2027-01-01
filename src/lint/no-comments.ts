@@ -73,8 +73,15 @@ export function formatFindings(findings: LintFinding[]): string {
   return findings.map(formatFinding).join('\n');
 }
 
+function scriptKind(file: string): ts.ScriptKind {
+  if (file.endsWith('.tsx')) return ts.ScriptKind.TSX;
+  if (file.endsWith('.jsx')) return ts.ScriptKind.JSX;
+  if (/\.(?:ts|mts|cts)$/.test(file)) return ts.ScriptKind.TS;
+  return ts.ScriptKind.JS;
+}
+
 function scanTypeScript(file: string, text: string, findings: LintFinding[]): void {
-  const kind = file.endsWith('.ts') ? ts.ScriptKind.TS : ts.ScriptKind.JS;
+  const kind = scriptKind(file);
   const sourceFile = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
   const seen = new Set<number>();
   const addRanges = (ranges: readonly ts.CommentRange[] | undefined): void => {
@@ -187,7 +194,7 @@ function scanFile(root: string, file: string, findings: LintFinding[]): void {
   } catch {
     return;
   }
-  if (/\.(?:ts|js|mjs|cjs)$/.test(file)) scanTypeScript(file, text, findings);
+  if (/\.(?:ts|tsx|js|jsx|mjs|cjs|mts|cts)$/.test(file)) scanTypeScript(file, text, findings);
   else if (/\.css$/.test(file)) scanCss(file, text, findings);
   else if (/\.sh$/.test(file)) scanShell(file, text, findings);
   else if (/\.(?:yaml|yml)$/.test(file)) scanYaml(file, text, findings);

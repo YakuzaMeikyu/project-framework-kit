@@ -157,6 +157,13 @@ test('package manifest is publishable as a scoped npm package and stays in sync'
   assert.match(publish.run, /if \[ -n "\$NPM_TOKEN" \]/);
   assert.match(publish.run, /npm view "\$spec" version/);
   assert.match(publish.run, /npm publish --access public --provenance/);
+  const verifyIndex = steps.findIndex((step) => step.name === 'verify published version');
+  assert.ok(verifyIndex > publishIndex, '需要在发布后校验 npm 注册表版本与 pfk --version');
+  const verifyStep = steps[verifyIndex].run;
+  assert.match(verifyStep, /npm view "\$spec" version/);
+  assert.match(verifyStep, /"\$published" != "\$version"/);
+  assert.match(verifyStep, /npx --yes --registry=https:\/\/registry\.npmjs\.org "\$spec" --version/);
+  assert.match(verifyStep, /"pfk \$version"/);
   const readme = readFileSync(join(root, 'README.md'), 'utf8');
   assert.match(readme, /npm install -g @yakuzaryo\/project-framework-kit/);
   assert.match(readme, /npx @yakuzaryo\/project-framework-kit/);

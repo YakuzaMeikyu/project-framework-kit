@@ -20,13 +20,29 @@ test('lint finds comments across languages and allows shebang', (t) => {
   writeFileSync(join(root, 'dirty.css'), 'a { color: red; /* note */ }\n');
   writeFileSync(join(root, 'Dockerfile'), 'FROM node:26\n# note\n');
   writeFileSync(join(root, '.gitignore'), 'dist/\n');
+  writeFileSync(join(root, 'clean.tsx'), 'export const Clean = () => <div title="http://example.com">a / b</div>;\n');
+  writeFileSync(join(root, 'dirty.tsx'), '// line\nexport const A = () => <div>x</div>;\n/* block */\nexport const B = 1;\n');
+  writeFileSync(join(root, 'clean.jsx'), 'export const View = () => <span>http://example.com</span>;\n');
+  writeFileSync(join(root, 'dirty.jsx'), '// note\nexport const View = () => <span>x</span>;\n');
+  writeFileSync(join(root, 'clean.mts'), 'export const mts = 1;\n');
+  writeFileSync(join(root, 'dirty.mts'), '// note\nexport const mts = 1;\n');
+  writeFileSync(join(root, 'clean.cts'), 'export const cts = 1;\n');
+  writeFileSync(join(root, 'dirty.cts'), '/* block */\nexport const cts = 1;\n');
   const result = lintRepository(root);
   const kinds = new Set(result.findings.map((finding) => finding.kind));
   assert.deepEqual([...kinds].sort(), ['code', 'css', 'hash', 'shell', 'yaml']);
   assert.equal(result.findings.filter((finding) => finding.file === 'dirty.ts').length, 2);
   assert.equal(result.findings.filter((finding) => finding.file === 'dirty.yaml').length, 2);
   assert.equal(result.findings.filter((finding) => finding.file === 'dirty.js').length, 1);
+  assert.equal(result.findings.filter((finding) => finding.file === 'dirty.tsx').length, 2);
+  assert.equal(result.findings.filter((finding) => finding.file === 'dirty.jsx').length, 1);
+  assert.equal(result.findings.filter((finding) => finding.file === 'dirty.mts').length, 1);
+  assert.equal(result.findings.filter((finding) => finding.file === 'dirty.cts').length, 1);
   assert.equal(result.findings.filter((finding) => finding.file === 'clean.ts').length, 0);
+  assert.equal(result.findings.filter((finding) => finding.file === 'clean.tsx').length, 0);
+  assert.equal(result.findings.filter((finding) => finding.file === 'clean.jsx').length, 0);
+  assert.equal(result.findings.filter((finding) => finding.file === 'clean.mts').length, 0);
+  assert.equal(result.findings.filter((finding) => finding.file === 'clean.cts').length, 0);
   assert.equal(result.findings.filter((finding) => finding.file === 'clean.sh').length, 0);
   assert.equal(result.findings.filter((finding) => finding.file === 'clean.css').length, 0);
   assert.equal(result.findings.filter((finding) => finding.file === 'Dockerfile').length, 1);
@@ -34,6 +50,14 @@ test('lint finds comments across languages and allows shebang', (t) => {
   assert.equal(sample.line, 1);
   assert.equal(sample.column, 1);
   assert.match(formatFinding(sample), /^dirty\.ts:1:1 \[code\] /);
+  const tsxSample = result.findings.find((finding) => finding.file === 'dirty.tsx');
+  assert.equal(tsxSample.line, 1);
+  assert.equal(tsxSample.column, 1);
+  const mtsSample = result.findings.find((finding) => finding.file === 'dirty.mts');
+  assert.equal(mtsSample.line, 1);
+  const ctsSample = result.findings.find((finding) => finding.file === 'dirty.cts');
+  assert.equal(ctsSample.line, 1);
+  assert.equal(ctsSample.column, 1);
 });
 
 test('lint respects git ignore and reports clean repositories', (t) => {

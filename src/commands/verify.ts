@@ -9,8 +9,9 @@ function usage(): void {
     '',
     '用法:',
     '  pfk verify doctor [--json] [--root <dir>]                     检查环境、配置、no-comment lint 与工作区是否干净',
-    '  pfk verify run --feature <name> [--note <text>] [--json] [--root <dir>]',
+    '  pfk verify run --feature <name> [--note <text>] [--verbose] [--json] [--root <dir>]',
     '                                                                 doctor → 依次运行 feature checks → 写 manifest 与证据',
+    '                                                                 --verbose 实时透传检查输出；完整日志始终写入 checks/*.log',
     '  pfk verify latest [--json] [--root <dir>]                      查看最近一次运行的 manifest 与 verdict',
     '',
     '配置入口是仓库根目录的 verify.config.json；每次 run 写出：',
@@ -48,6 +49,7 @@ export async function runVerify(rawArgs: string[]): Promise<number> {
 
     if (command === 'run') {
       const json = takeFlag(options, '--json');
+      const verbose = takeFlag(options, '--verbose');
       const feature = takeOption(options, '--feature');
       const note = takeOption(options, '--note');
       const rootText = takeOption(options, '--root');
@@ -56,7 +58,7 @@ export async function runVerify(rawArgs: string[]): Promise<number> {
         return 2;
       }
       const root = rootText ? resolve(rootText) : process.cwd();
-      const outcome = await runFeature({ root, feature, note, json });
+      const outcome = await runFeature({ root, feature, note, json, verbose });
       for (const error of outcome.errors) console.error('✘ ' + error);
       return outcome.exitCode;
     }

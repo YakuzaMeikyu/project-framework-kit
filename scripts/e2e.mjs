@@ -56,7 +56,45 @@ function git(cwd, args) {
   return result.stdout.trim();
 }
 
+function sleep(ms) {
+  return new Promise((resolveSleep) => setTimeout(resolveSleep, ms));
+}
+
+async function waitForPidFile(file, timeoutMs = 20000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (existsSync(file)) {
+      const pid = Number(readFileSync(file, 'utf8').trim());
+      if (Number.isInteger(pid) && pid > 0) return pid;
+    }
+    await sleep(25);
+  }
+  throw new Error('等待 pid 文件超时: ' + file);
+}
+
+function spawnPfkAsync(args, options = {}) {
+  const child = spawn(bin, args, {
+    cwd: options.cwd ?? root,
+    env: { ...process.env, ...(options.env ?? {}) },
+    stdio: ['ignore', 'pipe', 'pipe'],
+    windowsHide: true,
+  });
+  let stdout = '';
+  let stderr = '';
+  child.stdout.on('data', (chunk) => {
+    stdout += chunk.toString('utf8');
+  });
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk.toString('utf8');
+  });
+  const done = new Promise((resolveExit) => {
+    child.on('close', (code, signal) => resolveExit({ code, signal, stdout, stderr }));
+  });
+  return { child, done };
+}
+
 const EVIDENCE_IGNORE_PATTERNS = [
+  '.task/',
   'state-machine-evidence/acceptance/**/*.png',
   'state-machine-evidence/acceptance/**/*.svg',
   'state-machine-evidence/acceptance/**/index.html',
@@ -205,15 +243,24 @@ function e2eLint() {
     writeFileSync(join(fixture, 'dirty.ts'), '// should fail\nexport const bad = 1;\n');
     writeFileSync(join(fixture, 'notes.yaml'), '# should fail\nkey: value\n');
     writeFileSync(join(fixture, 'run.sh'), '#!/usr/bin/env bash\necho "a # b"\n');
+    writeFileSync(join(fixture, 'clean.tsx'), 'export const Clean = () => <div title="http://e2e">a / b</div>;\n');
+    writeFileSync(join(fixture, 'dirty.tsx'), '// tsx should fail\nexport const Bad = () => <div />;\n');
+    writeFileSync(join(fixture, 'dirty.jsx'), '/* jsx should fail */\nexport const Bad = () => <div />;\n');
+    writeFileSync(join(fixture, 'dirty.mts'), '// mts should fail\nexport const mts = 1;\n');
+    writeFileSync(join(fixture, 'dirty.cts'), '/* cts should fail */\nexport const cts = 1;\n');
     const dirtyJson = JSON.parse(expectCode(pfk(['lint', fixture, '--json']), 1, 'lint dirty fixture').stdout);
     assert.equal(dirtyJson.ok, false);
-    assert.deepEqual(dirtyJson.findings.map((finding) => finding.file).sort(), ['dirty.ts', 'notes.yaml']);
-    assert.deepEqual(dirtyJson.findings.map((finding) => finding.kind).sort(), ['code', 'yaml']);
+    assert.deepEqual(dirtyJson.findings.map((finding) => finding.file).sort(), ['dirty.cts', 'dirty.jsx', 'dirty.mts', 'dirty.ts', 'dirty.tsx', 'notes.yaml']);
+    assert.deepEqual(dirtyJson.findings.map((finding) => finding.kind).sort(), ['code', 'code', 'code', 'code', 'code', 'yaml']);
     writeFileSync(join(fixture, 'dirty.ts'), 'export const bad = 1;\n');
     writeFileSync(join(fixture, 'notes.yaml'), 'key: value\n');
+    writeFileSync(join(fixture, 'dirty.tsx'), 'export const Bad = () => <div />;\n');
+    writeFileSync(join(fixture, 'dirty.jsx'), 'export const Bad = () => <div />;\n');
+    writeFileSync(join(fixture, 'dirty.mts'), 'export const mts = 1;\n');
+    writeFileSync(join(fixture, 'dirty.cts'), 'export const cts = 1;\n');
     const cleanJson = JSON.parse(expectOk(pfk(['lint', fixture, '--json']), 'lint clean fixture').stdout);
     assert.equal(cleanJson.ok, true);
-    assert.equal(cleanJson.scanned, 4);
+    assert.equal(cleanJson.scanned, 9);
     assert.equal(cleanJson.findings.length, 0);
     const repoLint = expectOk(pfk(['lint', root]), 'lint repository');
     assert.match(repoLint.stdout, /^no-comment lint passed: \d+ files scanned/);
@@ -221,7 +268,7 @@ function e2eLint() {
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }
-  console.log('✔ e2e lint passed: 二进制拒绝 TS/YAML 注释，允许 shebang 与字符串内 #，仓库扫描通过');
+  console.log('✔ e2e lint passed: 二进制拒绝 TS/TSX/JSX/MTS/CTS/YAML 注释，允许 shebang 与字符串内 #，仓库扫描通过');
 }
 
 function demoAcceptanceYaml() {
@@ -348,14 +395,17 @@ async function e2eStateMachine() {
   console.log('✔ e2e state-machine passed: 二进制校验/渲染 PNG+SVG+evidence 可复现，坏定义与越界输入被拒绝，只读预览仅 GET/HEAD');
 }
 
-function e2eVerify() {
+async function e2eVerify() {
   const fixture = join(e2eDir, 'verify-repo');
   rmSync(fixture, { recursive: true, force: true });
   mkdirSync(fixture, { recursive: true });
   const init = run('git', ['init', '-q', '-b', 'main'], { cwd: fixture });
   if (init.code !== 0) throw new Error('git init 失败: ' + init.stderr);
-  writeFileSync(join(fixture, '.gitignore'), '.task/\n');
   writeFileSync(join(fixture, 'README.md'), '# e2e verify fixture\n');
+  const initOut = JSON.parse(expectOk(pfk(['init', fixture, '--json']), 'fixture init').stdout);
+  assert.equal(initOut.evidenceIgnore.status, 'written');
+  assert.ok(initOut.evidenceIgnore.added.includes('.task/'));
+  assert.ok(readFileSync(join(fixture, '.gitignore'), 'utf8').split('\n').includes('.task/'));
   const config = {
     schemaVersion: 1,
     features: {
@@ -367,6 +417,22 @@ function e2eVerify() {
       broken: {
         finishCondition: '失败的检查必须使 verdict=fail',
         checks: [{ name: '故意失败', run: 'node -e "process.exit(3)"' }],
+      },
+      leaky: {
+        finishCondition: '检查产生未忽略文件时不得出现 pass',
+        checks: [{ name: '留下未忽略文件', run: 'node -e "require(\'node:fs\').writeFileSync(\'leak.txt\',\'x\')"' }],
+      },
+      chatty: {
+        finishCondition: '默认终端只输出摘要，--verbose 实时透传完整输出',
+        checks: [{ name: '大量输出', run: 'node -e "for (let i=0;i<200;i++) console.log(\'noise-line-\'+i); console.log(\'Error: chatty tail marker\')"' }],
+      },
+      tailfail: {
+        finishCondition: '失败 detail 显示尾部错误关键字行',
+        checks: [{ name: '尾部失败', run: 'node -e "for (let i=0;i<500;i++) console.log(\'noise-line-\'+i); console.error(\'Error: e2e tail marker\'); process.exit(2)"' }],
+      },
+      slow: {
+        finishCondition: '收到 SIGTERM/SIGINT 时终止进程树并以 143/130 退出',
+        checks: [{ name: '慢检查', run: 'sleep 30 & echo $! > .task/child.pid; wait', timeoutSeconds: 60 }],
       },
     },
   };
@@ -383,6 +449,9 @@ function e2eVerify() {
   assert.equal(passManifest.exit_code, 0);
   assert.equal(passManifest.finish_condition, config.features.demo.finishCondition);
   assert.ok(passManifest.artifacts.some((artifact) => artifact.path === '.task/proof.txt' && artifact.bytes === 2));
+  assert.equal(passManifest.checks.some((check) => check.name === '工作区干净（运行后）' && check.status === 'pass'), true);
+  assert.equal(git(fixture, ['status', '--porcelain']), '');
+  expectOk(pfk(['verify', 'doctor', '--json'], { cwd: fixture }), 'doctor after run');
   const latest = readJson(join(fixture, '.task', 'verify', 'latest.json'));
   assert.equal(latest.run_id, passManifest.run_id);
   assert.equal(latest.verdict, 'pass');
@@ -391,6 +460,41 @@ function e2eVerify() {
   assert.equal(failManifest.verdict, 'fail');
   assert.match(failManifest.error, /故意失败/);
   assert.equal(failManifest.checks.some((check) => check.name === '故意失败' && check.status === 'fail'), true);
+  const leakyManifest = JSON.parse(expectCode(pfk(['verify', 'run', '--feature', 'leaky', '--json'], { cwd: fixture }), 1, 'fixture leaky run').stdout);
+  assert.equal(leakyManifest.verdict, 'fail');
+  assert.equal(leakyManifest.checks.some((check) => check.name === '工作区干净（运行后）' && check.status === 'fail'), true);
+  assert.match(leakyManifest.checks.find((check) => check.name === '工作区干净（运行后）').detail, /leak\.txt/);
+  rmSync(join(fixture, 'leak.txt'), { force: true });
+  const tailManifest = JSON.parse(expectCode(pfk(['verify', 'run', '--feature', 'tailfail', '--json'], { cwd: fixture }), 1, 'fixture tailfail run').stdout);
+  const tailCheck = tailManifest.checks.find((check) => check.name === '尾部失败');
+  assert.match(tailCheck.detail, /Error: e2e tail marker/);
+  assert.ok(!tailCheck.detail.includes('noise-line-0'));
+  const summaryOut = expectOk(pfk(['verify', 'run', '--feature', 'chatty'], { cwd: fixture }), 'fixture chatty summary run');
+  assert.ok(!summaryOut.stdout.includes('noise-line-137'));
+  assert.match(summaryOut.stdout, /PASS 大量输出 — \d+ms/);
+  const verboseOut = expectOk(pfk(['verify', 'run', '--feature', 'chatty', '--verbose'], { cwd: fixture }), 'fixture chatty verbose run');
+  assert.ok(verboseOut.stdout.includes('noise-line-137'));
+  assert.match(verboseOut.stdout, /PASS 大量输出 — \d+ms/);
+  const signalResults = [];
+  if (process.platform !== 'win32') {
+    for (const [signal, expectedCode] of [['SIGTERM', 143], ['SIGINT', 130]]) {
+      rmSync(join(fixture, '.task', 'child.pid'), { force: true });
+      const { child, done } = spawnPfkAsync(['verify', 'run', '--feature', 'slow', '--json'], { cwd: fixture, env: { PFK_VERIFY_KILL_GRACE_MS: '200' } });
+      const pid = await waitForPidFile(join(fixture, '.task', 'child.pid'));
+      child.kill(signal);
+      const result = await done;
+      assert.equal(result.code, expectedCode, 'fixture ' + signal + ' run exit code（stderr: ' + result.stderr + '）');
+      const interrupted = JSON.parse(result.stdout);
+      assert.equal(interrupted.verdict, 'fail');
+      assert.equal(interrupted.exit_code, expectedCode);
+      assert.match(interrupted.error, new RegExp(signal));
+      assert.equal(processAlive(pid), false, signal + ' 后子进程仍在运行');
+      const logArtifact = interrupted.artifacts.find((artifact) => artifact.path.includes('/checks/') && artifact.path.endsWith('.log'));
+      assert.ok(logArtifact, signal + ' 缺少检查日志 artifact');
+      assert.match(readFileSync(join(fixture, logArtifact.path), 'utf8'), new RegExp('收到 ' + signal));
+      signalResults.push({ signal, exit_code: result.code, verdict: interrupted.verdict, childAlive: processAlive(pid) });
+    }
+  }
   rmSync(join(fixture, '.task', 'proof.txt'), { force: true });
   writeFileSync(join(fixture, 'README.md'), '# dirty\n');
   const dirtyManifest = JSON.parse(expectCode(pfk(['verify', 'run', '--feature', 'demo', '--json'], { cwd: fixture }), 2, 'fixture dirty run').stdout);
@@ -403,9 +507,12 @@ function e2eVerify() {
     pass: { run_id: passManifest.run_id, verdict: passManifest.verdict, artifacts: passManifest.artifacts.map((artifact) => artifact.path) },
     fail: { run_id: failManifest.run_id, verdict: failManifest.verdict, error: failManifest.error },
     dirty: { run_id: dirtyManifest.run_id, verdict: dirtyManifest.verdict, error: dirtyManifest.error },
+    leaky: { run_id: leakyManifest.run_id, verdict: leakyManifest.verdict, error: leakyManifest.error },
+    tailfail: { run_id: tailManifest.run_id, verdict: tailManifest.verdict, detail: tailCheck.detail },
+    signals: signalResults,
   };
   writeFileSync(join(e2eDir, 'verify-summary.json'), JSON.stringify(summary, null, 2) + '\n');
-  console.log('✔ e2e verify passed: 二进制在独立 git 仓库得到 pass/fail/inconclusive 与 manifest/latest/decisions');
+  console.log('✔ e2e verify passed: 二进制在独立 git 仓库得到 pass/fail/inconclusive，运行后工作区干净检查、.task 忽略、尾部错误摘要、--verbose 透传与 SIGTERM/SIGINT 进程树清理正确');
 }
 
 function evidencePage() {
@@ -711,7 +818,7 @@ try {
   if (command === 'skills') e2eSkills();
   else if (command === 'lint') e2eLint();
   else if (command === 'state-machine') await e2eStateMachine();
-  else if (command === 'verify') e2eVerify();
+  else if (command === 'verify') await e2eVerify();
   else if (command === 'evidence') await e2eEvidence();
   else {
     console.error('未知 e2e 子命令: ' + command);

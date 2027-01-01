@@ -48,3 +48,26 @@ jobs:
           else
             npm publish --access public --provenance --registry=https://registry.npmjs.org
           fi
+      - name: verify published version
+        run: |
+          name="$(node -p "require('./package.json').name")"
+          version="$(node -p "require('./package.json').version")"
+          spec="$name@$version"
+          published=""
+          for attempt in 1 2 3 4 5 6; do
+            published="$(npm view "$spec" version --registry=https://registry.npmjs.org 2>/dev/null || true)"
+            if [ "$published" = "$version" ]; then
+              break
+            fi
+            sleep 5
+          done
+          if [ "$published" != "$version" ]; then
+            echo "npm 上 $name 的版本是 '$published'，期望 $version" >&2
+            exit 1
+          fi
+          cli="$(npx --yes --registry=https://registry.npmjs.org "$spec" --version)"
+          if [ "$cli" != "pfk $version" ]; then
+            echo "pfk --version 输出 '$cli'，期望 'pfk $version'" >&2
+            exit 1
+          fi
+          echo "npm $spec 已验证：pfk $version"

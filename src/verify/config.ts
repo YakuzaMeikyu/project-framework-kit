@@ -18,6 +18,7 @@ export const FeatureSchema = z.object({
   artifacts: z.array(z.string().trim().min(1).max(500)).max(100).default([]),
   env: z.record(z.string().min(1).max(200), z.string().max(8000)).optional(),
   redact: z.array(z.string().min(1)).max(50).optional(),
+  cleanup: z.string().trim().min(1).max(4000).optional(),
 }).strict().superRefine((feature, ctx) => {
   const names = new Set<string>();
   feature.checks.forEach((check, index) => {
