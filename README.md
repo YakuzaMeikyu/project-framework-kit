@@ -525,6 +525,18 @@ pfk state-machine view --port 4389
   - `run-finalize`（9 状态 / 12 迁移，PNG 7292×1644，SHA-256 `a9a2cd4a1b0a80ecc44cbab326b0089c9c3a214386101e494607f25a4d31a3ca`；SVG SHA-256 `d656b53b0a7c5e1a7e3bceb729bd785bb0ce7a5e908ea040e15004400f21cc06`）：artifacts/clean 检查、cleanup、最终 x/y 摘要与 closing flush。
   - `latest-compat`（8 状态 / 12 迁移，PNG 2716×2222，SHA-256 `fdd162ab93908fc2744294b100f8c97fa0ad43af7ada673d636bc2eb2d973ce2`；SVG SHA-256 `77c268ace5d064c7bc755c560d9304896a8946e6b1e2afe924ae6dbcd067bb88`）：未改动入口 `verify doctor`、`latest` 默认/`--brief`/`--json` 与退出码兼容。
 
+0.5.0 按 ROADMAP R2 增加 `verify plan`（路径映射/指纹/配置漂移）、`--cache` 内容寻址缓存与 `--allow-cached` 门槛、`--reuse` 源码树与配置指纹复用、`init` 忽略 `.task/cache/` 与 CI `actions/cache` 文档后，由 subagent 直接读取实现提交 `d471c7d`（基线 `379eb7a`）的源码、测试与 diff 后绘制，存于 `state-machine-evidence/acceptance/verify-r2/`（kind=feature，ref=`d471c7d`；按 0.2.3 规则 PNG/SVG/HTML 不入库，通过 PR 附件展示）：
+
+- 定义：`state-machine-evidence/acceptance/verify-r2/acceptance.yaml`（37,614 bytes，SHA-256 `d9c989539da4f07460fa147d68e8e17faa08ac2172c446bc26c30812a4e173dc`）
+- 证据记录：`state-machine-evidence/acceptance/verify-r2/evidence.json`（6,217 bytes，SHA-256 `703d29e7575d161bddfbfb821cd5ae7a642268a35dd59f9099e4e681eb667302`）
+- 说明与附件链接：`state-machine-evidence/acceptance/verify-r2/README.md`
+- PR 附件（PNG/SVG，GitHub 托管，不提交进 git）：[PR #20 证据评论](https://github.com/YakuzaMeikyu/project-framework-kit/pull/20#issuecomment-8283312233)
+- 4 张状态机图（PNG/SVG 贴 PR 附件，不提交进 git）：
+  - `plan-drift`（15 状态 / 17 迁移，PNG 9344×1900 / 835,706 bytes，SHA-256 `8f238c7b4cd1c8271529e86ca3a12b03b616015ec0821359936df2f1b9c4dfe3`；SVG 4672×950 / 27,091 bytes，SHA-256 `94498797c4a57b78473bced6fff7ccd371035082d620aff3288fe4bdedc062cc`）：`verify plan` 非 `--changed`/`--changed` 路径选择、`paths.ignore`、rules 与 feature `paths`、未匹配/无映射回退全部、`config_sha256`/`source_tree_sha`、未映射 feature、最近 manifest 漂移与 `--check`/非法参数退出码。
+  - `cache-flow`（16 状态 / 23 迁移，PNG 2618×4778 / 773,841 bytes，SHA-256 `85689c8be103366f348d145d1e6efee78d88030da38e8d93674d3000150a7ec0`；SVG 1309×2389 / 33,279 bytes，SHA-256 `690d366fdce89eea1ab1d2cb1cd40714c25b8ab8b7851b036f39865707283e99`）：`--cache` key 组成、只缓存 pass、命中校验来源 manifest/日志/artifact、cached checks、未 `--allow-cached` 的 inconclusive 与 miss 分支。
+  - `reuse-gate`（13 状态 / 17 迁移，PNG 2396×4404 / 652,669 bytes，SHA-256 `a4b31519300f05bbc200ce0fbe3794e35e5bb75408ccd2471399c3751f46a523`；SVG 1198×2202 / 27,080 bytes，SHA-256 `55b5b08ba6af7b940bd692aa884d6a5fb4d597d54b162b388809fa58a57c0f00`）：`--reuse` 匹配未缓存 pass 的源码树与配置指纹、文档/证据改动复用、代码或配置变化重跑、`--allow-cached` 门槛与参数互斥。
+  - `init-ci-cache`（15 状态 / 16 迁移，PNG 6472×1884 / 588,300 bytes，SHA-256 `b8f2c08fea13cabaa63bab463cf217490d78ec7e739f52eef4f07a7825a859bd`；SVG 3236×942 / 25,274 bytes，SHA-256 `9207a8bde01ac9f9f1e93baf556ddecccdc3bace28c5c7d06656dbfea62e4d33`）：`pfk init` 追加 `.task/cache/`、保留已有/幂等/`--no-evidence-ignore` 与 CI `actions/cache@v4` 持久化 `.task/cache`。
+
 ## 开发本仓库
 
 ```bash

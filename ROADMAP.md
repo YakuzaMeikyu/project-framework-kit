@@ -1,6 +1,6 @@
 # project-framework-kit 路线图
 
-> 文档状态：实施中（基于消费方 `wechat-push` 当前使用情况扫描与 PFK 源码核对；R0、R1 已完成，npm 0.3.2、0.4.0 与 GitHub Release v0.4.0 已发布；wechat-push 的 R1 验收验证与迁移进行中（PR #113）；R2 及之后仍为计划；实施进度在对应条目记录 PR、版本与日期）。
+> 文档状态：实施中（基于消费方 `wechat-push` 当前使用情况扫描与 PFK 源码核对；R0、R1 已完成，npm 0.3.2、0.4.0 与 GitHub Release v0.4.0 已发布；R2 已完成（PR #20，v0.5.0，待合并后发布）；wechat-push 的 R1 验收验证与迁移进行中（PR #113）；R3 及之后仍为计划；实施进度在对应条目记录 PR、版本与日期）。
 >
 > 扫描基线：PFK `main` `bb351b8`（版本 0.3.1；npm 与 GitHub Release 最新均为 0.3.0）；消费方 `wechat-push` `main` `09c2669`；扫描日期 2027-01-01。
 
@@ -66,7 +66,7 @@
 
 ## 路线图
 
-状态标记：`计划中`（未实施）/ `进行中` / `已完成`。当前 R0.1–R0.5 已完成（npm 0.3.2、0.4.0 已发布，GitHub Release v0.4.0 已创建并与 npm 版本一致）；R1 已实现并发布（PR #16，v0.4.0）；按用户要求，wechat-push 的验收验证与迁移在 v0.4.0 发布到 npm 后进行，当前进行中（PR #113）；R2 及之后为 `计划中`（其他工单在途）。
+状态标记：`计划中`（未实施）/ `进行中` / `已完成`。当前 R0.1–R0.5 已完成（npm 0.3.2、0.4.0 已发布，GitHub Release v0.4.0 已创建并与 npm 版本一致）；R1 已实现并发布（PR #16，v0.4.0）；按用户要求，wechat-push 的验收验证与迁移在 v0.4.0 发布到 npm 后进行，当前进行中（PR #113）；R2 已完成（PR #20，v0.5.0，待合并后发布）；R3 及之后为 `计划中`（其他工单在途）。
 
 ### R0：止血与发布链（P0）
 
@@ -100,10 +100,12 @@ R1 已由 PR #16（v0.4.0）实现并通过 PFK 侧单元测试、e2e 与 framew
 
 | 项 | 内容 | 验收 | 依赖/风险 |
 | --- | --- | --- | --- |
-| R2.1 `paths` + `verify plan --changed` | 将路径→feature 映射收进配置，提供计划命令与保守回退（未匹配路径 → 全部 feature）；替代消费方自写路径过滤表 | 本地与 CI 使用同一映射；新增文件漏配时回退全量；配置漂移可检测 | 需覆盖消费方现有路径映射并在消费方迁移 |
-| R2.2 内容寻址缓存（opt-in） | cache key 含命令、环境、平台/Node/`pfk` 版本、声明输入 globs 与 lockfile 摘要；只缓存 pass；manifest 标 `cached: true` 并引用来源 manifest | 命中缓存可验证命中原因；任一输入变化 miss；最终完成门槛默认拒绝 cached 或要求显式 `--allow-cached` | 假绿风险；必须 fail-closed 并保留人工审阅入口 |
-| R2.3 证据/文档提交复用 | 记录忽略证据与文档路径后的 `source_tree_sha`；源树未变时允许复用既有 pass check（标 `cached`）或提供 `run --reuse` | 仅补 `docs/`、`state-machine-evidence/` 等路径时不必重跑；代码变化必须重跑；manifest 同时记录提交与源树指纹 | 需在 finish condition 中明确不触发重跑的路径 |
-| R2.4 CI 缓存目录 | 默认忽略 `.task/cache`，文档给出 CI `actions/cache` 持久化方式 | 消费方 CI 可复用缓存且不污染工作区 | 依赖 R2.2 |
+| R2.1 `paths` + `verify plan --changed`（已完成 · PR #20 · v0.5.0 · 2027-01-01） | 将路径→feature 映射收进配置，提供计划命令、`config_sha256`/`source_tree_sha` 指纹、`--check` 漂移检测与保守回退（未映射 feature/未匹配路径 → 全部 feature）；替代消费方自写路径过滤表 | 本地与 CI 使用同一映射；新增文件漏配时回退全量；配置漂移可检测 | 需覆盖消费方现有路径映射并在消费方迁移 |
+| R2.2 内容寻址缓存（opt-in，已完成 · PR #20 · v0.5.0 · 2027-01-01） | `--cache` 的 cache key 含检查定义摘要、feature `env`、平台/Node/`pfk` 版本、`config_sha256`、声明 `inputs` globs 与 lockfile 摘要；只缓存 pass 到 `.task/cache/v1/<key>.json`；manifest 标 `cached: true`、`cache.components` 并引用来源 manifest | 命中缓存可验证命中原因；任一输入/env/lockfile/artifact/来源 manifest 变化 miss；最终完成门槛默认拒绝 cached 或要求显式 `--allow-cached` | 假绿风险；必须 fail-closed 并保留人工审阅入口 |
+| R2.3 证据/文档提交复用（已完成 · PR #20 · v0.5.0 · 2027-01-01） | 记录忽略证据与文档路径（`.task/**`、`docs/**`、`state-machine-evidence/**`、`README.md`、`paths.ignore`）后的 `source_tree_sha`；提供 `run --reuse` 复用源码树与配置指纹均未变的既有未缓存 pass | 仅补 `docs/`、`state-machine-evidence/` 等路径时不必重跑；代码或配置变化必须重跑；manifest 同时记录提交与源树指纹 | 需在 finish condition 中明确不触发重跑的路径 |
+| R2.4 CI 缓存目录（已完成 · PR #20 · v0.5.0 · 2027-01-01） | `pfk init` 默认忽略 `.task/cache/`，README/verify skill 与本仓库 CI 给出 `actions/cache@v4` 持久化 `.task/cache` 方式 | 消费方 CI 可复用缓存且不污染工作区 | 依赖 R2.2 |
+
+R2 已由 PR #20（v0.5.0）实现并通过 PFK 侧单元测试、e2e、framework 验证与状态机验收证据（`state-machine-evidence/acceptance/verify-r2/`）；`verify plan --changed/--check`、`--cache`、`--reuse`、`--allow-cached`、feature `inputs`、`.task/cache/` 忽略与 CI 缓存文档均已落地，消费方 `wechat-push` 的路径映射迁移与缓存启用仍为后续外部配合项。
 
 ### R3：Token 与上下文预算（P2）
 
