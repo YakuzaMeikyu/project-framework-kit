@@ -348,7 +348,7 @@ test('failure detail uses tail and error keyword lines, truncates previews and k
         checks: [
           {
             name: 'noisy-fail',
-            run: "node -e \"for (let i = 0; i < 400; i++) console.log('noise ' + i + ' HEADMARK'); console.log('Error: tail failure marker'); console.log('last line context'); process.exit(2)\"",
+            run: "node -e \"for (let i = 0; i < 400; i++) console.log('noise ' + i + ' HEADMARK'); console.log('Error: tail failure marker'); console.log('last line context'); process.exitCode = 2\"",
           },
         ],
       },
@@ -378,7 +378,7 @@ test('oversized output keeps head and tail previews with truncation marker while
         checks: [
           {
             name: 'huge',
-            run: "node -e \"process.stdout.write('HEADMARK:'); process.stdout.write('x'.repeat(5000)); process.stdout.write(':TAILMARK-ERROR'); process.exit(3)\"",
+            run: "node -e \"process.stdout.write('HEADMARK:'); process.stdout.write('x'.repeat(5000)); process.stdout.write(':TAILMARK-ERROR'); process.exitCode = 3\"",
             timeoutSeconds: 30,
           },
         ],

@@ -1,5 +1,13 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
+  "doctor": {
+    "lint": true
+  },
+  "budgets": {
+    "agents": 9000,
+    "skills": 20000,
+    "readme": 14336
+  },
   "features": {
     "framework": {
       "description": "project-framework-kit 轻量启动器与 verify（含 schema v2 并发/依赖/阶段报告与 --changed、R3 manifest 精简/artifact 策略/prune/预算/context） / lint / state-machine / evidence / skills / PR 模板（含 UI 证据、动画性能、无状态机与 evidence 图片不入 git 规则）的用户流程验证",

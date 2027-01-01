@@ -126,3 +126,15 @@
   - `failure-summary`（11 状态 / 13 迁移，PNG 8920×1722，SHA-256 `870a79183fba752d42916457d2950521b94f271c1d21e940ad2ab8a9caa4131a`；SVG SHA-256 `18c08efaccd4bb3f356abb6b9d7ed7a3e2697b32b5cda617b120c290fb4c9f47`）：错误行优先、包装/汇总行与 npm 噪声过滤、ESLint 文件回溯、位置提取、同错误上下文与超长位置尾部裁剪。
   - `run-finalize`（9 状态 / 12 迁移，PNG 7292×1644，SHA-256 `a9a2cd4a1b0a80ecc44cbab326b0089c9c3a214386101e494607f25a4d31a3ca`；SVG SHA-256 `d656b53b0a7c5e1a7e3bceb729bd785bb0ce7a5e908ea040e15004400f21cc06`）：artifacts/clean 检查、cleanup、最终 x/y 摘要与 closing flush。
   - `latest-compat`（8 状态 / 12 迁移，PNG 2716×2222，SHA-256 `fdd162ab93908fc2744294b100f8c97fa0ad43af7ada673d636bc2eb2d973ce2`；SVG SHA-256 `77c268ace5d064c7bc755c560d9304896a8946e6b1e2afe924ae6dbcd067bb88`）：未改动入口 `verify doctor`、`latest` 默认/`--brief`/`--json` 与退出码兼容。
+
+0.5.0 前（PR #19，改动提交 `e856934`，基线 `379eb7a`）的 R3 token 与上下文预算优化（verify manifest v2 精简、artifact 阈值/流式 SHA-256/logArtifacts、`verify prune`、`pfk context`、文档字节预算、`pfk evidence capture` 与 `--clean-profile`、状态机 fragments/template/`render --json`）由 subagent 直接读取最终源码、测试与 diff 后绘制，存于 `state-machine-evidence/acceptance/r3-token-budget/`（kind=feature，ref=`PR 19`；按 0.2.3 规则 PNG/SVG/HTML 不入库，通过 PR 附件展示）：
+
+- 定义：`state-machine-evidence/acceptance/r3-token-budget/acceptance.yaml`（27368 bytes，SHA-256 `d26f6fe50bb1871c9c5e12eed0838b0c1e720c4ae8a4a9b0da22cd1d8c0ddf04`）
+- 证据记录：`state-machine-evidence/acceptance/r3-token-budget/evidence.json`（5438 bytes，SHA-256 `2ea4e90d214a346d5b5c537db3c3a6e7dec896db3a25846c0721422175c23915`）
+- 说明与附件链接：`state-machine-evidence/acceptance/r3-token-budget/README.md`
+- PR 附件（PNG/SVG，GitHub 托管，不提交进 git）：[PR #19 证据评论](https://github.com/YakuzaMeikyu/project-framework-kit/pull/19#issuecomment-8283311207)
+- 4 张状态机图（PNG/SVG 贴 PR 附件，不提交进 git）：
+  - `verify-r3-lifecycle`（16 状态 / 26 迁移，PNG 9276×2444，SHA-256 `8281412c9de592144a9fe367e91466e537dc077ac5372ad7943eee32c38cfce5`；SVG SHA-256 `7c760fc157c05a3154411f851ccf3eb502aafbb7e468256022ceb45e3f0cb4f2`）：verify run 生命周期（doctor/budgets、feature checks、artifact 策略、manifest v2 精简、latest brief/full 与旧 manifest 兼容、中断与退出码）。
+  - `verify-prune-context`（13 状态 / 17 迁移，PNG 4388×2482，SHA-256 `cfb6ea6e95992ca47efff0ce2cfa84304ac4866099ec681d61503371ef0b4a7b`；SVG SHA-256 `5ad720610a36f75e52f297098de0c7f4ae1ecf20e97f4e0c2308e4c67698f9fe`）：verify prune 保留最近 N 次/当前 latest/最近 pass 与 context 按 code/ui/docs/all 选择必读材料及 digest。
+  - `evidence-capture`（14 状态 / 20 迁移，PNG 9046×2146，SHA-256 `4b35d15761b75dd4ff8e15cd3b2bd165345a010fdb23dcbd6a109963fd90b380`；SVG SHA-256 `ec392abc8cd7aaf53d217a5cd999b7dec7a194a094dbb6e04faf2745ec2986c9`）：pfk evidence capture 的旗标校验、start、可选 steps/shot/record/gif、finally 回收、profile 清理与退出码。
+  - `state-machine-fragments`（16 状态 / 16 迁移，PNG 6166×2620，SHA-256 `aecb0f9e38a04bdf9a27e1553a5dc1805b521aa587b190e0c543139003cf278c`；SVG SHA-256 `dbc60eaf69574e9810e1b9864cb101241afdad2bb712689d08f9187774178837`）：状态机 fragments 合并顺序与上限、图校验、template、validate 与 render 的 --json digest/普通输出。

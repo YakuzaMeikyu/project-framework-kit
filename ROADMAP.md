@@ -66,7 +66,7 @@
 
 ## 路线图
 
-状态标记：`计划中`（未实施）/ `进行中` / `已完成`。当前 R0.1–R0.5 已完成（npm 0.3.2、0.4.0 已发布，GitHub Release v0.4.0 已创建并与 npm 版本一致）；R1 已实现并发布（PR #16，v0.4.0）；按用户要求，wechat-push 的验收验证与迁移在 v0.4.0 发布到 npm 后进行，当前进行中（PR #113）；R3 已完成（2027-01-01）；R2、R4、R5 为 `计划中`。
+状态标记：`计划中`（未实施）/ `进行中` / `已完成`。当前 R0.1–R0.5 已完成（npm 0.3.2、0.4.0 已发布，GitHub Release v0.4.0 已创建并与 npm 版本一致）；R1 已实现并发布（PR #16，v0.4.0）；按用户要求，wechat-push 的验收验证与迁移在 v0.4.0 发布到 npm 后进行，当前进行中（PR #113）；R3 已完成（PR #19，2027-01-01）；R2、R4、R5 为 `计划中`。
 
 ### R0：止血与发布链（P0）
 
@@ -111,14 +111,14 @@ R1 已由 PR #16（v0.4.0）实现并通过 PFK 侧单元测试、e2e 与 framew
 
 | 项 | 内容 | 验收 | 依赖/风险 |
 | --- | --- | --- | --- |
-| R3.1 verify 输出 digest（已完成 · 随 R1.5 · 2027-01-01） | 默认只打印每个 check 一行状态+耗时，失败附尾部/错误行摘要（≤4KB）与日志路径；完整日志仅进文件/artifact | 默认 verify 终端输出 ≤4KB（大日志样本）；失败仍可定位 | 与 R1.5 合并实现 |
-| R3.2 manifest 瘦身（已完成 · 2027-01-01） | `finishCondition` 存 hash + 配置引用而非全文；checks 默认只保留 `{name,status,durationMs}`，失败才附 excerpt；`latest --brief` 默认，`--full` 才输出全量 | 覆盖性场景 manifest 明显缩小（目标约 -70%）；完成门槛判定所需字段不缺失 | 需保持旧 manifest 可读 |
-| R3.3 artifact 策略（已完成 · 2027-01-01） | 默认不递归登记大目录；大文件流式 SHA-256 并记录阈值；日志 artifact 可选；提供 `verify prune --keep N` 且不删当前 pass | 大二进制/目录登记不整文件读入；prune 后保留最近 N 次与当前 pass | 需测大文件与目录边界 |
-| R3.4 skills 与 README 拆分（已完成 · 2027-01-01） | 4 个 SKILL.md 保留核心流程与命令，长示例/长规则下沉 references 按需读取；README 拆分长章节（含状态机验收证据章节）；消除 README/AGENTS/模板/skill 间重复 | skills 合计体积目标下降约 40–45%；README 与全读场景 token 下降；核心命令与规则不丢 | 修改 `.agents/skills/**`、`templates/**` 后需重建二进制并跑 framework verify |
-| R3.5 `pfk evidence capture`（已完成 · 2027-01-01） | 一条命令完成 start → steps → shot/record → gif/metrics → stop，输出一行摘要与产物路径；profile 可选清理 | 消费方 UI 证据从多次命令往返降为 1–2 次；采集结束无本任务 Xvfb/Chrome 残留 | 仅 Linux X11 可一条命令完成；跨平台仍需本机工具 |
-| R3.6 状态机定义瘦身（已完成 · 2027-01-01） | 提供可复用公共片段/模板；`render --json` 输出 digest；引导只保留状态/迁移/关键断言 | 消费方验收 YAML 中位体积下降 20–40%，不牺牲人工审核信息 | 需迁移兼容现有 YAML |
-| R3.7 上下文预算与校验（已完成 · 2027-01-01） | 新增 `pfk context`（按工单类型输出 AGENTS + 相关 skill + 配置摘要 + 最新 manifest digest）；对 AGENTS/SKILL/README 设字节预算并在 doctor/CI 检查 | 非 UI 工单框架必读材料下降 20–40%；超预算可被发现 | 需防止模板与消费方漂移 |
-| R3.8 本地 `.task` 回收（已完成 · 2027-01-01） | `evidence stop` 后可选清除本次 Chrome profile；`verify prune`；文档给出清理命令 | 典型工单 `.task` 体积显著下降；不影响待审证据 | 依赖 R3.3、R3.5 |
+| R3.1 verify 输出 digest（已完成 · 随 R1.5 · PR #19 · 2027-01-01） | 默认只打印每个 check 一行状态+耗时，失败附尾部/错误行摘要（≤4KB）与日志路径；完整日志仅进文件/artifact | 默认 verify 终端输出 ≤4KB（大日志样本）；失败仍可定位 | 与 R1.5 合并实现 |
+| R3.2 manifest 瘦身（已完成 · PR #19 · 2027-01-01） | `finishCondition` 存 hash + 配置引用而非全文；checks 默认只保留 `{name,status,durationMs}`，失败才附 excerpt；`latest --brief` 默认，`--full` 才输出全量 | 覆盖性场景 manifest 明显缩小（目标约 -70%）；完成门槛判定所需字段不缺失 | 需保持旧 manifest 可读 |
+| R3.3 artifact 策略（已完成 · PR #19 · 2027-01-01） | 默认不递归登记大目录；大文件流式 SHA-256 并记录阈值；日志 artifact 可选；提供 `verify prune --keep N` 且不删当前 pass | 大二进制/目录登记不整文件读入；prune 后保留最近 N 次与当前 pass | 需测大文件与目录边界 |
+| R3.4 skills 与 README 拆分（已完成 · PR #19 · 2027-01-01） | 4 个 SKILL.md 保留核心流程与命令，长示例/长规则下沉 references 按需读取；README 拆分长章节（含状态机验收证据章节）；消除 README/AGENTS/模板/skill 间重复 | skills 合计体积目标下降约 40–45%；README 与全读场景 token 下降；核心命令与规则不丢 | 修改 `.agents/skills/**`、`templates/**` 后需重建二进制并跑 framework verify |
+| R3.5 `pfk evidence capture`（已完成 · PR #19 · 2027-01-01） | 一条命令完成 start → steps → shot/record → gif/metrics → stop，输出一行摘要与产物路径；profile 可选清理 | 消费方 UI 证据从多次命令往返降为 1–2 次；采集结束无本任务 Xvfb/Chrome 残留 | 仅 Linux X11 可一条命令完成；跨平台仍需本机工具 |
+| R3.6 状态机定义瘦身（已完成 · PR #19 · 2027-01-01） | 提供可复用公共片段/模板；`render --json` 输出 digest；引导只保留状态/迁移/关键断言 | 消费方验收 YAML 中位体积下降 20–40%，不牺牲人工审核信息 | 需迁移兼容现有 YAML |
+| R3.7 上下文预算与校验（已完成 · PR #19 · 2027-01-01） | 新增 `pfk context`（按工单类型输出 AGENTS + 相关 skill + 配置摘要 + 最新 manifest digest）；对 AGENTS/SKILL/README 设字节预算并在 doctor/CI 检查 | 非 UI 工单框架必读材料下降 20–40%；超预算可被发现 | 需防止模板与消费方漂移 |
+| R3.8 本地 `.task` 回收（已完成 · PR #19 · 2027-01-01） | `evidence stop` 后可选清除本次 Chrome profile；`verify prune`；文档给出清理命令 | 典型工单 `.task` 体积显著下降；不影响待审证据 | 依赖 R3.3、R3.5 |
 
 ### R4：CI 与项目侧配合（P2，外部为主）
 

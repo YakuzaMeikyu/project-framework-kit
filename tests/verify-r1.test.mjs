@@ -690,7 +690,7 @@ test('CLI run --changed selects by paths, supports --base/--head/--dry-run and c
 });
 
 test('default terminal output stays within 4KB while failure reasons remain visible', async (t) => {
-  const noisy = "node -e \"for (let i = 0; i < 800; i++) console.log('noise-' + i + '-' + 'x'.repeat(40)); console.error('Error: budget tail marker'); process.exit(2)\"";
+  const noisy = "node -e \"for (let i = 0; i < 800; i++) console.log('noise-' + i + '-' + 'x'.repeat(40)); console.error('Error: budget tail marker'); process.exitCode = 2\"";
   const root = makeRepo(t, {
     schemaVersion: 1,
     features: {
