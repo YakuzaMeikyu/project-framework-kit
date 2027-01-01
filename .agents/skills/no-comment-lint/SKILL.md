@@ -21,7 +21,7 @@ pfk lint --json       # 机器可读：{ ok, root, scanned, findings[] }
 
 ## 扫描范围
 
-- `.ts` / `.js` / `.mjs` / `.cjs`：TypeScript AST 的行注释与块注释。
+- `.ts` / `.tsx` / `.js` / `.jsx` / `.mjs` / `.cjs` / `.mts` / `.cts`：TypeScript AST 的行注释与块注释（TSX/JSX 按对应脚本类型解析，字符串与 JSX 文本中的 `//`、`/*` 不算注释）。
 - `.yaml` / `.yml`：YAML 注释（含文档与节点上的 comment）。
 - `.sh`：`#` 注释；第一行 shebang `#!` 例外。
 - `.css`：`/* ... */`。

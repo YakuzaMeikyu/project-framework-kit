@@ -1,0 +1,511 @@
+schema_version: 1
+acceptance:
+  kind: feature
+  id: r0-roadmap
+  title: "ROADMAP R0：lint 覆盖、verify 信号/输出/收尾与发布链（v0.3.2）"
+  ref: "PR 14"
+machines:
+  - id: lint-scan
+    title: "lint：脚本类型分发、注释 finding 与 shebang 例外"
+    audience: "AI 提交者 / 人类验收者"
+    summary: "pfk lint 用 git ls-files 枚举跟踪与未忽略文件，按扩展名分发：.ts/.tsx/.js/.jsx/.mjs/.cjs/.mts/.cts 走 TypeScript AST，.css/.sh/.yaml/.yml 与哈希文件走各自扫描器；字符串与 JSX 文本中的 //、/* 不算注释，shell 首行 shebang 例外，有 finding 时 exit 1。"
+    direction: LR
+    initial: scan
+    states:
+      - id: scan
+        label: "枚举待扫文件"
+        note: "listRepositoryFiles：git ls-files --cached --others --exclude-standard，去重排序；git 失败时才回退目录遍历"
+        tone: info
+      - id: dispatch
+        label: "按扩展名分发"
+        note: "脚本扩展名正则 /(?:ts|tsx|js|jsx|mjs|cjs|mts|cts)$/；另有 .css、.sh、.yaml/.yml、Dockerfile/.gitignore/.dockerignore"
+        tone: neutral
+      - id: skipped
+        label: "忽略或跳过"
+        note: "git 忽略的文件不进入清单；SKIP_DIRS 含 .git、node_modules、dist、.task、build、coverage、out、target 等不遍历"
+        tone: neutral
+      - id: ts-parse
+        label: "TS/JS 解析"
+        note: "ts.createSourceFile 按 .tsx/.jsx 选择 ScriptKind，.mts/.cts 走 TS；遍历 AST 取 getLeadingCommentRanges 与 getTrailingCommentRanges，按 pos 去重"
+        tone: neutral
+      - id: other-scan
+        label: "CSS/Shell/YAML/哈希行"
+        note: "css 找块注释；shell 找未转义井号并跳过首行 shebang；yaml 取 comment/commentBefore/commentAfter；哈希文件找行首井号"
+        tone: neutral
+      - id: shebang
+        label: "shebang 例外"
+        note: "shell 第一行以 shebang 开头则跳过；TS/JS 首行 shebang 是 hashbang 而非注释，不产生 finding"
+        tone: info
+      - id: text-only
+        label: "仅字符串/JSX 文本"
+        note: "字符串、模板字符串与 JSX 文本里的 //、/* 不是注释节点；tests/lint.test.mjs 用 http://example.com 与 a / b 验证"
+        tone: info
+      - id: clean
+        label: "无 finding"
+        note: "该文件扫描完成且未命中注释；若还有待扫文件则继续分发"
+        tone: success
+      - id: finding
+        label: "报出 finding"
+        note: "LintFinding：file、line、column、kind（code/css/shell/yaml/hash）、sample；formatFinding 输出 file:line:column [kind]"
+        tone: warning
+      - id: pass
+        label: "lint 通过 exit 0"
+        note: "findings.length === 0；JSON 输出 ok=true，退出码 0"
+        tone: success
+      - id: fail
+        label: "lint 失败 exit 1"
+        note: "findings.length > 0；逐条打印格式化 finding 后 exit 1"
+        tone: danger
+    transitions:
+      - from: scan
+        to: dispatch
+        event: "文件清单就绪"
+        action: "逐个文件处理"
+      - from: scan
+        to: skipped
+        event: "文件被忽略或目录被跳过"
+        guard: "git 忽略或 SKIP_DIRS"
+        action: "不进入扫描"
+      - from: skipped
+        to: dispatch
+        event: "继续下一个文件"
+        action: "回到类型分发"
+      - from: dispatch
+        to: ts-parse
+        event: "扩展名匹配脚本类型"
+        guard: ".ts/.tsx/.js/.jsx/.mjs/.cjs/.mts/.cts"
+        action: "用 TypeScript AST 解析"
+      - from: dispatch
+        to: other-scan
+        event: "扩展名匹配其它扫描器"
+        guard: ".css/.sh/.yaml/.yml 或哈希文件"
+        action: "按语言规则扫描"
+      - from: dispatch
+        to: skipped
+        event: "无对应扫描器"
+        guard: "扩展名不在支持列表"
+        action: "跳过该文件"
+      - from: ts-parse
+        to: finding
+        event: "发现行注释或块注释"
+        guard: "命中 CommentRange"
+        action: "记录 file:line:column 与 sample"
+      - from: ts-parse
+        to: text-only
+        event: "仅字符串或 JSX 文本出现注释符号"
+        guard: "不是注释节点"
+        action: "不产生 finding"
+      - from: ts-parse
+        to: shebang
+        event: "首行是 shebang"
+        guard: "hashbang 不是注释"
+        action: "跳过该行"
+      - from: ts-parse
+        to: clean
+        event: "未发现注释"
+        guard: "AST 无 CommentRange"
+        action: "文件扫描通过"
+      - from: other-scan
+        to: finding
+        event: "命中注释"
+        guard: "css/shell/yaml/哈希行"
+        action: "记录 finding"
+      - from: other-scan
+        to: shebang
+        event: "shell 首行 shebang"
+        guard: ".sh 第一行"
+        action: "跳过首行"
+      - from: other-scan
+        to: clean
+        event: "未发现注释"
+        guard: "无命中"
+        action: "文件扫描通过"
+      - from: shebang
+        to: clean
+        event: "跳过 shebang 后继续扫描"
+        action: "其余内容按规则检查"
+      - from: text-only
+        to: clean
+        event: "字符串与 JSX 文本不算注释"
+        action: "文件扫描通过"
+      - from: clean
+        to: dispatch
+        event: "还有未扫描文件"
+        guard: "文件清单未结束"
+        action: "继续下一个文件"
+      - from: clean
+        to: pass
+        event: "全部文件处理完且无 finding"
+        guard: "findings.length === 0"
+        action: "exit 0"
+      - from: finding
+        to: fail
+        event: "扫描结束仍有 finding"
+        guard: "findings.length > 0"
+        action: "exit 1"
+    notes:
+      - "扫描范围由 listRepositoryFiles 决定：git 跟踪文件与未忽略的新文件；被 .gitignore 忽略的文件与 SKIP_DIRS 不进入扫描。"
+      - "脚本类型：.ts/.tsx/.js/.jsx/.mjs/.cjs/.mts/.cts 统一走 TypeScript AST；.tsx 用 ScriptKind.TSX，.jsx 用 ScriptKind.JSX，.mts/.cts 用 ScriptKind.TS，其余 JS。"
+      - "只有 AST 的 CommentRange 算注释：字符串、模板字符串与 JSX 文本中的 // 与 /* 不产生 finding（tests/lint.test.mjs 断言 clean.tsx/clean.jsx）。"
+      - "shebang 例外：.sh 首行 shebang 跳过；源码首行 shebang 由 TypeScript parser 按 hashbang 处理，不报 finding。"
+      - "其它语言：.css 的 /* */、shell 的井号注释、YAML 的 comment 字段、Dockerfile/.gitignore/.dockerignore 的行首井号。"
+      - "退出码：有 finding 时逐条输出 file:line:column [kind] 并 exit 1；无 finding 时 exit 0。"
+  - id: verify-run
+    title: "verify run：doctor、check 顺序执行、超时/信号、artifacts、cleanup 与收尾复检"
+    audience: "AI 提交者 / 人类验收者"
+    summary: "runFeature 先跑 doctor；失败为 inconclusive（exit 2）。checks 顺序执行并写完整日志：超时走 SIGTERM→宽限期→SIGKILL 并以 check exit 124 失败；SIGINT/SIGTERM 终止进程树并以 130/143 失败；声明的 artifact 缺失、cleanup 后工作区不干净都会追加失败 check；全部通过才 verdict=pass。"
+    direction: TB
+    initial: start
+    states:
+      - id: start
+        label: "开始 verify run"
+        note: "runFeature：loadVerifyConfig + resolveFeature，创建 .task/evidence/<run-id>，注册 SIGINT/SIGTERM；未知 feature、多个 feature 未指定或配置错误直接 exit 2 且不写 manifest"
+        tone: info
+      - id: doctor
+        label: "doctor 六项预检"
+        note: "runDoctor 检查 node >=20.12、git 可用、git 工作树根目录、verify.config.json 合法、no-comment lint、工作区干净；结果写 doctor.json"
+        tone: neutral
+      - id: inconclusive
+        label: "inconclusive exit 2"
+        note: "verdict=inconclusive，exit_code=2；doctor 失败时不执行 feature checks；manifest 仍写入并更新 latest.json"
+        tone: danger
+      - id: checks
+        label: "顺序执行 checks"
+        note: "spec.checks 按顺序执行，timeoutSeconds 默认 300；每项日志写入 checks/NN-name.log 并登记 artifact；运行环境注入 PFK_VERIFY_RUN_ID/FEATURE/ROOT/EVIDENCE_DIR"
+        tone: info
+      - id: timeout-term
+        label: "超时：发送 SIGTERM"
+        note: "terminate：记录超时秒数并向整个进程组发送 SIGTERM；进程以 detached 启动，Windows 用 taskkill /T"
+        tone: warning
+      - id: grace
+        label: "等待宽限期"
+        note: "宽限期由 PFK_VERIFY_KILL_GRACE_MS 控制（默认 10000，范围 0–600000）；期间退出仍按超时失败"
+        tone: warning
+      - id: sigkill
+        label: "SIGKILL 进程树"
+        note: "发送 SIGKILL；再等 5s 仍未退出则销毁 stdout/stderr 并强制完成检查"
+        tone: warning
+      - id: interrupt
+        label: "收到 SIGINT/SIGTERM"
+        note: "第一次收到信号：记录 interruptedSignal 与 exitCode=128+signal（SIGINT=130、SIGTERM=143）并 abort；再次收到信号直接 SIGKILL 进程树并 process.exit"
+        tone: warning
+      - id: artifacts
+        label: "校验声明的 artifacts"
+        note: "collectDeclaredArtifacts：声明路径须在仓库内；目录递归收集（跳过 .git/node_modules）；已登记路径不重复；缺失时追加失败 check"
+        tone: neutral
+      - id: cleanup
+        label: "cleanup 钩子与收尾"
+        note: "runCleanup 在成功路径于 artifacts 之后执行，也在失败/中断的 finally 执行一次（spec.cleanup 可选）；日志入 cleanup.log；非 0 或抛错仅告警"
+        tone: neutral
+      - id: recheck
+        label: "收尾复检工作区"
+        note: "成功路径最后执行 git status --porcelain；不干净时追加 工作区干净（运行后）失败 check，manifest 不出现 pass"
+        tone: neutral
+      - id: dirty
+        label: "脏工作区追加失败"
+        note: "追加失败 check 后 verdict=fail（exit 1）；失败、超时与中断路径不会再做收尾复检"
+        tone: danger
+      - id: pass
+        label: "pass exit 0"
+        note: "verdict=pass；exit_code=0；manifest 与 .task/verify/latest.json 更新"
+        tone: success
+      - id: fail
+        label: "fail exit 1"
+        note: "verdict=fail；exit_code=1：check 失败、超时（check exit 124）、artifact 缺失或收尾工作区脏"
+        tone: danger
+      - id: interrupted
+        label: "中断失败 exit 130/143"
+        note: "verdict=fail；exit_code 为 130（SIGINT）或 143（SIGTERM）；manifest.error 记录被信号中断"
+        tone: danger
+    transitions:
+      - from: start
+        to: doctor
+        event: "加载 feature 并初始化 run"
+        guard: "配置与 feature 解析成功"
+        action: "创建 .task/evidence/<run-id> 与 run 环境变量"
+      - from: start
+        to: inconclusive
+        event: "配置或 feature 解析失败"
+        guard: "VerifyConfigError"
+        action: "exit 2，不写 manifest"
+      - from: doctor
+        to: inconclusive
+        event: "doctor 有检查失败"
+        guard: "doctor 未通过"
+        action: "不执行 checks，写 inconclusive manifest"
+      - from: doctor
+        to: checks
+        event: "doctor 全部通过"
+        guard: "无 fail 检查"
+        action: "记录 doctor.json"
+      - from: checks
+        to: checks
+        event: "check 通过且还有后续"
+        guard: "按顺序执行"
+        action: "detail 记耗时，继续下一项"
+      - from: checks
+        to: artifacts
+        event: "全部 check 通过"
+        guard: "checks 执行完"
+        action: "收集声明的 artifact"
+      - from: checks
+        to: cleanup
+        event: "check 非 0 退出或超时失败"
+        guard: "首个失败即停"
+        action: "detail 取尾部错误行；exit 1"
+      - from: checks
+        to: timeout-term
+        event: "单个 check 超时"
+        guard: "timeoutSeconds 到期"
+        action: "向进程树发送 SIGTERM"
+      - from: checks
+        to: interrupt
+        event: "主进程收到 SIGINT 或 SIGTERM"
+        guard: "abortController 触发"
+        action: "终止当前进程树，exitCode=130/143"
+      - from: timeout-term
+        to: grace
+        event: "SIGTERM 后进程未退出"
+        guard: "进入宽限期"
+        action: "PFK_VERIFY_KILL_GRACE_MS 默认 10000ms"
+      - from: grace
+        to: sigkill
+        event: "宽限期满仍未退出"
+        guard: "killing=true"
+        action: "向进程树发送 SIGKILL"
+      - from: grace
+        to: cleanup
+        event: "宽限期内进程退出"
+        guard: "timedOut=true"
+        action: "check code=124；detail 前缀 超时 Xs"
+      - from: sigkill
+        to: cleanup
+        event: "SIGKILL 后收尾"
+        guard: "5s 强制关闭输出流"
+        action: "check code=124；termination 写日志"
+      - from: interrupt
+        to: cleanup
+        event: "当前进程树终止后收尾"
+        guard: "SIGTERM 到 SIGKILL"
+        action: "记录 interruptedSignal；finally 执行 cleanup"
+      - from: artifacts
+        to: cleanup
+        event: "声明的 artifact 齐全"
+        guard: "missing.length === 0"
+        action: "记录 sha256 与 bytes"
+      - from: artifacts
+        to: cleanup
+        event: "声明的 artifact 缺失"
+        guard: "missing.length > 0"
+        action: "追加 artifacts 失败 check；exit 1"
+      - from: cleanup
+        to: fail
+        event: "写入 fail manifest"
+        guard: "已有失败 check 或缺失 artifact"
+        action: "verdict=fail；exit 1"
+      - from: cleanup
+        to: interrupted
+        event: "写入中断 manifest"
+        guard: "interruptedSignal 非空"
+        action: "verdict=fail；exit 130/143"
+      - from: cleanup
+        to: recheck
+        event: "收尾复检工作区"
+        guard: "checks 与 artifacts 全通过"
+        action: "git status --porcelain"
+      - from: recheck
+        to: dirty
+        event: "工作区存在未忽略改动"
+        guard: "git status 非空"
+        action: "追加 工作区干净（运行后）失败 check"
+      - from: recheck
+        to: pass
+        event: "工作区干净"
+        guard: "git status 为空"
+        action: "verdict=pass；exit 0"
+      - from: dirty
+        to: fail
+        event: "收尾失败"
+        guard: "cleanCheck 为 fail"
+        action: "exit 1，manifest 不出现 pass"
+    notes:
+      - "输出：默认每个 check 仅打印一行 PASS/FAIL 摘要（含 detail），--verbose 实时透传子进程 stdout/stderr；完整日志始终写入 .task/evidence/<run-id>/checks/NN-name.log 并入 artifacts。"
+      - "保留策略：HeadTailBuffer 默认头尾各 2MB（PFK_VERIFY_HEAD_BYTES/PFK_VERIFY_TAIL_BYTES），超出时 check 标 truncated/omittedBytes，detail 标注省略的较早字节数。"
+      - "失败 detail：取尾部最多 3 条命中错误关键词的行（error/fail/fatal/exception/timeout/失败/超时等），无匹配取最后 5 行，再补最后一行；总长上限 800 字符，前缀 exit N: 或 超时 Xs:。"
+      - "超时：check 日志 footer 记 timeout (Ns) (exit 124)，manifest 中该 check 为 fail；verify run 自身 exit_code 为 1，detail 附终止过程 SIGTERM → SIGKILL。"
+      - "信号：SIGINT 退出 130、SIGTERM 退出 143；终止整个进程树并写日志；cleanup 在 finally 执行后写 fail manifest。"
+      - "声明 artifacts 缺失、运行后工作区不干净都会追加失败 check 并使 verdict=fail；doctor 失败为 inconclusive（exit 2）且不执行 checks。"
+  - id: publish-chain
+    title: "发布链：ci Release、npm 发布与 npm/CLI 版本闭环"
+    audience: "AI 提交者 / 人类验收者"
+    summary: "push main 或 v* tag 触发 ci 与 publish：publish 校验版本/ref 与构建门后查询 npm，同版本已存在则跳过否则发布，随后轮询注册表版本并断言 npx pfk --version 输出 pfk <version>；ci 在 binaries 后创建 v<version> Release（已存在则跳过）并轮询 npm 版本与 Release 一致。"
+    direction: LR
+    initial: trigger
+    states:
+      - id: trigger
+        label: "触发发布链"
+        note: "publish.yml：on.push main、v* tag、workflow_dispatch；ci.yml：push main 与 v* tag；publish permissions 为 contents read + id-token write，ci release 为 contents write"
+        tone: info
+      - id: validate
+        label: "校验版本与 ref"
+        note: "publish 读 package.json.version；tag 触发要求 v<version> 等于 tag，非 tag 必须 GITHUB_REF = refs/heads/main；ci release 在 tag 触发时也校验 tag 与版本一致"
+        tone: neutral
+      - id: validate-fail
+        label: "版本或 ref 校验失败"
+        note: "tag 与版本不一致，或非 tag 运行不在 main 时校验步骤 exit 1，npm job 失败"
+        tone: danger
+      - id: gate
+        label: "构建门与二进制"
+        note: "publish：npm ci --no-audit --no-fund → npm run lint → npm run typecheck → npm test；ci check 还跑 build:binary 与 verify framework，binaries 矩阵构建并冒烟 6 个目标"
+        tone: neutral
+      - id: gate-fail
+        label: "构建门或二进制失败"
+        note: "任一构建门或二进制目标失败：publish 不发布 npm；ci release needs binaries 不运行"
+        tone: danger
+      - id: release-resolve
+        label: "解析 v<version> 并查 Release"
+        note: "ci release：下载 pfk-* 到 dist/release；version=package.json.version，tag=v$version；gh release view 命中 published=true，否则 false"
+        tone: info
+      - id: release-create
+        label: "校验资产并创建 Release"
+        note: "published=false 时 check-release-assets.mjs 校验 6 个资产，再 gh release create；远端无该 tag 时加 --target $GITHUB_SHA；创建失败但 view 命中按已存在"
+        tone: info
+      - id: release-fail
+        label: "Release 创建或校验失败"
+        note: "tag 校验失败、资产缺失或意外、创建失败且 Release 不存在，均使 release 作业失败"
+        tone: danger
+      - id: release-parity
+        label: "校验 npm 版本与 Release 一致"
+        note: "verify npm version matches release：最多 6 次 npm view $spec version，每次间隔 15s，要求注册表版本等于 package.json 版本"
+        tone: neutral
+      - id: release-parity-fail
+        label: "npm 与 Release 版本不一致"
+        note: "6 次仍不匹配时报与 Release v<version> 不一致并 exit 1"
+        tone: danger
+      - id: npm-lookup
+        label: "查询 npm 同版本"
+        note: "spec = name@version；npm view $spec version --registry=https://registry.npmjs.org 命中则打印 already published"
+        tone: info
+      - id: npm-publish
+        label: "发布到 npm"
+        note: "NPM_TOKEN 存在时导出 NODE_AUTH_TOKEN；npm publish --access public --provenance --registry=https://registry.npmjs.org"
+        tone: info
+      - id: npm-publish-fail
+        label: "npm 发布失败"
+        note: "认证失败或发布出错时步骤 exit 非 0，npm job 失败"
+        tone: danger
+      - id: npm-verify
+        label: "校验 npm 版本与 CLI"
+        note: "最多 6 次 npm view $spec（每次间隔 5s）要求版本等于 package.json 版本；随后 npx --yes $spec --version 必须输出 pfk <version>"
+        tone: neutral
+      - id: npm-verify-fail
+        label: "npm 版本或 CLI 不符"
+        note: "注册表版本不符或 CLI 输出不是 pfk <version> 时打印期望值并 exit 1，npm job 失败"
+        tone: danger
+      - id: success
+        label: "发布链闭环成功"
+        note: "ci release 与 publish 两条链都完成：Release 与 npm 版本一致，npm 包可执行文件输出 pfk <version>"
+        tone: success
+    transitions:
+      - from: trigger
+        to: validate
+        event: "push main / v* tag / workflow_dispatch"
+        guard: "on.push 与 workflow_dispatch 配置"
+        action: "启动 publish 与 ci 工作流"
+      - from: validate
+        to: validate-fail
+        event: "tag 或 ref 不匹配"
+        guard: "v<version> != tag 或 ref != main"
+        action: "exit 1，作业失败"
+      - from: validate
+        to: gate
+        event: "版本与 ref 校验通过"
+        guard: "校验 exit 0"
+        action: "npm ci --no-audit --no-fund"
+      - from: gate
+        to: gate-fail
+        event: "构建门或二进制失败"
+        guard: "任一步 exit 非 0"
+        action: "作业失败，不进入发布"
+      - from: gate
+        to: release-resolve
+        event: "ci 构建通过"
+        guard: "check 与 binaries 成功"
+        action: "下载 6 个 pfk-* artifact"
+      - from: gate
+        to: npm-lookup
+        event: "publish 构建门通过"
+        guard: "lint/typecheck/test exit 0"
+        action: "查询 npm 同版本"
+      - from: release-resolve
+        to: release-fail
+        event: "tag 校验、资产校验或创建失败"
+        guard: "步骤 exit 非 0"
+        action: "release 作业失败"
+      - from: release-resolve
+        to: release-parity
+        event: "Release 已存在"
+        guard: "published=true"
+        action: "跳过资产校验与创建"
+      - from: release-resolve
+        to: release-create
+        event: "Release 不存在"
+        guard: "published=false"
+        action: "check-release-assets.mjs 校验 6 资产"
+      - from: release-create
+        to: release-fail
+        event: "创建失败且 Release 不存在"
+        guard: "gh release view 失败"
+        action: "exit 1，作业失败"
+      - from: release-create
+        to: release-parity
+        event: "创建成功或已存在"
+        guard: "create 成功或 view 命中"
+        action: "进入 npm 版本一致性校验"
+      - from: release-parity
+        to: release-parity-fail
+        event: "6 次查询仍不匹配"
+        guard: "published != version"
+        action: "报与 Release v<version> 不一致并 exit 1"
+      - from: release-parity
+        to: success
+        event: "npm 版本与 Release 一致"
+        guard: "published == package.json version"
+        action: "ci release 闭环完成"
+      - from: npm-lookup
+        to: npm-publish
+        event: "npm view 未命中"
+        guard: "同版本不存在"
+        action: "npm publish --access public --provenance"
+      - from: npm-lookup
+        to: npm-verify
+        event: "npm view 命中"
+        guard: "同版本已存在"
+        action: "打印 already published；跳过发布"
+      - from: npm-publish
+        to: npm-publish-fail
+        event: "npm publish 失败"
+        guard: "步骤 exit 非 0"
+        action: "作业失败"
+      - from: npm-publish
+        to: npm-verify
+        event: "npm publish 成功"
+        guard: "步骤 exit 0"
+        action: "进入发布后校验"
+      - from: npm-verify
+        to: npm-verify-fail
+        event: "npm 版本或 CLI 输出不符"
+        guard: "版本 != version 或 cli != pfk <version>"
+        action: "打印期望值并 exit 1"
+      - from: npm-verify
+        to: success
+        event: "注册表与 CLI 校验通过"
+        guard: "版本一致且 pfk --version 为 pfk <version>"
+        action: "publish 闭环完成"
+    notes:
+      - "触发与权限：publish 在 push main、push v* tag、workflow_dispatch 运行，权限 contents read + id-token write；ci 在 push main、v* tag 与 pull_request 运行，release 权限 contents write。"
+      - "publish 构建门：npm ci --no-audit --no-fund → npm run lint → npm run typecheck → npm test；ci 的 check 还运行 build:binary 与 verify framework，binaries 矩阵在 6 个原生平台构建并冒烟。"
+      - "ci release：已存在 Release 则跳过资产校验与创建；否则 check-release-assets.mjs 校验 6 个资产后 gh release create（无远端 tag 时 --target $GITHUB_SHA）；随后 verify npm version matches release 最多 6 次、间隔 15s 轮询 npm view。"
+      - "npm 发布：spec=name@version；npm view 命中则打印 already published 并跳过发布，否则 npm publish --access public --provenance（NPM_TOKEN 配置时导出 NODE_AUTH_TOKEN）。"
+      - "发布后校验：最多 6 次 npm view（间隔 5s）直到注册表版本等于 package.json 版本，再断言 npx --yes $spec --version 输出 pfk <version>；失败即 exit 1。"
+      - "R0.2 配套：pfk init 向 .gitignore 追加 .task/ 与证据图片/HTML 忽略规则（已有内容保留、规则不重复）；--no-evidence-ignore 时 status=skipped；tests/binary-targets.test.mjs 断言 Release 后 npm 一致性步骤。"

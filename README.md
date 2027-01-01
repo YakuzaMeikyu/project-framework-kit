@@ -115,7 +115,7 @@ pfk init
 2. 缺少 `AGENTS.md` 时写入框架指引模板；已存在则保留不改。
 3. 缺少 `verify.config.json` 时写入空配置骨架；已存在则保留不改。
 4. 缺少 `.github/PULL_REQUEST_TEMPLATE.md` 时写入 PR 内容模板；已存在则保留不改。
-5. 把状态机与 UI 证据图片/HTML 的忽略规则补进 `.gitignore`（已有内容保留、已有规则不重复；`--no-evidence-ignore` 跳过）。
+5. 把 `.task/` 与状态机/UI 证据图片/HTML 的忽略规则补进 `.gitignore`（已有内容保留、已有规则不重复；`--no-evidence-ignore` 跳过全部证据忽略规则）。
 6. 已有 `package.json` 时，缺省补上 `verify`、`lint`、`state-machine` 三个 npm scripts（`pfk verify`、`pfk lint`、`pfk state-machine`）；已有同名脚本不覆盖。
 
 `pfk init` 幂等：重复运行只报告未变化；已存在的 skill 文件内容不同时默认报冲突并 exit 1，用 `--force` 覆盖。只可选装部分内置 skill：`pfk init --skill verify --skill no-comment-lint`。
@@ -136,7 +136,7 @@ pfk verify run --feature <name>
 | `pfk skills print <name>` | 输出某个内置 skill 的 `SKILL.md` |
 | `pfk skills install [path] [--skill <name>]... [--force]` | 只生成内置 skills 到 `<path>/.agents/skills/` |
 | `pfk verify doctor [--json] [--root <dir>]` | 检查 Node、git、工作树根目录、配置、no-comment lint、工作区干净 |
-| `pfk verify run --feature <name> [--note <text>] [--json] [--root <dir>]` | doctor → 顺序执行 checks → 收集 artifacts → 写 manifest / latest / decisions |
+| `pfk verify run --feature <name> [--note <text>] [--verbose] [--json] [--root <dir>]` | doctor → 顺序执行 checks → 收集 artifacts → 复检工作区 → 写 manifest / latest / decisions；默认只输出摘要，`--verbose` 实时透传检查输出 |
 | `pfk verify latest [--json] [--root <dir>]` | 查看最近一次运行的 manifest、verdict 与 checks |
 | `pfk lint [path] [--json]` | 扫描禁止注释规则；命中 exit 1 |
 | `pfk state-machine validate <file> [--root <dir>]` | 校验状态机定义 |
@@ -217,20 +217,28 @@ pfk verify run --feature <name>
       ],
       "artifacts": ["dist/app.js", ".task/e2e/report.json"],
       "env": { "APP_BASE": "http://127.0.0.1:8091" },
-      "redact": ["replace-with-secret-literal"]
+      "redact": ["replace-with-secret-literal"],
+      "cleanup": "node scripts/cleanup.mjs"
     }
   }
 }
 ```
 
 - `finishCondition`（必填）：可观察、可运行、可判定的完成条件，写入 manifest。
-- `checks`（必填，1–100 项）：按顺序在仓库根目录用 shell 执行（POSIX `/bin/sh -c`，Windows `cmd.exe /d /s /c`）；任一检查非 0 退出或超时即停止，`verdict=fail`（exit 1）。`name` 唯一，`timeoutSeconds` 默认 300。超时会杀掉整个检查进程组。
+- `checks`（必填，1–100 项）：按顺序在仓库根目录用 shell 执行（POSIX `/bin/sh -c`，Windows `cmd.exe /d /s /c`）；任一检查非 0 退出或超时即停止，`verdict=fail`（exit 1）。`name` 唯一，`timeoutSeconds` 默认 300。超时先向检查进程树发送 SIGTERM，宽限期（`PFK_VERIFY_KILL_GRACE_MS`，默认 10000ms）后仍未退出再发送 SIGKILL，并把终止步骤写入检查日志与失败 detail。
 - `artifacts`（可选）：声明必须存在的证据文件或目录（仓库内相对路径）；缺失则 fail；存在则按 `path`、`sha256`、`bytes` 写入 manifest。
 - `env`（可选）：追加给 checks 的环境变量。runner 额外注入 `PFK_VERIFY_RUN_ID`、`PFK_VERIFY_FEATURE`、`PFK_VERIFY_ROOT`、`PFK_VERIFY_EVIDENCE_DIR`。
 - `redact`（可选）：日志、check detail、错误与 manifest 中出现这些字面量时替换为 `***`。不要把秘密写进配置，检查脚本应自行脱敏。
+- `cleanup`（可选）：一次运行结束（pass、fail、超时或收到信号）后执行的 shell 清理钩子，用于释放临时资源；超时由 `PFK_VERIFY_CLEANUP_TIMEOUT_SECONDS` 控制（默认 30s），输出写入 `cleanup.log` 并登记为 artifact；非 0 退出只告警，不改变 verdict。
 - `features` 可以为空（`pfk init` 写入的骨架），此时 `run` 会提示需要先写 feature。
 
 `pfk verify doctor` 的检查项：Node ≥ 20.12、`git` 可用、当前目录是 git 工作树顶层、`verify.config.json` 合法、no-comment lint、工作区干净。doctor 失败时 `run` 不执行任何 feature check，直接 `verdict=inconclusive`（exit 2）。
+
+`pfk verify run` 的额外语义：
+
+- 运行结束前重新执行 `git status --porcelain`；检查过程留下未忽略的改动时追加 `工作区干净（运行后）` 失败 check，manifest 不会是 pass（`.task/` 由 `pfk init` 写入 `.gitignore`，证据与日志不会弄脏工作区）。
+- 默认按 check 输出摘要：通过只显示耗时，失败 detail 取输出尾部与错误关键字行并列出日志路径；`--verbose` 实时透传检查输出（`--json` 时仍只输出 manifest JSON）。完整输出始终写入 `checks/*.log`；内存预览保留头尾（`PFK_VERIFY_HEAD_BYTES`/`PFK_VERIFY_TAIL_BYTES`，默认各 2MB），超过时在 detail、终端摘要与 manifest `checks[]` 的 `truncated`/`omittedBytes` 标注省略字节数。
+- 收到 SIGINT/SIGTERM 时终止当前检查的进程树（先 SIGTERM，宽限期后 SIGKILL；Windows 用 `taskkill /T`），执行 `cleanup` 钩子并写入 fail manifest，分别以 130/143 退出；第二次信号立即结束进程。超时同样走 SIGTERM → 宽限期 → SIGKILL，并在日志记录终止过程。
 
 ### 一次 `verify run` 写出什么
 
@@ -261,7 +269,9 @@ pfk verify run --feature <name>
 }
 ```
 
-- 每个 check 的完整 stdout/stderr 日志写在 `checks/` 下并自动登记为 artifacts。
+- 每个 check 的完整 stdout/stderr 日志写在 `checks/` 下并自动登记为 artifacts；终端默认只显示摘要，失败 detail 取尾部与错误关键字行，`--verbose` 实时透传；内存预览超过头尾上限（默认各 2MB）时标注省略字节数，完整日志不丢失。
+- 运行结束（以及声明了 `cleanup` 时执行清理钩子之后）会再次检查工作区；未忽略改动会使 `工作区干净（运行后）` check 失败，manifest 不为 pass。
+- 收到 SIGINT/SIGTERM 时终止检查进程树并写入 fail manifest，退出码 130/143；manifest 同时保留 `git_sha` 与 `error`。
 - `latest.json` 记录最近一次 `run_id`、`feature`、`git_sha`、`manifest` 相对路径、`verdict`、`exit_code`。
 - `decisions.tsv` 表头固定为 `run_id	feature	git_sha	verdict	manifest	note`，每次运行自动追加一行。
 - 每个 `run` 的 `manifest.git_sha` 必须等于当前提交且工作区干净，才可作为完成证据；没有 `verdict=pass` 的 manifest 不得报完成。
@@ -271,7 +281,7 @@ pfk verify run --feature <name>
 
 `pfk lint` 扫描说明「代码、配置、脚本中不得有注释（shebang 除外）」：
 
-- `.ts` / `.js` / `.mjs` / `.cjs`：TypeScript AST 的行注释与块注释；
+- `.ts` / `.tsx` / `.js` / `.jsx` / `.mjs` / `.cjs` / `.mts` / `.cts`：TypeScript AST 的行注释与块注释（TSX/JSX 按对应脚本类型解析，字符串与 JSX 文本中的 `//`、`/*` 不算注释）；
 - `.yaml` / `.yml`：YAML 注释；
 - `.sh`：`#` 注释（首行 shebang 例外）；
 - `.css`：`/* ... */`；
@@ -423,8 +433,8 @@ npm run build:binary  # 轻量启动器（POSIX shell / Windows cmd）
 npm run verify -- run --feature framework
 ```
 
-- 单元/集成测试覆盖：npm 包清单与发布工作流、npm 打包体积 ≤ 0.3.0 的 1/100、多架构启动器目标清单与 CI 构建/发布矩阵及发布资产完整性/体积上限守卫、打包文件清单（不再打包字体）与内置 bundle 的 init/状态机渲染、字体按需下载/SHA-256 校验/缓存复用与坏响应拒绝、5 类注释扫描与 git ignore、内置 skills 校验/安装/冲突保护（含 `ui-evidence`、`state-machine-evidence` 与模板的 UI 证据/PR 内容规则：静态改动只需截图，仅动效/动画反馈改动要求 GIF 与动画性能指标，GUI 样式与动画效果更新不需要状态机证据，证据图片/GIF/HTML 不入 git、改为贴 PR 附件、README 记录链接与 SHA-256）、`templates/PULL_REQUEST_TEMPLATE.md` 与仓库 `.github/PULL_REQUEST_TEMPLATE.md` 逐字节一致、`pfk init` 补全 `.gitignore` 证据忽略规则（written/updated/unchanged/skipped）、状态机 schema/图结构/渲染/画廊/只读预览、verify 的 doctor/pass/fail/inconclusive/缺 artifact/超时/脱敏/配置校验、evidence 的步骤/尺寸/裁剪解析、PNG 编解码与裁剪/缩放/灰度缩略图、帧差与动画性能指标计算、GIF 帧选取/裁剪/编码、工具查找与 display/端口分配、会话进程回收。
-- 启动器用户流程由 `verify.config.json` 的 `framework` feature 驱动：`scripts/e2e.mjs` 分别在子进程驱动 `dist/bin/pfk` 的 `init`/`skills`、`lint`、`state-machine`（validate/render/重新渲染一致性/坏定义/越界/`view`）、`verify`（独立 git 仓库里的 pass/fail/inconclusive）与 `evidence`（真实 Xvfb + 非 headless Chrome + xdotool：doctor、start、shot/裁剪、act 真实输入、record 录制与指标、gif 本地编码、stop 回收无残留）。
+- 单元/集成测试覆盖：npm 包清单与发布工作流（含发布后版本校验与 `pfk --version` 断言）、npm 打包体积 ≤ 0.3.0 的 1/100、多架构启动器目标清单与 CI 构建/发布矩阵及发布资产完整性/体积上限守卫、打包文件清单（不再打包字体）与内置 bundle 的 init/状态机渲染、字体按需下载/SHA-256 校验/缓存复用与坏响应拒绝、禁止注释扫描覆盖 `.ts/.tsx/.js/.jsx/.mjs/.cjs/.mts/.cts/.yaml/.sh/.css/Dockerfile/.gitignore/.dockerignore` 与 git ignore、内置 skills 校验/安装/冲突保护（含 `ui-evidence`、`state-machine-evidence` 与模板的 UI 证据/PR 内容规则：静态改动只需截图，仅动效/动画反馈改动要求 GIF 与动画性能指标，GUI 样式与动画效果更新不需要状态机证据，证据图片/GIF/HTML 不入 git、改为贴 PR 附件、README 记录链接与 SHA-256）、`templates/PULL_REQUEST_TEMPLATE.md` 与仓库 `.github/PULL_REQUEST_TEMPLATE.md` 逐字节一致、`pfk init` 补全 `.gitignore` 忽略规则（`.task/` 与证据图片/HTML；written/updated/unchanged/skipped）、状态机 schema/图结构/渲染/画廊/只读预览、verify 的 doctor/pass/fail/inconclusive/缺 artifact/超时（含 SIGTERM→SIGKILL 升级）/信号中断进程树清理/cleanup 钩子/运行后工作区干净检查/输出头尾保留与截断标注/失败 detail 尾部错误关键字/脱敏/配置校验、evidence 的步骤/尺寸/裁剪解析、PNG 编解码与裁剪/缩放/灰度缩略图、帧差与动画性能指标计算、GIF 帧选取/裁剪/编码、工具查找与 display/端口分配、会话进程回收。
+- 启动器用户流程由 `verify.config.json` 的 `framework` feature 驱动：`scripts/e2e.mjs` 分别在子进程驱动 `dist/bin/pfk` 的 `init`/`skills`、`lint`、`state-machine`（validate/render/重新渲染一致性/坏定义/越界/`view`）、`verify`（独立 git 仓库里的 pass/fail/inconclusive、`init` 生成 `.task/` 忽略后运行结束工作区干净、运行后脏工作区拒绝 pass、尾部错误摘要、`--verbose` 透传、SIGTERM/SIGINT 终止进程树并以 143/130 退出且无残留）与 `evidence`（真实 Xvfb + 非 headless Chrome + xdotool：doctor、start、shot/裁剪、act 真实输入、record 录制与指标、gif 本地编码、stop 回收无残留）。
 - evidence 的 e2e 需要本机具备 Xvfb、xdotool 与 Chrome/Chromium；本地可用 `PFK_XVFB`/`PFK_CHROME`/`PFK_XDOTOOL` 指定，CI 的 `check` job 安装 `xvfb` 与 `xdotool`。
 - 完成门槛：提交后运行 `npm run verify -- run --feature framework`，取得 `.task/evidence/<run-id>/manifest.json` 的 `verdict=pass`（`git_sha` 为当前提交、工作区干净）；`manifest.artifacts` 登记构建出的 `dist/bin/pfk`、e2e 渲染与证据采集产物、生成到目标项目的 skill 与摘要文件。
 
@@ -434,13 +444,14 @@ npm run verify -- run --feature framework
 
 - `check`（ubuntu）：`npm ci` → `lint` → `typecheck` → `test` → `build:binary` → 安装 `xvfb`/`xdotool` → `npm run verify -- run --feature framework`；上传验证证据与状态机证据 artifact。
 - `binaries`（矩阵：ubuntu-latest → linux-x64、ubuntu-24.04-arm → linux-arm64、macos-15-intel → darwin-x64、macos-15 → darwin-arm64、windows-latest → win-x64、windows-11-arm → win-arm64）：分别在目标平台的原生运行器构建 `pfk-<target>` 启动器，用 `node scripts/smoke-binary.mjs --target <target>` 执行 `--version` 与 `skills list` 冒烟测试并上传 artifact。目标清单与运行器映射由 `scripts/binary-targets.mjs` 单点定义，`tests/binary-targets.test.mjs` 守卫矩阵与文档一致。
-- `release`（`v*` tag 或 `push` 到 `main`）：汇总矩阵构建出的 6 个启动器，按 `package.json` 版本解析 `v<version>`（tag 运行时校验 tag 与版本一致）；该版本 GitHub Release 已存在时跳过，否则先运行 `node scripts/check-release-assets.mjs dist/release` 校验资产与目标清单完全一致且每个资产不超过 0.3.0 Windows 二进制 120,248,136 bytes 的 1/100（1,202,481 bytes），再 `gh release create` 创建 `v<version>` tag 与 GitHub Release（如 `v0.3.1`）。合并带新版本号的 PR 到 `main` 后无需手工打 tag 即可发布 Release。
+- `release`（`v*` tag 或 `push` 到 `main`）：汇总矩阵构建出的 6 个启动器，按 `package.json` 版本解析 `v<version>`（tag 运行时校验 tag 与版本一致）；该版本 GitHub Release 已存在时跳过，否则先运行 `node scripts/check-release-assets.mjs dist/release` 校验资产与目标清单完全一致且每个资产不超过 0.3.0 Windows 二进制 120,248,136 bytes 的 1/100（1,202,481 bytes），再 `gh release create` 创建 `v<version>` tag 与 GitHub Release（如 `v0.3.1`），随后轮询 `npm view <name>@<version> version` 校验 npm 注册表版本与 Release 版本一致（最多 6 次、间隔 15s，超时或缺失则失败并报“与 Release v<version> 不一致”）。合并带新版本号的 PR 到 `main` 后无需手工打 tag 即可发布 Release。
 
 `.github/workflows/publish.yml`（`push` 到 `main`、`v*` tag 与 `workflow_dispatch`）：
 
 - 从 `package.json` 解析版本；`v*` tag 运行时校验 tag 与版本一致，`workflow_dispatch` 只允许在 `main` 或 tag 上运行；
 - 运行 `npm ci`、`npm run lint`、`npm run typecheck`、`npm test`；
 - 版本尚未发布到 npm 时执行 `npm publish --access public --provenance` 发布 `@yakuzaryo/project-framework-kit`，npm 上已存在同版本时跳过，便于合并后重跑、tag 重跑或手工发布后补 tag；
+- 发布（或跳过）后校验 npm registry 上该版本存在且等于 `package.json` 版本，并运行 `npx --yes <name>@<version> --version` 断言输出为 `pfk <version>`，保证消费方 CI 固定的版本可对齐；
 - 发布认证使用 `NPM_TOKEN` secret 或 npm Trusted Publishing（在 npmjs.com 为该包配置 GitHub Actions 受信发布：本仓库与 `publish.yml`）；二者都未配置时 npm 发布失败，需配置后重跑工作流。
 
 手工发布：同步 `package.json`、`src/version.ts` 与 `package-lock.json` 的版本，提交后执行 `npm pack --dry-run` 检查打包文件，再在已认证的 npm 会话中运行 `npm publish --access public --registry=https://registry.npmjs.org`；可用 `npm view @yakuzaryo/project-framework-kit version` 确认。
@@ -453,7 +464,7 @@ npm run verify -- run --feature framework
 - 状态机 PNG 使用 Noto Sans CJK SC 子集（Latin、常用标点、全角符号与 U+4E00–U+9FFF 汉字）与 DejaVu Sans Mono；超出子集范围的字符（如日文假名、CJK 扩展 A 区、emoji）不会渲染。字体保留在仓库 `assets/fonts/`，npm 包不再打包；首次渲染在缺少本地字体时从 `v<version>` tag 下载到 `<缓存>/fonts/<version>` 并校验 SHA-256，离线使用可用 `PFK_FONT_DIR` 指向本地字体目录或用 `PFK_CACHE_DIR` 预置缓存；替换字体时同步更新 `src/assets.ts` 的 SHA-256 与 bytes。
 - 检查命令通过系统 shell 执行，跨平台脚本需自行兼容（CI 的 `check` 只在 ubuntu 运行 `verify`）。
 - 状态机预览只绑定回环地址，不做鉴权；画廊是静态快照，不代替人类验收结论。
-- `pfk init` 只在目标已有 `package.json` 时补 npm scripts，不创建 `package.json`；不覆盖已存在的 `AGENTS.md`、`verify.config.json`、`.github/PULL_REQUEST_TEMPLATE.md` 与同名脚本；`.gitignore` 只追加缺失的证据忽略规则，保留已有内容（`--no-evidence-ignore` 跳过）。
+- `pfk init` 只在目标已有 `package.json` 时补 npm scripts，不创建 `package.json`；不覆盖已存在的 `AGENTS.md`、`verify.config.json`、`.github/PULL_REQUEST_TEMPLATE.md` 与同名脚本；`.gitignore` 只追加缺失的忽略规则（`.task/` 与证据图片/HTML），保留已有内容（`--no-evidence-ignore` 跳过）。
 - 本仓库源码公开，采用 MITNA-1.0（MIT + NO ANTHROPIC）许可；同时以 npm 包 `@yakuzaryo/project-framework-kit` 与 GitHub Releases 的轻量启动器分发。npm 包与启动器都需要 Node.js ≥ 20.12，npm 包依赖由 npm 安装；启动器首次运行还需要 npm 与网络。
 - `pfk evidence` 的真实窗口采集仅支持 Linux X11，且依赖系统安装的 Xvfb、Chrome/Chromium 与 xdotool（不会随 npm 包或启动器分发，`pfk evidence doctor` 给出缺失提示与安装建议）；macOS/Windows 仍按 `ui-evidence` skill 使用 `screencapture -V`、`ffmpeg -f avfoundation`/`-f gdigrab` 等本机工具采集并拼装 GIF。
 - `pfk evidence` 每次采样与截图都是真实窗口像素与真实输入；它不判断验收是否通过，也不自动创建 PR 或上传附件，证据 README 与附件仍按 `ui-evidence` / `state-machine-evidence` skill 人工审阅流程执行。
