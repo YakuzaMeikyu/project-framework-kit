@@ -37,6 +37,7 @@ const NPM_SCRIPTS: Record<string, string> = {
 
 const EVIDENCE_IGNORE_PATTERNS = [
   '.task/',
+  '.task/cache/',
   'state-machine-evidence/acceptance/**/*.png',
   'state-machine-evidence/acceptance/**/*.svg',
   'state-machine-evidence/acceptance/**/index.html',

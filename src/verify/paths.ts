@@ -39,7 +39,7 @@ export interface PathSelection {
   unmatched: string[];
 }
 
-function expandedRules(config: VerifyConfig): VerifyPathRule[] {
+export function expandedPathRules(config: VerifyConfig): VerifyPathRule[] {
   const rules: VerifyPathRule[] = config.paths.rules.map((rule) => ({ pattern: rule.pattern, features: [...rule.features] }));
   for (const [featureName, feature] of Object.entries(config.features)) {
     for (const pattern of feature.paths) rules.push({ pattern, features: [featureName] });
@@ -47,10 +47,18 @@ function expandedRules(config: VerifyConfig): VerifyPathRule[] {
   return rules;
 }
 
+export function unmappedFeatures(config: VerifyConfig): string[] {
+  const mapped = new Set<string>();
+  for (const rule of expandedPathRules(config)) {
+    for (const feature of rule.features) mapped.add(feature);
+  }
+  return Object.keys(config.features).filter((feature) => !mapped.has(feature));
+}
+
 export function selectFeaturesForPaths(config: VerifyConfig, changed: string[]): PathSelection {
   const featureNames = Object.keys(config.features);
   const ignoreRegexes = config.paths.ignore.map((pattern) => patternToRegExp(pattern));
-  const rules = expandedRules(config).map((rule) => ({
+  const rules = expandedPathRules(config).map((rule) => ({
     regex: patternToRegExp(rule.pattern),
     features: rule.features.filter((feature) => Object.hasOwn(config.features, feature)),
   }));

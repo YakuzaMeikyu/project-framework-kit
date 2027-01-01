@@ -95,6 +95,7 @@ function spawnPfkAsync(args, options = {}) {
 
 const EVIDENCE_IGNORE_PATTERNS = [
   '.task/',
+  '.task/cache/',
   'state-machine-evidence/acceptance/**/*.png',
   'state-machine-evidence/acceptance/**/*.svg',
   'state-machine-evidence/acceptance/**/index.html',
@@ -410,7 +411,9 @@ async function e2eVerify() {
   const initOut = JSON.parse(expectOk(pfk(['init', fixture, '--json']), 'fixture init').stdout);
   assert.equal(initOut.evidenceIgnore.status, 'written');
   assert.ok(initOut.evidenceIgnore.added.includes('.task/'));
+  assert.ok(initOut.evidenceIgnore.added.includes('.task/cache/'));
   assert.ok(readFileSync(join(fixture, '.gitignore'), 'utf8').split('\n').includes('.task/'));
+  assert.ok(readFileSync(join(fixture, '.gitignore'), 'utf8').split('\n').includes('.task/cache/'));
   const config = {
     schemaVersion: 1,
     features: {
@@ -688,6 +691,97 @@ async function e2eVerify() {
   const ignoredRun = expectOk(pfk(['verify', 'run', '--changed', '--base', 'HEAD~1', '--head', 'HEAD'], { cwd: r1 }), 'r1 ignored run');
   assert.match(ignoredRun.stdout, /改动不触发任何 verify feature/);
 
+  const r2 = join(e2eDir, 'verify-r2-repo');
+  rmSync(r2, { recursive: true, force: true });
+  mkdirSync(r2, { recursive: true });
+  const r2Init = run('git', ['init', '-q', '-b', 'main'], { cwd: r2 });
+  if (r2Init.code !== 0) throw new Error('git init r2 失败: ' + r2Init.stderr);
+  writeFileSync(join(r2, '.gitignore'), '.task/\n');
+  writeFileSync(join(r2, 'README.md'), '# r2 fixture\n');
+  const r2Config = {
+    schemaVersion: 2,
+    doctor: { lint: false },
+    paths: {
+      ignore: ['docs/**'],
+      rules: [
+        { pattern: 'shared/**', features: ['r2cache'] },
+        { pattern: 'package-lock.json', features: ['r2cache'] },
+      ],
+    },
+    features: {
+      r2cache: {
+        finishCondition: 'r2 cache and reuse feature passes',
+        checks: [{
+          name: 'r2-check',
+          run: nodeEval("const fs=require('node:fs');fs.mkdirSync('.task',{recursive:true});fs.appendFileSync('.task/r2-count','x');fs.writeFileSync('.task/proof.txt','ok')"),
+        }],
+        paths: ['src/**'],
+        inputs: ['src/**'],
+        artifacts: ['.task/proof.txt'],
+        env: { R2_MODE: 'a' },
+      },
+    },
+  };
+  writeFileSync(join(r2, 'verify.config.json'), JSON.stringify(r2Config, null, 2) + '\n');
+  git(r2, ['add', '-A']);
+  git(r2, ['commit', '-q', '-m', 'init r2']);
+  mkdirSync(join(r2, 'src'), { recursive: true });
+  mkdirSync(join(r2, 'docs'), { recursive: true });
+  mkdirSync(join(r2, 'shared'), { recursive: true });
+  writeFileSync(join(r2, 'src', 'a.ts'), 'export const a = 1;\n');
+  writeFileSync(join(r2, 'docs', 'a.md'), '# docs\n');
+  writeFileSync(join(r2, 'shared', 's.ts'), 'export const s = 1;\n');
+  writeFileSync(join(r2, 'package-lock.json'), JSON.stringify({ name: 'r2', lockfileVersion: 3 }) + '\n');
+  git(r2, ['add', '-A']);
+  git(r2, ['commit', '-q', '-m', 'r2 files']);
+  const r2Plan = JSON.parse(expectOk(pfk(['verify', 'plan', '--changed', '--base', 'HEAD~1', '--head', 'HEAD', '--json'], { cwd: r2 }), 'r2 plan changed').stdout);
+  assert.deepEqual(r2Plan.features, ['r2cache']);
+  assert.equal(r2Plan.fallbackAll, false);
+  assert.deepEqual(r2Plan.ignored, ['docs/a.md']);
+  assert.match(r2Plan.config_sha256, /^[0-9a-f]{64}$/);
+  assert.match(r2Plan.source_tree_sha, /^[0-9a-f]{64}$/);
+  const r2Count = () => (existsSync(join(r2, '.task', 'r2-count')) ? readFileSync(join(r2, '.task', 'r2-count'), 'utf8').length : 0);
+  const r2First = JSON.parse(expectOk(pfk(['verify', 'run', '--feature', 'r2cache', '--cache', '--json'], { cwd: r2 }), 'r2 cache first').stdout);
+  assert.equal(r2First.cached, false);
+  assert.equal(r2First.cache.hit, false);
+  assert.match(r2First.cache.key, /^[0-9a-f]{64}$/);
+  assert.ok(existsSync(join(r2, '.task', 'cache', 'v1', r2First.cache.key + '.json')));
+  assert.equal(r2Count(), 1);
+  const r2Refused = expectCode(pfk(['verify', 'run', '--feature', 'r2cache', '--cache', '--json'], { cwd: r2 }), 2, 'r2 cache refused');
+  const r2RefusedManifest = JSON.parse(r2Refused.stdout);
+  assert.equal(r2RefusedManifest.verdict, 'inconclusive');
+  assert.equal(r2RefusedManifest.cached, true);
+  assert.match(r2RefusedManifest.error, /allow-cached/);
+  assert.equal(r2Count(), 1);
+  const r2Hit = JSON.parse(expectOk(pfk(['verify', 'run', '--feature', 'r2cache', '--cache', '--allow-cached', '--json'], { cwd: r2 }), 'r2 cache hit').stdout);
+  assert.equal(r2Hit.verdict, 'pass');
+  assert.equal(r2Hit.cached, true);
+  assert.equal(r2Hit.cache.source_manifest, '.task/evidence/' + r2First.run_id + '/manifest.json');
+  assert.equal(r2Hit.checks.find((check) => check.name === 'r2-check').cached, true);
+  assert.equal(r2Count(), 1);
+  writeFileSync(join(r2, 'docs', 'a.md'), '# docs changed\n');
+  git(r2, ['add', '-A']);
+  git(r2, ['commit', '-q', '-m', 'r2 docs']);
+  const r2DocsHit = JSON.parse(expectOk(pfk(['verify', 'run', '--feature', 'r2cache', '--cache', '--allow-cached', '--json'], { cwd: r2 }), 'r2 docs cache hit').stdout);
+  assert.equal(r2DocsHit.cached, true);
+  assert.equal(r2Count(), 1);
+  const r2Reuse = JSON.parse(expectOk(pfk(['verify', 'run', '--feature', 'r2cache', '--reuse', '--allow-cached', '--json'], { cwd: r2 }), 'r2 reuse hit').stdout);
+  assert.equal(r2Reuse.cached, true);
+  assert.equal(r2Reuse.cache.mode, 'reuse');
+  assert.equal(r2Reuse.cache.source_manifest, '.task/evidence/' + r2First.run_id + '/manifest.json');
+  assert.equal(r2Reuse.git_sha, git(r2, ['rev-parse', 'HEAD']));
+  assert.equal(r2Reuse.source_tree_sha, r2First.source_tree_sha);
+  assert.equal(r2Count(), 1);
+  writeFileSync(join(r2, 'src', 'a.ts'), 'export const a = 2;\n');
+  git(r2, ['add', '-A']);
+  git(r2, ['commit', '-q', '-m', 'r2 source']);
+  const r2Miss = JSON.parse(expectOk(pfk(['verify', 'run', '--feature', 'r2cache', '--cache', '--allow-cached', '--json'], { cwd: r2 }), 'r2 cache miss').stdout);
+  assert.equal(r2Miss.cached, false);
+  assert.equal(r2Miss.cache.hit, false);
+  assert.notEqual(r2Miss.cache.key, r2First.cache.key);
+  assert.equal(r2Count(), 2);
+  assert.ok(readFileSync(join(r2, '.gitignore'), 'utf8').split('\n').includes('.task/'));
+
   const r1Summary = {
     doctor_checks: r1Doctor.checks.map((check) => check.name),
     list: r1List.features.map((feature) => feature.name),
@@ -699,6 +793,11 @@ async function e2eVerify() {
     changed: changedDry.features,
     fallback: fallbackDry.features,
     ignored: ignoredDry.features,
+    r2: {
+      plan: { features: r2Plan.features, ignored: r2Plan.ignored, config_sha256: r2Plan.config_sha256 },
+      cache: { key: r2First.cache.key, refusedCode: r2Refused.code, hitCached: r2Hit.cached, missCached: r2Miss.cached },
+      reuse: { cached: r2Reuse.cached, source_manifest: r2Reuse.cache.source_manifest, git_sha: r2Reuse.git_sha },
+    },
   };
 
   rmSync(join(fixture, '.task', 'proof.txt'), { force: true });
@@ -720,7 +819,7 @@ async function e2eVerify() {
     r1: r1Summary,
   };
   writeFileSync(join(e2eDir, 'verify-summary.json'), JSON.stringify(summary, null, 2) + '\n');
-  console.log('✔ e2e verify passed: 启动器在独立 git 仓库得到 pass/fail/inconclusive，R1 schema v2/并发/依赖/分组/阶段报告/--changed/--all/NDJSON/latest --brief、x/y 摘要与失败项单行错误/位置/日志定位、工作区收尾与信号清理正确');
+  console.log('✔ e2e verify passed: 启动器在独立 git 仓库得到 pass/fail/inconclusive，R1 schema v2/并发/依赖/分组/阶段报告/--changed/--all/NDJSON/latest --brief、R2 plan/源码与配置指纹/内容寻址缓存/--reuse/--allow-cached、x/y 摘要与失败项单行错误/位置/日志定位、工作区收尾与信号清理正确');
 }
 
 function evidencePage() {
